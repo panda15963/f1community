@@ -1,0 +1,26 @@
+import type { PostCategory } from "@/lib/constants/f1";
+import type { BaseEntity } from "@/types/common";
+
+export interface Post extends BaseEntity {
+  title: string;
+  content: string;
+  category: PostCategory;
+  authorId: string;
+  authorName: string;
+  viewCount: number;
+  likeCount: number;
+  commentCount: number;
+}
+
+export interface Comment extends BaseEntity {
+  postId: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+}
+
+export interface CreatePostInput {
+  title: string;
+  content: string;
+  category: PostCategory;
+}
