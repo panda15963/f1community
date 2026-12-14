@@ -1,8 +1,9 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono, Titillium_Web } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { siteConfig } from "@/config/site";
+import { THEME_INIT_SCRIPT } from "@/stores/themeStore";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,21 +16,50 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const titilliumDisplay = Titillium_Web({
+  variable: "--font-f1-display",
+  subsets: ["latin"],
+  weight: ["400", "600", "700", "900"],
+});
+
 export const metadata: Metadata = {
   title: {
     default: siteConfig.name,
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  applicationName: siteConfig.name,
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: siteConfig.name,
+  },
+  formatDetection: {
+    telephone: false,
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#15151E" },
+    { media: "(prefers-color-scheme: dark)", color: "#101016" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
-      lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} ${titilliumDisplay.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-background font-sans text-foreground">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full bg-f1-bg font-sans text-f1-text">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

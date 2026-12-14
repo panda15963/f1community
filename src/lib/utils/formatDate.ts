@@ -1,6 +1,6 @@
 export function formatDate(
   date: string | Date,
-  locale = "ko-KR",
+  locale = "en-US",
   options: Intl.DateTimeFormatOptions = {
     year: "numeric",
     month: "short",

@@ -1,0 +1,1006 @@
+export type Locale = "en" | "ko";
+
+export const DEFAULT_LOCALE: Locale = "en";
+
+export const SUPPORTED_LOCALES: { code: Locale; label: string; shortLabel: string }[] = [
+  { code: "en", label: "English", shortLabel: "EN" },
+  { code: "ko", label: "한국어", shortLabel: "KO" },
+];
+
+export interface Messages {
+  site: {
+    name: string;
+    subtitle: string;
+    description: string;
+    unofficialNotice: string;
+    copyright: string;
+  };
+  nav: {
+    home: string;
+    community: string;
+    races: string;
+    drivers: string;
+    teams: string;
+    circuits: string;
+    predictions: string;
+    profile: string;
+    admin: string;
+    login: string;
+    signup: string;
+    mainMenuLabel: string;
+    openMenu: string;
+    closeMenu: string;
+    account: string;
+  };
+  auth: {
+    eyebrow: string;
+    loginTab: string;
+    signupTab: string;
+    forgotTitle: string;
+    loginSubtitle: string;
+    signupSubtitle: string;
+    forgotSubtitle: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    nicknameLabel: string;
+    nicknamePlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    submitLogin: string;
+    submitSignup: string;
+    submitForgot: string;
+    forgotLink: string;
+    backToLogin: string;
+    noAccount: string;
+    hasAccount: string;
+    closeModal: string;
+    invalidEmail: string;
+    invalidPassword: string;
+    invalidNickname: string;
+    loginSuccess: string;
+    signupSuccess: string;
+    forgotSuccess: string;
+    signOut: string;
+  };
+  pwa: {
+    offlineEyebrow: string;
+    offlineTitle: string;
+    offlineDescription: string;
+    offlineBanner: string;
+    retryConnection: string;
+    installTitle: string;
+    installSubtitle: string;
+    iosInstallHint: string;
+    browserInstallHint: string;
+    installButton: string;
+    dismiss: string;
+    pushEnable: string;
+    pushEnabled: string;
+    pushDenied: string;
+    pushWelcomeTitle: string;
+    pushWelcomeBody: string;
+  };
+  theme: {
+    label: string;
+    system: string;
+    light: string;
+    dark: string;
+  };
+  ticker: {
+    nextGp: string;
+    lightsOut: string;
+    season: string;
+    roundShort: string;
+  };
+  home: {
+    heroBadge: string;
+    heroRoundMeta: string;
+    heroTitlePrefix: string;
+    heroTitleHighlight: string;
+    heroTitleSuffix: string;
+    heroDescription: string;
+    sessionPractice: string;
+    sessionQualifying: string;
+    sessionRace: string;
+    ctaJoinDiscussion: string;
+    ctaViewSchedule: string;
+    trendingTitle: string;
+    viewAll: string;
+    standingsEyebrow: string;
+    standingsTitle: string;
+    tabDrivers: string;
+    tabConstructors: string;
+    pts: string;
+    hubTitle: string;
+    hubCards: {
+      racesEyebrow: string;
+      racesTitle: string;
+      racesDesc: string;
+      driversEyebrow: string;
+      driversTitle: string;
+      driversDesc: string;
+      teamsEyebrow: string;
+      teamsTitle: string;
+      teamsDesc: string;
+      circuitsEyebrow: string;
+      circuitsTitle: string;
+      circuitsDesc: string;
+    };
+  };
+  community: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    newPost: string;
+    searchPlaceholder: string;
+    sortLabel: string;
+    sortLatest: string;
+    sortPopular: string;
+    allCategories: string;
+    categories: {
+      general: string;
+      race: string;
+      news: string;
+      tech: string;
+    };
+    views: string;
+    likes: string;
+    comments: string;
+    hotBadge: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    pollEyebrow: string;
+    pollTitle: string;
+    pollVoted: string;
+    pollPrompt: string;
+    trendingTags: string;
+  };
+  races: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    nextRaceBadge: string;
+    round: string;
+    status: {
+      upcoming: string;
+      live: string;
+      completed: string;
+    };
+    filterAll: string;
+    filterUpcoming: string;
+    filterCompleted: string;
+    trackLength: string;
+    raceLaps: string;
+    lapRecord: string;
+    startFinish: string;
+    emptyTitle: string;
+    emptyDesc: string;
+  };
+  drivers: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    searchPlaceholder: string;
+    allTeams: string;
+    points: string;
+    position: string;
+    emptyTitle: string;
+    emptyDesc: string;
+  };
+  teams: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    base: string;
+    teamPrincipal: string;
+    powerUnit: string;
+    points: string;
+    emptyTitle: string;
+    emptyDesc: string;
+  };
+  circuits: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    length: string;
+    laps: string;
+    raceDistance: string;
+    lapRecord: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    mapEyebrow: string;
+    mapTitle: string;
+    viewGlobal: string;
+    viewEurope: string;
+    coordinates: string;
+    openGoogleMaps: string;
+    selectPinHint: string;
+  };
+  profile: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    nicknameLabel: string;
+    flairTitle: string;
+    flairSubtitle: string;
+    noFlair: string;
+    saveProfile: string;
+    saved: string;
+    signInPrompt: string;
+    guestNotice: string;
+  };
+  predictions: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    polePosition: string;
+    winnerP1: string;
+    secondP2: string;
+    thirdP3: string;
+    fastestLap: string;
+    submitPrediction: string;
+    savedMessage: string;
+    scoringTitle: string;
+    leaderboardTitle: string;
+    rank: string;
+    player: string;
+    points: string;
+    selectDriver: string;
+  };
+  liveChat: {
+    eyebrow: string;
+    title: string;
+    placeholder: string;
+    send: string;
+    liveBadge: string;
+    realtimeHint: string;
+    empty: string;
+  };
+  postDetail: {
+    backToCommunity: string;
+    pinnedBadge: string;
+    commentsTitle: string;
+    commentPlaceholder: string;
+    postComment: string;
+    deleteComment: string;
+    noCommentsTitle: string;
+    noCommentsDesc: string;
+    signInToComment: string;
+  };
+  detail: {
+    backToDrivers: string;
+    backToTeams: string;
+    backToRaces: string;
+    seasonProgression: string;
+    headToHead: string;
+    qualifyingBattle: string;
+    raceBattle: string;
+    teamDrivers: string;
+    weekendSchedule: string;
+    localTimeNote: string;
+    exportCalendar: string;
+    liveApiTitle: string;
+    liveApiSync: string;
+    liveApiSyncing: string;
+  };
+  admin: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    restrictedTitle: string;
+    restrictedDesc: string;
+    devPreviewNote: string;
+    tabOverview: string;
+    tabModeration: string;
+    tabStandings: string;
+    pinPost: string;
+    unpinPost: string;
+    deletePost: string;
+    updateStatus: string;
+    syncExternalApi: string;
+  };
+  spotify: {
+    buttonLabel: string;
+    eyebrow: string;
+    title: string;
+    tabCurated: string;
+    tabCustom: string;
+    tabAccount: string;
+    customPlaceholder: string;
+    customLoad: string;
+    customInvalid: string;
+    recentLinks: string;
+    connectButton: string;
+    disconnectButton: string;
+    connectedAs: string;
+    myPlaylists: string;
+    noPlaylists: string;
+    unconfiguredNotice: string;
+    sdkTitle: string;
+    sdkReady: string;
+    sdkConnecting: string;
+    sdkPlaySelected: string;
+    sdkPremiumOnly: string;
+    minimize: string;
+    expand: string;
+    close: string;
+    embeddedInPost: string;
+    radioLive: string;
+    chooseList: string;
+  };
+}
+
+export const messages: Record<Locale, Messages> = {
+  en: {
+    site: {
+      name: "F1 Community",
+      subtitle: "PADDOCK HUB",
+      description:
+        "Formula 1 fan community, race calendar, live standings, drivers, constructors, and circuit telemetry hub.",
+      unofficialNotice: "Unofficial Formula 1 Fan Community",
+      copyright: "All rights reserved.",
+    },
+    nav: {
+      home: "Home",
+      community: "Community",
+      races: "Schedule",
+      drivers: "Drivers",
+      teams: "Teams",
+      circuits: "Circuits",
+      predictions: "Predictions",
+      profile: "My Paddock",
+      admin: "Admin",
+      login: "Sign In",
+      signup: "Join",
+      mainMenuLabel: "Main Navigation",
+      openMenu: "Open menu",
+      closeMenu: "Close menu",
+      account: "Sign In",
+    },
+    auth: {
+      eyebrow: "PADDOCK ACCESS",
+      loginTab: "Sign In",
+      signupTab: "Join",
+      forgotTitle: "Reset Password",
+      loginSubtitle: "Sign in to join race discussions, polls, and telemetry threads.",
+      signupSubtitle: "Create your F1 Community paddock pass in seconds.",
+      forgotSubtitle: "Enter your account email and we will send a reset link.",
+      emailLabel: "Email",
+      emailPlaceholder: "you@example.com",
+      nicknameLabel: "Display Name",
+      nicknamePlaceholder: "e.g. PitWallKR",
+      passwordLabel: "Password",
+      passwordPlaceholder: "At least 8 characters",
+      submitLogin: "Sign In",
+      submitSignup: "Create Account",
+      submitForgot: "Send Reset Link",
+      forgotLink: "Forgot password?",
+      backToLogin: "Back to Sign In",
+      noAccount: "New to F1 Community?",
+      hasAccount: "Already have an account?",
+      closeModal: "Close modal",
+      invalidEmail: "Please enter a valid email address.",
+      invalidPassword: "Password must be at least 8 characters.",
+      invalidNickname: "Display name must be at least 2 characters.",
+      loginSuccess: "Signed in successfully.",
+      signupSuccess: "Account created successfully.",
+      forgotSuccess: "Password reset link sent to your email.",
+      signOut: "Sign Out",
+    },
+    pwa: {
+      offlineEyebrow: "PIT WALL SIGNAL LOST",
+      offlineTitle: "You are currently offline",
+      offlineDescription:
+        "Cached pages remain available. Reconnect to load live race telemetry and community threads.",
+      offlineBanner: "Offline mode — Showing cached content",
+      retryConnection: "Reconnect",
+      installTitle: "Install F1 Community App",
+      installSubtitle: "Add to your home screen for full-screen app mode & race alerts.",
+      iosInstallHint: "Tap Share, then select 'Add to Home Screen'.",
+      browserInstallHint: "Use your browser menu or address-bar install icon to add F1 Community as an app.",
+      installButton: "Install App",
+      dismiss: "Dismiss",
+      pushEnable: "Enable race alerts",
+      pushEnabled: "Race alerts enabled",
+      pushDenied: "Notifications blocked in browser",
+      pushWelcomeTitle: "F1 Community Race Alerts Active",
+      pushWelcomeBody: "Lights out! You will now receive Grand Prix & paddock alerts.",
+    },
+    theme: {
+      label: "Theme",
+      system: "System",
+      light: "Light",
+      dark: "Dark",
+    },
+    ticker: {
+      nextGp: "NEXT GP",
+      lightsOut: "LIGHTS OUT",
+      season: "SEASON",
+      roundShort: "R",
+    },
+    home: {
+      heroBadge: "RACE WEEKEND HUB",
+      heroRoundMeta: "ROUND 24 · YAS MARINA",
+      heroTitlePrefix: "2026 Season Finale in Abu Dhabi — ",
+      heroTitleHighlight: "Championship Showdown",
+      heroTitleSuffix: "",
+      heroDescription:
+        "Active aerodynamics and next-gen hybrid power units have delivered an unforgettable title fight. Join live qualifying threads, pit-wall strategy debates, and full grid telemetry.",
+      sessionPractice: "FP1 / FP2",
+      sessionQualifying: "QUALIFYING",
+      sessionRace: "GRAND PRIX",
+      ctaJoinDiscussion: "Race Discussion",
+      ctaViewSchedule: "Full Calendar",
+      trendingTitle: "Trending in Paddock",
+      viewAll: "View all",
+      standingsEyebrow: "2026 CHAMPIONSHIP",
+      standingsTitle: "Championship Standings",
+      tabDrivers: "Drivers (WDC)",
+      tabConstructors: "Constructors (WCC)",
+      pts: "PTS",
+      hubTitle: "F1 Data Hub",
+      hubCards: {
+        racesEyebrow: "24 ROUNDS",
+        racesTitle: "Race Calendar",
+        racesDesc: "Full season schedule, session times & Grand Prix status",
+        driversEyebrow: "2026 GRID",
+        driversTitle: "Drivers Lineup",
+        driversDesc: "Driver profiles, racing numbers & WDC points",
+        teamsEyebrow: "CONSTRUCTORS",
+        teamsTitle: "F1 Teams",
+        teamsDesc: "Team headquarters, power units & constructor liveries",
+        circuitsEyebrow: "TRACK SPECS",
+        circuitsTitle: "Circuits Guide",
+        circuitsDesc: "Track lengths, race laps & official lap records",
+      },
+    },
+    community: {
+      eyebrow: "PADDOCK CLUB",
+      title: "Community",
+      description:
+        "Debate race strategy, unpack technical upgrades, and share the latest Formula 1 news.",
+      newPost: "New Post",
+      searchPlaceholder: "Search discussions, drivers, strategy...",
+      sortLabel: "Sort",
+      sortLatest: "Latest",
+      sortPopular: "Most Liked",
+      allCategories: "All",
+      categories: {
+        general: "General",
+        race: "Race Debate",
+        news: "News",
+        tech: "Tech & Strategy",
+      },
+      views: "Views",
+      likes: "Likes",
+      comments: "Comments",
+      hotBadge: "HOT",
+      emptyTitle: "No discussions found",
+      emptyDesc: "Try clearing filters or start the first Formula 1 thread.",
+      pollEyebrow: "RACE POLL",
+      pollTitle: "Abu Dhabi GP Pole Position Prediction",
+      pollVoted: "Vote recorded! Thank you for participating.",
+      pollPrompt: "1,284 votes · Click a driver to vote",
+      trendingTags: "Trending Topics",
+    },
+    races: {
+      eyebrow: "FIA FORMULA 1 WORLD CHAMPIONSHIP",
+      title: "Race Calendar",
+      description:
+        "Track every Grand Prix weekend, circuit location, and round status across the season.",
+      nextRaceBadge: "NEXT RACE",
+      round: "ROUND",
+      status: {
+        upcoming: "Upcoming",
+        live: "Live",
+        completed: "Completed",
+      },
+      filterAll: "All Rounds",
+      filterUpcoming: "Upcoming",
+      filterCompleted: "Completed",
+      trackLength: "Circuit Length",
+      raceLaps: "Laps",
+      lapRecord: "Lap Record",
+      startFinish: "START / FINISH",
+      emptyTitle: "No races scheduled",
+      emptyDesc: "Season Grand Prix rounds will appear here once synced.",
+    },
+    drivers: {
+      eyebrow: "2026 STARTING GRID",
+      title: "F1 Drivers",
+      description:
+        "Explore the Formula 1 driver grid, team colors, racing numbers, and championship points.",
+      searchPlaceholder: "Search driver name or 3-letter code...",
+      allTeams: "All Teams",
+      points: "PTS",
+      position: "POS",
+      emptyTitle: "No drivers found",
+      emptyDesc: "Driver standings will appear here once synced.",
+    },
+    teams: {
+      eyebrow: "2026 CONSTRUCTORS",
+      title: "Constructor Teams",
+      description:
+        "Factory bases, team principals, power unit suppliers, and constructor standings.",
+      base: "Base",
+      teamPrincipal: "Team Principal",
+      powerUnit: "Power Unit",
+      points: "PTS",
+      emptyTitle: "No teams found",
+      emptyDesc: "Constructor data will appear here once synced.",
+    },
+    circuits: {
+      eyebrow: "WORLD CIRCUITS",
+      title: "F1 Circuits",
+      description:
+        "Technical specifications, track lengths, race distances, and lap records around the globe.",
+      length: "Track Length",
+      laps: "Race Laps",
+      raceDistance: "Race Distance",
+      lapRecord: "Lap Record",
+      emptyTitle: "No circuits found",
+      emptyDesc: "Circuit specifications will appear here once synced.",
+      mapEyebrow: "GLOBAL TELEMETRY MAP",
+      mapTitle: "Circuit Locations",
+      viewGlobal: "World",
+      viewEurope: "Europe",
+      coordinates: "GPS Coordinates",
+      openGoogleMaps: "Open in Google Maps",
+      selectPinHint: "Click any pin or card to inspect track specs",
+    },
+    profile: {
+      eyebrow: "MY PADDOCK PASS",
+      title: "Driver Profile & Team Flair",
+      description:
+        "Choose your favorite F1 constructor to display a team color flair badge beside your name across the community.",
+      nicknameLabel: "Display Name",
+      flairTitle: "Select Constructor Flair",
+      flairSubtitle: "Your chosen team badge appears in posts, comments, live chat, and predictions.",
+      noFlair: "No Flair",
+      saveProfile: "Save Profile",
+      saved: "Profile & Team Flair saved!",
+      signInPrompt: "Sign in to sync your flair across devices",
+      guestNotice: "Guest preview mode — your Team Flair is saved locally on this device.",
+    },
+    predictions: {
+      eyebrow: "RACE WEEKEND GAME",
+      title: "Grand Prix Predictions",
+      description:
+        "Lock in your Pole Position, Podium (P1–P3), and Fastest Lap before qualifying to climb the season leaderboard.",
+      polePosition: "Pole Position (+10 PTS)",
+      winnerP1: "Race Winner P1 (+25 PTS)",
+      secondP2: "2nd Place P2 (+18 PTS)",
+      thirdP3: "3rd Place P3 (+15 PTS)",
+      fastestLap: "Fastest Lap (+10 PTS)",
+      submitPrediction: "Lock In Prediction",
+      savedMessage: "Prediction locked in for this Grand Prix!",
+      scoringTitle: "Scoring System",
+      leaderboardTitle: "Season Prediction Leaderboard",
+      rank: "POS",
+      player: "PLAYER",
+      points: "PTS",
+      selectDriver: "Select driver",
+    },
+    liveChat: {
+      eyebrow: "REALTIME PIT WALL",
+      title: "Race Weekend Live Chat",
+      placeholder: "Drop a live pit-wall reaction...",
+      send: "Send",
+      liveBadge: "LIVE",
+      realtimeHint: "Powered by Supabase Realtime",
+      empty: "Be the first to react in the live pit wall!",
+    },
+    postDetail: {
+      backToCommunity: "Back to Community",
+      pinnedBadge: "PINNED",
+      commentsTitle: "Comments",
+      commentPlaceholder: "Share your thoughts on this thread...",
+      postComment: "Post Comment",
+      deleteComment: "Delete",
+      noCommentsTitle: "No comments yet",
+      noCommentsDesc: "Be the first fan to join the discussion.",
+      signInToComment: "Sign in to post comments synced to your profile.",
+    },
+    detail: {
+      backToDrivers: "Back to Drivers",
+      backToTeams: "Back to Teams",
+      backToRaces: "Back to Schedule",
+      seasonProgression: "Season Points Progression",
+      headToHead: "Teammate Head-to-Head",
+      qualifyingBattle: "Qualifying",
+      raceBattle: "Grand Prix Finish",
+      teamDrivers: "2026 Constructor Lineup",
+      weekendSchedule: "Weekend Session Timetable",
+      localTimeNote: "Automatically converted to your local timezone",
+      exportCalendar: "Add to Calendar (.ics)",
+      liveApiTitle: "Live OpenF1 / Jolpica Sync",
+      liveApiSync: "Check Live F1 API",
+      liveApiSyncing: "Syncing...",
+    },
+    admin: {
+      eyebrow: "RACE CONTROL",
+      title: "Admin Dashboard",
+      description:
+        "Protected Race Control console for moderating posts, updating race statuses, and syncing live F1 data.",
+      restrictedTitle: "Admin Access Required",
+      restrictedDesc:
+        "This Race Control panel is restricted to accounts with the 'admin' role.",
+      devPreviewNote:
+        "Supabase env vars are not configured yet — showing local preview mode.",
+      tabOverview: "Overview",
+      tabModeration: "Post Moderation",
+      tabStandings: "Races & Standings",
+      pinPost: "Pin",
+      unpinPost: "Unpin",
+      deletePost: "Delete",
+      updateStatus: "Status",
+      syncExternalApi: "Test Live F1 API Sync",
+    },
+    spotify: {
+      buttonLabel: "Spotify Music",
+      eyebrow: "PADDOCK AUDIO",
+      title: "Spotify F1 Player",
+      tabCurated: "F1 Radio",
+      tabCustom: "Custom URL",
+      tabAccount: "My Spotify",
+      customPlaceholder: "Paste Spotify track, album, or playlist URL...",
+      customLoad: "Play",
+      customInvalid: "Please enter a valid open.spotify.com link or spotify: URI.",
+      recentLinks: "Recent Links",
+      connectButton: "Connect Spotify Account",
+      disconnectButton: "Disconnect",
+      connectedAs: "Connected as",
+      myPlaylists: "My Playlists",
+      noPlaylists: "No playlists found on your account.",
+      unconfiguredNotice:
+        "Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in .env.local to enable OAuth playlists & Web Playback SDK.",
+      sdkTitle: "Web Playback SDK",
+      sdkReady: "Player Ready",
+      sdkConnecting: "Connecting SDK...",
+      sdkPlaySelected: "Play via SDK",
+      sdkPremiumOnly: "Full Web Playback SDK controls require Spotify Premium.",
+      minimize: "Minimize",
+      expand: "Expand",
+      close: "Close",
+      embeddedInPost: "Attached Spotify Audio",
+      radioLive: "F1 RADIO",
+      chooseList: "Playlists",
+    },
+  },
+  ko: {
+    site: {
+      name: "F1 Community",
+      subtitle: "패독 허브",
+      description:
+        "Formula 1 팬들을 위한 커뮤니티, 레이스 일정, 실시간 순위, 드라이버·팀·서킷 정보 허브",
+      unofficialNotice: "비공식 Formula 1 팬 커뮤니티",
+      copyright: "All rights reserved.",
+    },
+    nav: {
+      home: "홈",
+      community: "커뮤니티",
+      races: "레이스",
+      drivers: "드라이버",
+      teams: "팀",
+      circuits: "서킷",
+      predictions: "승부 예측",
+      profile: "마이페이지",
+      admin: "관리자",
+      login: "로그인",
+      signup: "회원가입",
+      mainMenuLabel: "주 메뉴",
+      openMenu: "메뉴 열기",
+      closeMenu: "메뉴 닫기",
+      account: "로그인",
+    },
+    auth: {
+      eyebrow: "패독 액세스",
+      loginTab: "로그인",
+      signupTab: "회원가입",
+      forgotTitle: "비밀번호 재설정",
+      loginSubtitle: "레이스 토론, 실시간 투표, 텔레메트리 분석에 참여하세요.",
+      signupSubtitle: "F1 Community 계정을 만들고 패독에 합류하세요.",
+      forgotSubtitle: "가입한 이메일을 입력하시면 재설정 링크를 보내드립니다.",
+      emailLabel: "이메일",
+      emailPlaceholder: "you@example.com",
+      nicknameLabel: "닉네임",
+      nicknamePlaceholder: "예: PitWallKR",
+      passwordLabel: "비밀번호",
+      passwordPlaceholder: "8자 이상 입력",
+      submitLogin: "로그인",
+      submitSignup: "회원가입 완료",
+      submitForgot: "재설정 링크 보내기",
+      forgotLink: "비밀번호 찾기",
+      backToLogin: "로그인으로 돌아가기",
+      noAccount: "아직 계정이 없으신가요?",
+      hasAccount: "이미 계정이 있으신가요?",
+      closeModal: "닫기",
+      invalidEmail: "올바른 이메일 주소를 입력해 주세요.",
+      invalidPassword: "비밀번호는 8자 이상이어야 합니다.",
+      invalidNickname: "닉네임은 2자 이상 입력해 주세요.",
+      loginSuccess: "로그인되었습니다.",
+      signupSuccess: "회원가입이 완료되었습니다.",
+      forgotSuccess: "비밀번호 재설정 안내 메일을 발송했습니다.",
+      signOut: "로그아웃",
+    },
+    pwa: {
+      offlineEyebrow: "네트워크 연결 끊김",
+      offlineTitle: "현재 오프라인 상태입니다",
+      offlineDescription:
+        "캐시된 화면은 계속 볼 수 있습니다. 실시간 레이스 정보와 커뮤니티를 보려면 연결을 확인해 주세요.",
+      offlineBanner: "오프라인 모드 — 캐시된 콘텐츠 표시 중",
+      retryConnection: "다시 연결",
+      installTitle: "F1 Community 앱 설치",
+      installSubtitle: "홈 화면에 추가해 전체화면 앱과 레이스 알림을 받아보세요.",
+      iosInstallHint: "하단 공유 버튼 → '홈 화면에 추가'를 선택하세요.",
+      browserInstallHint: "브라우저 주소창의 설치 아이콘 또는 메뉴에서 '앱 설치 / 홈 화면에 추가'를 선택하세요.",
+      installButton: "앱 설치",
+      dismiss: "닫기",
+      pushEnable: "레이스 푸시 알림 켜기",
+      pushEnabled: "레이스 알림 활성화됨",
+      pushDenied: "브라우저에서 알림이 차단됨",
+      pushWelcomeTitle: "F1 Community 알림이 활성화되었습니다",
+      pushWelcomeBody: "그랑프리 시작과 주요 패독 소식을 가장 먼저 알려드릴게요!",
+    },
+    theme: {
+      label: "테마",
+      system: "시스템",
+      light: "화이트",
+      dark: "다크",
+    },
+    ticker: {
+      nextGp: "다음 그랑프리",
+      lightsOut: "스타트까지",
+      season: "시즌",
+      roundShort: "R",
+    },
+    home: {
+      heroBadge: "레이스 위켄드 허브",
+      heroRoundMeta: "ROUND 24 · 야스 마리나",
+      heroTitlePrefix: "2026 시즌 최종전 아부다비 GP, ",
+      heroTitleHighlight: "챔피언십 타이틀 결정전",
+      heroTitleSuffix: "",
+      heroDescription:
+        "새로운 액티브 에어로 규정과 차세대 하이브리드 파워유닛이 만들어낸 치열한 시즌. 라이브 퀄리파잉 토론과 피트월 전략 분석에 합류하세요.",
+      sessionPractice: "FP1 / FP2",
+      sessionQualifying: "퀄리파잉",
+      sessionRace: "결승 레이스",
+      ctaJoinDiscussion: "레이스 토론방",
+      ctaViewSchedule: "전체 일정 보기",
+      trendingTitle: "실시간 인기 게시글",
+      viewAll: "전체보기",
+      standingsEyebrow: "2026 챔피언십",
+      standingsTitle: "실시간 챔피언십 순위",
+      tabDrivers: "드라이버 (WDC)",
+      tabConstructors: "컨스트럭터 (WCC)",
+      pts: "PTS",
+      hubTitle: "F1 데이터 허브",
+      hubCards: {
+        racesEyebrow: "24 라운드",
+        racesTitle: "레이스 캘린더",
+        racesDesc: "시즌 전체 일정, 세션 시간표 및 그랑프리 현황",
+        driversEyebrow: "2026 그리드",
+        driversTitle: "드라이버 라인업",
+        driversDesc: "드라이버 프로필, 레이싱 넘버 및 챔피언십 포인트",
+        teamsEyebrow: "컨스트럭터",
+        teamsTitle: "F1 팀",
+        teamsDesc: "팀 거점, 파워유닛, 팀 대표 및 리버리 정보",
+        circuitsEyebrow: "트랙 스펙",
+        circuitsTitle: "서킷 가이드",
+        circuitsDesc: "트랙 길이, 레이스 랩 수 및 공식 랩 레코드",
+      },
+    },
+    community: {
+      eyebrow: "패독 클럽",
+      title: "커뮤니티",
+      description:
+        "레이스 전략 토론, 테크니컬 업그레이드 분석, 최신 F1 뉴스를 팬들과 함께 나누세요.",
+      newPost: "새 글 작성",
+      searchPlaceholder: "게시글, 드라이버, 전략 검색...",
+      sortLabel: "정렬",
+      sortLatest: "최신순",
+      sortPopular: "인기순",
+      allCategories: "전체",
+      categories: {
+        general: "자유",
+        race: "레이스 토론",
+        news: "뉴스",
+        tech: "테크/전략",
+      },
+      views: "조회",
+      likes: "좋아요",
+      comments: "댓글",
+      hotBadge: "인기",
+      emptyTitle: "등록된 게시글이 없습니다",
+      emptyDesc: "필터를 변경하거나 첫 번째 F1 커뮤니티 글을 작성해 보세요.",
+      pollEyebrow: "레이스 투표",
+      pollTitle: "아부다비 GP 폴 포지션 예측",
+      pollVoted: "투표가 반영되었습니다! 참여해 주셔서 감사합니다.",
+      pollPrompt: "1,284명 참여 · 드라이버를 클릭해 투표하세요",
+      trendingTags: "인기 토픽",
+    },
+    races: {
+      eyebrow: "FIA FORMULA 1 월드 챔피언십",
+      title: "레이스 일정",
+      description:
+        "시즌 전체 그랑프리 캘린더와 개최 서킷, 라운드별 진행 현황을 확인합니다.",
+      nextRaceBadge: "다음 레이스",
+      round: "ROUND",
+      status: {
+        upcoming: "진행 예정",
+        live: "라이브",
+        completed: "종료",
+      },
+      filterAll: "전체 라운드",
+      filterUpcoming: "진행 예정",
+      filterCompleted: "종료됨",
+      trackLength: "트랙 길이",
+      raceLaps: "레이스 랩",
+      lapRecord: "랩 레코드",
+      startFinish: "스타트 / 피니시",
+      emptyTitle: "등록된 레이스 일정이 없습니다",
+      emptyDesc: "시즌 그랑프리 일정이 연동되면 이곳에 표시됩니다.",
+    },
+    drivers: {
+      eyebrow: "2026 스타팅 그리드",
+      title: "F1 드라이버",
+      description:
+        "2026 시즌 드라이버 라인업, 팀 컬러, 레이싱 넘버와 챔피언십 포인트 현황입니다.",
+      searchPlaceholder: "드라이버 이름 또는 3자리 코드 검색...",
+      allTeams: "전체 팀",
+      points: "PTS",
+      position: "순위",
+      emptyTitle: "드라이버 정보가 없습니다",
+      emptyDesc: "검색 조건을 바꾸거나 데이터 연동을 확인해 주세요.",
+    },
+    teams: {
+      eyebrow: "2026 컨스트럭터",
+      title: "컨스트럭터 팀",
+      description:
+        "F1 참가 팀의 본사 거점, 팀 대표, 파워유닛 및 컨스트럭터 챔피언십 현황입니다.",
+      base: "거점",
+      teamPrincipal: "팀 대표",
+      powerUnit: "파워유닛",
+      points: "PTS",
+      emptyTitle: "등록된 팀 정보가 없습니다",
+      emptyDesc: "컨스트럭터 데이터가 연동되면 이곳에 표시됩니다.",
+    },
+    circuits: {
+      eyebrow: "월드 서킷",
+      title: "F1 서킷",
+      description:
+        "그랑프리가 개최되는 전 세계 F1 서킷의 트랙 길이, 랩 수 및 랩 레코드 스펙입니다.",
+      length: "트랙 길이",
+      laps: "총 랩 수",
+      raceDistance: "총 주행 거리",
+      lapRecord: "랩 레코드",
+      emptyTitle: "등록된 서킷 정보가 없습니다",
+      emptyDesc: "F1 서킷 데이터가 연동되면 이곳에 표시됩니다.",
+      mapEyebrow: "글로벌 텔레메트리 맵",
+      mapTitle: "전 세계 서킷 위치 지도",
+      viewGlobal: "전 세계",
+      viewEurope: "유럽 확대",
+      coordinates: "GPS 좌표",
+      openGoogleMaps: "Google 지도에서 보기",
+      selectPinHint: "지도의 핀이나 아래 카드를 클릭해 서킷 정보를 확인하세요",
+    },
+    profile: {
+      eyebrow: "마이 패독 패스",
+      title: "프로필 & 응원 팀 플레어",
+      description:
+        "응원하는 F1 컨스트럭터 팀을 선택하면 커뮤니티 게시글·댓글·라이브 채팅·승부 예측에 팀 컬러 배지가 표시됩니다.",
+      nicknameLabel: "닉네임",
+      flairTitle: "응원 팀 플레어 선택",
+      flairSubtitle: "선택한 팀 배지가 내 닉네임 옆에 표시됩니다.",
+      noFlair: "플레어 없음",
+      saveProfile: "프로필 저장",
+      saved: "프로필과 팀 플레어가 저장되었습니다!",
+      signInPrompt: "로그인하면 모든 기기에서 팀 플레어가 동기화됩니다",
+      guestNotice: "게스트 미리보기 모드 — 선택한 팀 플레어가 현재 기기에 저장됩니다.",
+    },
+    predictions: {
+      eyebrow: "레이스 위켄드 미니게임",
+      title: "그랑프리 승부 예측",
+      description:
+        "퀄리파잉 시작 전 폴 포지션, 포디움(P1~P3), 패스티스트 랩을 예측하고 시즌 리더보드에 도전하세요.",
+      polePosition: "폴 포지션 (+10 PTS)",
+      winnerP1: "우승 P1 (+25 PTS)",
+      secondP2: "2위 P2 (+18 PTS)",
+      thirdP3: "3위 P3 (+15 PTS)",
+      fastestLap: "패스티스트 랩 (+10 PTS)",
+      submitPrediction: "예측 제출하기",
+      savedMessage: "이번 그랑프리 승부 예측이 저장되었습니다!",
+      scoringTitle: "포인트 배점 규칙",
+      leaderboardTitle: "시즌 승부 예측 리더보드",
+      rank: "순위",
+      player: "플레이어",
+      points: "포인트",
+      selectDriver: "드라이버 선택",
+    },
+    liveChat: {
+      eyebrow: "실시간 피트월",
+      title: "레이스 위켄드 라이브 응원방",
+      placeholder: "실시간 피트월 응원 메시지를 입력하세요...",
+      send: "전송",
+      liveBadge: "LIVE",
+      realtimeHint: "Supabase Realtime 실시간 연동",
+      empty: "첫 번째 실시간 응원 메시지를 남겨보세요!",
+    },
+    postDetail: {
+      backToCommunity: "커뮤니티 목록으로",
+      pinnedBadge: "공지",
+      commentsTitle: "댓글",
+      commentPlaceholder: "게시글에 대한 의견을 남겨보세요...",
+      postComment: "댓글 등록",
+      deleteComment: "삭제",
+      noCommentsTitle: "댓글이 아직 없습니다",
+      noCommentsDesc: "첫 번째 댓글로 토론에 참여해 보세요.",
+      signInToComment: "로그인하면 내 닉네임과 팀 플레어로 댓글이 저장됩니다.",
+    },
+    detail: {
+      backToDrivers: "드라이버 목록으로",
+      backToTeams: "팀 목록으로",
+      backToRaces: "레이스 일정으로",
+      seasonProgression: "시즌 라운드별 포인트 추이",
+      headToHead: "팀메이트 맞대결 (Head-to-Head)",
+      qualifyingBattle: "퀄리파잉 전적",
+      raceBattle: "결승 레이스 전적",
+      teamDrivers: "2026 팀 드라이버 라인업",
+      weekendSchedule: "레이스 위켄드 세션 시간표",
+      localTimeNote: "현재 브라우저의 현지 시간대로 자동 변환되었습니다",
+      exportCalendar: "캘린더에 추가 (.ics)",
+      liveApiTitle: "OpenF1 / Jolpica 실시간 데이터 연동",
+      liveApiSync: "실시간 F1 API 확인",
+      liveApiSyncing: "동기화 중...",
+    },
+    admin: {
+      eyebrow: "레이스 컨트롤",
+      title: "관리자 대시보드",
+      description:
+        "관리자 권한(admin)으로 게시글 관리, 레이스 상태 업데이트, 실시간 F1 API 동기화를 수행합니다.",
+      restrictedTitle: "관리자 권한이 필요합니다",
+      restrictedDesc:
+        "이 레이스 컨트롤 화면은 관리자 계정(role: admin)으로 로그인한 경우에만 접근할 수 있습니다.",
+      devPreviewNote:
+        "Supabase 환경 변수가 아직 설정되지 않아 로컬 미리보기 모드로 표시됩니다.",
+      tabOverview: "개요",
+      tabModeration: "게시글 관리",
+      tabStandings: "레이스·순위 관리",
+      pinPost: "공지 고정",
+      unpinPost: "고정 해제",
+      deletePost: "삭제",
+      updateStatus: "상태",
+      syncExternalApi: "실시간 F1 API 연동 테스트",
+    },
+    spotify: {
+      buttonLabel: "Spotify 음악",
+      eyebrow: "패독 오디오",
+      title: "Spotify F1 플레이어",
+      tabCurated: "F1 라디오",
+      tabCustom: "링크 재생",
+      tabAccount: "내 Spotify",
+      customPlaceholder: "Spotify 트랙, 앨범, 플레이리스트 링크 붙여넣기...",
+      customLoad: "재생",
+      customInvalid: "올바른 open.spotify.com 링크 또는 spotify: URI를 입력해 주세요.",
+      recentLinks: "최근 재생 링크",
+      connectButton: "Spotify 계정 연결",
+      disconnectButton: "연결 해제",
+      connectedAs: "연결된 계정",
+      myPlaylists: "내 플레이리스트",
+      noPlaylists: "불러온 플레이리스트가 없습니다.",
+      unconfiguredNotice:
+        "OAuth 내 플레이리스트 및 Web Playback SDK 제어는 .env.local에 SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET 설정 시 활성화됩니다.",
+      sdkTitle: "Web Playback SDK",
+      sdkReady: "플레이어 준비됨",
+      sdkConnecting: "SDK 연결 중...",
+      sdkPlaySelected: "SDK로 재생",
+      sdkPremiumOnly: "Web Playback SDK 직접 제어는 Spotify Premium 계정이 필요합니다.",
+      minimize: "최소화",
+      expand: "펼치기",
+      close: "닫기",
+      embeddedInPost: "첨부된 Spotify 음악",
+      radioLive: "F1 라디오",
+      chooseList: "리스트 선택",
+    },
+  },
+};

@@ -6,7 +6,18 @@ export const env = {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
     process.env.SUPABASE_PUBLISHABLE_KEY ??
     "",
+  vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "",
+  spotifyClientId: process.env.SPOTIFY_CLIENT_ID ?? "",
+  spotifyClientSecret: process.env.SPOTIFY_CLIENT_SECRET ?? "",
 } as const;
+
+export function hasSupabaseEnv(): boolean {
+  return Boolean(env.supabaseUrl && env.supabasePublishableKey);
+}
+
+export function hasSpotifyEnv(): boolean {
+  return Boolean(env.spotifyClientId && env.spotifyClientSecret);
+}
 
 export function assertSupabaseEnv(): { url: string; key: string } {
   const { supabaseUrl, supabasePublishableKey } = env;

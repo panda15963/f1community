@@ -7,6 +7,8 @@ export interface Post extends BaseEntity {
   category: PostCategory;
   authorId: string;
   authorName: string;
+  authorTeamId?: string;
+  isPinned?: boolean;
   viewCount: number;
   likeCount: number;
   commentCount: number;
@@ -16,6 +18,7 @@ export interface Comment extends BaseEntity {
   postId: string;
   authorId: string;
   authorName: string;
+  authorTeamId?: string;
   content: string;
 }
 

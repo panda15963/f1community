@@ -6,4 +6,6 @@ export interface Circuit {
   lengthKm: number;
   laps: number;
   lapRecord?: string;
+  latitude?: number;
+  longitude?: number;
 }

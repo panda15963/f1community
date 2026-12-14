@@ -2,22 +2,30 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils/cn";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
+type ButtonSize = "sm" | "md";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-red-600 text-white hover:bg-red-700 disabled:bg-red-400",
+    "bg-f1-red text-white hover:bg-f1-red-hover disabled:opacity-50",
   secondary:
-    "border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800",
+    "border border-f1-border-strong bg-f1-surface text-f1-text hover:border-f1-red hover:bg-f1-surface-hover",
   ghost:
-    "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800",
+    "text-f1-text-secondary hover:bg-f1-chip hover:text-f1-text",
+};
+
+const sizeClasses: Record<ButtonSize, string> = {
+  sm: "px-3 py-1.5 text-xs",
+  md: "px-4 py-2 text-sm",
 };
 
 export function Button({
   variant = "primary",
+  size = "md",
   className,
   type = "button",
   ...props
@@ -26,8 +34,9 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed",
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md font-display font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-f1-red disabled:cursor-not-allowed",
         variantClasses[variant],
+        sizeClasses[size],
         className
       )}
       {...props}

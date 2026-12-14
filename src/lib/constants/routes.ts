@@ -5,6 +5,8 @@ export const ROUTES = {
   drivers: "/drivers",
   teams: "/teams",
   circuits: "/circuits",
+  predictions: "/predictions",
+  profile: "/profile",
   login: "/login",
   signup: "/signup",
   forgotPassword: "/forgot-password",

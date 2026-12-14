@@ -1,26 +1,147 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Light Mode — Paddock Editorial */
+  --f1-bg: #f4f3f1;
+  --f1-bg-alt: #eae8e3;
+  --f1-surface: #ffffff;
+  --f1-surface-hover: #faf9f7;
+  --f1-border: #dcdad4;
+  --f1-border-strong: #c2bfd0;
+  --f1-text: #15151e;
+  --f1-text-secondary: #4e4e5c;
+  --f1-text-muted: #767687;
+  --f1-chip: #ecebef;
+  --f1-grid-line: rgba(21, 21, 30, 0.045);
+
+  /* Brand & Carbon Constants */
+  --f1-red: #e10600;
+  --f1-red-hover: #ff1e17;
+  --f1-carbon: #15151e;
+  --f1-carbon-deep: #0b0b10;
+  --f1-carbon-border: #2a2a38;
+
+  /* Compatibility aliases */
+  --background: var(--f1-bg);
+  --foreground: var(--f1-text);
+}
+
+.dark {
+  /* Dark Mode — Pit Wall Carbon */
+  --f1-bg: #101016;
+  --f1-bg-alt: #15151e;
+  --f1-surface: #1b1b26;
+  --f1-surface-hover: #232332;
+  --f1-border: #2d2d3d;
+  --f1-border-strong: #43435a;
+  --f1-text: #f7f7fa;
+  --f1-text-secondary: #a8a8ba;
+  --f1-text-muted: #78788c;
+  --f1-chip: #262636;
+  --f1-grid-line: rgba(255, 255, 255, 0.04);
+
+  --background: var(--f1-bg);
+  --foreground: var(--f1-text);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-f1-bg: var(--f1-bg);
+  --color-f1-bg-alt: var(--f1-bg-alt);
+  --color-f1-surface: var(--f1-surface);
+  --color-f1-surface-hover: var(--f1-surface-hover);
+  --color-f1-border: var(--f1-border);
+  --color-f1-border-strong: var(--f1-border-strong);
+  --color-f1-text: var(--f1-text);
+  --color-f1-text-secondary: var(--f1-text-secondary);
+  --color-f1-text-muted: var(--f1-text-muted);
+  --color-f1-chip: var(--f1-chip);
+  --color-f1-red: var(--f1-red);
+  --color-f1-red-hover: var(--f1-red-hover);
+  --color-f1-carbon: var(--f1-carbon);
+  --color-f1-carbon-deep: var(--f1-carbon-deep);
+  --color-f1-carbon-border: var(--f1-carbon-border);
+
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-f1-display), var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--f1-bg);
+  color: var(--f1-text);
+  touch-action: manipulation;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Signature Formula 1 Top-Right Rounded Bracket Motifs */
+.f1-bracket {
+  border-top: 2px solid var(--f1-border-strong);
+  border-right: 2px solid var(--f1-border-strong);
+  border-bottom: 1px solid var(--f1-border);
+  border-left: 1px solid var(--f1-border);
+  border-top-right-radius: 18px;
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+  border-top-left-radius: 4px;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.f1-bracket:hover {
+  border-top-color: var(--f1-red);
+  border-right-color: var(--f1-red);
+}
+
+.f1-bracket-red {
+  border-top: 4px solid var(--f1-red);
+  border-right: 4px solid var(--f1-red);
+  border-bottom: 1px solid var(--f1-border);
+  border-left: 1px solid var(--f1-border);
+  border-top-right-radius: 22px;
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+  border-top-left-radius: 4px;
+}
+
+.f1-bracket-team {
+  border-top: 3px solid var(--team-color, var(--f1-red));
+  border-right: 3px solid var(--team-color, var(--f1-red));
+  border-bottom: 1px solid var(--f1-border);
+  border-left: 1px solid var(--f1-border);
+  border-top-right-radius: 18px;
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+  border-top-left-radius: 4px;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.f1-telemetry-grid {
+  background-image:
+    linear-gradient(to right, var(--f1-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--f1-grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@keyframes f1LivePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(1.25);
+  }
+}
+
+.f1-live-dot {
+  animation: f1LivePulse 1.6s ease-in-out infinite;
 }

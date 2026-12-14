@@ -1,0 +1,44 @@
+import { ImageResponse } from "next/og";
+
+export const size = {
+  width: 180,
+  height: 180,
+};
+
+export const contentType = "image/png";
+
+export default function AppleIcon() {
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "#15151E",
+        }}
+      >
+        <svg
+          width="140"
+          height="35"
+          viewBox="0 0 120 30"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M4 28L24 8C28 4 33 2 41 2H96L88 10H42C37 10 34 11.5 31 14.5L17.5 28H4Z"
+            fill="#E10600"
+          />
+          <path
+            d="M23 28L34 17C36.5 14.5 39.5 13.5 44 13.5H84.5L77 21H44.5C42 21 40.5 21.8 39 23.3L34.3 28H23Z"
+            fill="#E10600"
+          />
+          <path d="M103 2H116L90 28H77L103 2Z" fill="#FFFFFF" />
+        </svg>
+      </div>
+    ),
+    { ...size }
+  );
+}

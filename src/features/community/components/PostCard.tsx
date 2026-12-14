@@ -1,32 +1,115 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
 import { Card } from "@/components/common/Card";
+import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
+import { ROUTES } from "@/lib/constants/routes";
+import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
+import { useI18n } from "@/stores/localeStore";
+import { togglePostLike } from "../services/postService";
 import type { Post } from "../types/post";
 
 interface PostCardProps {
   post: Post;
+  isHot?: boolean;
 }
 
-export function PostCard({ post }: PostCardProps) {
+const CATEGORY_COLORS: Record<Post["category"], string> = {
+  tech: "#E10600",
+  race: "#FF8000",
+  news: "#3671C6",
+  general: "#76768A",
+};
+
+export function PostCard({ post, isHot }: PostCardProps) {
+  const { t, dateLocale } = useI18n();
+  const [liked, setLiked] = useState(false);
+
+  const likeCount = post.likeCount + (liked ? 1 : 0);
+
   return (
-    <Card className="transition-colors hover:border-zinc-300 dark:hover:border-zinc-700">
-      <div className="flex items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-        <span className="rounded bg-zinc-100 px-2 py-0.5 font-medium uppercase dark:bg-zinc-800">
-          {post.category}
-        </span>
-        <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>
+    <Card
+      variant={post.isPinned ? "red" : "bracket"}
+      className="flex items-start justify-between gap-4 p-4 sm:p-5"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {post.isPinned ? (
+            <span className="rounded-sm bg-f1-red px-1.5 py-0.5 font-display text-[11px] font-black tracking-wider text-white uppercase">
+              {t.postDetail.pinnedBadge}
+            </span>
+          ) : isHot ? (
+            <span className="rounded-sm bg-f1-red px-1.5 py-0.5 font-display text-[11px] font-black tracking-wider text-white uppercase">
+              {t.community.hotBadge}
+            </span>
+          ) : null}
+          <span
+            className="font-display font-bold tracking-wider uppercase"
+            style={{ color: CATEGORY_COLORS[post.category] }}
+          >
+            {t.community.categories[post.category]}
+          </span>
+          <span className="text-f1-text-muted">·</span>
+          <span className="font-medium text-f1-text-secondary">
+            {post.authorName}
+          </span>
+          <TeamFlairBadge teamId={post.authorTeamId} compact />
+          <span className="text-f1-text-muted">·</span>
+          <time
+            dateTime={post.createdAt}
+            className="font-mono text-f1-text-muted"
+          >
+            {formatDate(post.createdAt, dateLocale)}
+          </time>
+        </div>
+
+        <Link
+          href={`${ROUTES.community}/${post.id}`}
+          className="group block"
+        >
+          <h2 className="mt-2 font-display text-base font-bold text-f1-text transition-colors group-hover:text-f1-red sm:text-lg">
+            {post.title}
+          </h2>
+          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-f1-text-secondary">
+            {post.content}
+          </p>
+        </Link>
+
+        <div className="mt-3.5 flex flex-wrap items-center gap-4 font-mono text-xs text-f1-text-muted tabular-nums">
+          <span>
+            {t.community.views} {post.viewCount.toLocaleString()}
+          </span>
+          <span>
+            {t.community.comments} {post.commentCount}
+          </span>
+        </div>
       </div>
-      <h2 className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-        {post.title}
-      </h2>
-      <p className="mt-1 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">
-        {post.content}
-      </p>
-      <div className="mt-4 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-        <span>{post.authorName}</span>
-        <span>
-          조회 {post.viewCount} · 좋아요 {post.likeCount} · 댓글 {post.commentCount}
+
+      <button
+        type="button"
+        onClick={() => {
+          const prev = liked;
+          setLiked(!prev);
+          void togglePostLike(post.id, prev).then((res) => {
+            if (res.error) setLiked(prev);
+          });
+        }}
+        aria-pressed={liked}
+        aria-label={t.community.likes}
+        className={cn(
+          "flex min-w-[54px] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border px-2.5 py-2 transition-colors",
+          liked
+            ? "border-f1-red bg-f1-red/12 text-f1-red"
+            : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-f1-red hover:text-f1-red"
+        )}
+      >
+        <span className="text-xs leading-none">▲</span>
+        <span className="mt-1 font-mono text-xs font-bold tabular-nums">
+          {likeCount}
         </span>
-      </div>
+      </button>
     </Card>
   );
 }

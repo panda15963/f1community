@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>F1 Community</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #101016;
+        color: #f7f7fa;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        text-align: center;
+        padding: 24px;
+      }
+      .card {
+        max-width: 380px;
+        background: #15151e;
+        border: 1px solid #2d2d3d;
+        border-top: 4px solid #e10600;
+        border-right: 4px solid #e10600;
+        border-radius: 4px 20px 8px 8px;
+        padding: 28px 24px;
+      }
+      h1 {
+        margin: 16px 0 8px;
+        font-size: 20px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #a8a8ba;
+      }
+      code {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: #0b0b10;
+        color: #ffffff;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <svg width="96" height="24" viewBox="0 0 120 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 28L24 8C28 4 33 2 41 2H96L88 10H42C37 10 34 11.5 31 14.5L17.5 28H4Z" fill="#E10600"/>
+        <path d="M23 28L34 17C36.5 14.5 39.5 13.5 44 13.5H84.5L77 21H44.5C42 21 40.5 21.8 39 23.3L34.3 28H23Z" fill="#E10600"/>
+        <path d="M103 2H116L90 28H77L103 2Z" fill="#FFFFFF"/>
+      </svg>
+      <h1>F1 Community</h1>
+      <p>
+        Configure your deployed Next.js URL via <strong>CAPACITOR_SERVER_URL</strong> and run <strong>npm run cap:sync</strong> to load the live app shell.
+      </p>
+      <code>CAPACITOR_SERVER_URL=https://your-domain.com</code>
+    </div>
+  </body>
+</html>

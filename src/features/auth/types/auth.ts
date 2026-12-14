@@ -2,6 +2,8 @@ export interface AuthUser {
   id: string;
   email: string;
   nickname?: string;
+  avatarUrl?: string;
+  favoriteTeamId?: string;
   role: "user" | "admin";
 }
 

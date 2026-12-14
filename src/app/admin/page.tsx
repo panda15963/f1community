@@ -1,22 +1,29 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/common/PageHeader";
 import { AdminDashboard } from "@/features/admin/components/AdminDashboard";
 import { getAdminDashboardStats } from "@/features/admin/services/adminService";
+import { getPosts } from "@/features/community/services/postService";
+import { getDrivers } from "@/features/driver/services/driverService";
+import { getRacesBySeason } from "@/features/race/services/raceService";
+import { CURRENT_F1_SEASON } from "@/lib/constants/f1";
 
 export const metadata: Metadata = {
-  title: "관리자 대시보드",
+  title: "Race Control Admin",
 };
 
 export default async function AdminPage() {
-  const stats = await getAdminDashboardStats();
+  const [stats, posts, races, drivers] = await Promise.all([
+    getAdminDashboardStats(),
+    getPosts(),
+    getRacesBySeason(CURRENT_F1_SEASON),
+    getDrivers(),
+  ]);
 
   return (
-    <div>
-      <PageHeader
-        title="관리자 대시보드"
-        description="회원, 게시글, 신고 현황을 관리하는 영역입니다."
-      />
-      <AdminDashboard stats={stats} />
-    </div>
+    <AdminDashboard
+      stats={stats}
+      initialPosts={posts}
+      initialRaces={races}
+      initialDrivers={drivers}
+    />
   );
 }

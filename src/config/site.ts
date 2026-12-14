@@ -1,18 +1,29 @@
 import { ROUTES } from "@/lib/constants/routes";
 
+export type NavKey =
+  | "community"
+  | "races"
+  | "drivers"
+  | "teams"
+  | "circuits"
+  | "predictions";
+
 export interface NavItem {
+  key: NavKey;
   label: string;
   href: string;
 }
 
 export const siteConfig = {
   name: "F1 Community",
-  description: "Formula 1 팬들을 위한 커뮤니티, 레이스 일정, 드라이버·팀·서킷 정보 허브",
+  description:
+    "Formula 1 fan community, race calendar, live standings, predictions, drivers, constructors, and circuit telemetry hub.",
   navItems: [
-    { label: "커뮤니티", href: ROUTES.community },
-    { label: "레이스", href: ROUTES.races },
-    { label: "드라이버", href: ROUTES.drivers },
-    { label: "팀", href: ROUTES.teams },
-    { label: "서킷", href: ROUTES.circuits },
+    { key: "community", label: "Community", href: ROUTES.community },
+    { key: "races", label: "Schedule", href: ROUTES.races },
+    { key: "predictions", label: "Predictions", href: ROUTES.predictions },
+    { key: "drivers", label: "Drivers", href: ROUTES.drivers },
+    { key: "teams", label: "Teams", href: ROUTES.teams },
+    { key: "circuits", label: "Circuits", href: ROUTES.circuits },
   ] satisfies NavItem[],
 } as const;

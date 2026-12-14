@@ -1,11 +1,27 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { CapacitorBridge } from "@/components/capacitor/CapacitorBridge";
+import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
+import { SpotifyTopRadio } from "@/components/spotify/SpotifyTopRadio";
+import { AuthModal } from "@/features/auth/components/AuthModal";
+import { LocaleSyncEffect } from "@/stores/localeStore";
+import { ThemeSyncEffect } from "@/stores/themeStore";
 
 interface AppProvidersProps {
   children: ReactNode;
 }
 
 export function AppProviders({ children }: AppProvidersProps) {
-  return <>{children}</>;
+  return (
+    <>
+      <ThemeSyncEffect />
+      <LocaleSyncEffect />
+      <CapacitorBridge />
+      {children}
+      <AuthModal />
+      <SpotifyTopRadio />
+      <PwaInstallBanner />
+    </>
+  );
 }

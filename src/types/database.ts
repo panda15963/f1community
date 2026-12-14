@@ -6,23 +6,371 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-/**
- * Placeholder Supabase Database schema type.
- * Replace with generated types via `supabase gen types typescript`.
- */
 export interface Database {
   public: {
-    Tables: Record<
-      string,
-      {
-        Row: Record<string, Json>;
-        Insert: Record<string, Json>;
-        Update: Record<string, Json>;
-        Relationships: never[];
-      }
-    >;
+    Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          email: string;
+          nickname: string;
+          avatar_url: string | null;
+          favorite_team_id: string | null;
+          role: "user" | "admin";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          email: string;
+          nickname: string;
+          avatar_url?: string | null;
+          favorite_team_id?: string | null;
+          role?: "user" | "admin";
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          email?: string;
+          nickname?: string;
+          avatar_url?: string | null;
+          favorite_team_id?: string | null;
+          role?: "user" | "admin";
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      teams: {
+        Row: {
+          id: string;
+          name: string;
+          full_name: string;
+          base: string;
+          team_principal: string;
+          power_unit: string;
+          color_hex: string;
+          points: number;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          name: string;
+          full_name: string;
+          base: string;
+          team_principal: string;
+          power_unit: string;
+          color_hex: string;
+          points?: number;
+          updated_at?: string;
+        };
+        Update: {
+          name?: string;
+          full_name?: string;
+          base?: string;
+          team_principal?: string;
+          power_unit?: string;
+          color_hex?: string;
+          points?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      drivers: {
+        Row: {
+          id: string;
+          number: number;
+          code: string;
+          name: string;
+          nationality: string;
+          team_id: string;
+          team_name: string;
+          points: number;
+          image_url: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          number: number;
+          code: string;
+          name: string;
+          nationality: string;
+          team_id: string;
+          team_name: string;
+          points?: number;
+          image_url?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          number?: number;
+          code?: string;
+          name?: string;
+          nationality?: string;
+          team_id?: string;
+          team_name?: string;
+          points?: number;
+          image_url?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      circuits: {
+        Row: {
+          id: string;
+          name: string;
+          country: string;
+          city: string;
+          length_km: number;
+          laps: number;
+          lap_record: string | null;
+          latitude: number | null;
+          longitude: number | null;
+        };
+        Insert: {
+          id: string;
+          name: string;
+          country: string;
+          city: string;
+          length_km: number;
+          laps: number;
+          lap_record?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+        };
+        Update: {
+          name?: string;
+          country?: string;
+          city?: string;
+          length_km?: number;
+          laps?: number;
+          lap_record?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+        };
+        Relationships: [];
+      };
+      races: {
+        Row: {
+          id: string;
+          season: number;
+          round: number;
+          name: string;
+          circuit_id: string;
+          circuit_name: string;
+          country: string;
+          race_date: string;
+          status: "upcoming" | "live" | "completed";
+        };
+        Insert: {
+          id: string;
+          season: number;
+          round: number;
+          name: string;
+          circuit_id: string;
+          circuit_name: string;
+          country: string;
+          race_date: string;
+          status?: "upcoming" | "live" | "completed";
+        };
+        Update: {
+          season?: number;
+          round?: number;
+          name?: string;
+          circuit_id?: string;
+          circuit_name?: string;
+          country?: string;
+          race_date?: string;
+          status?: "upcoming" | "live" | "completed";
+        };
+        Relationships: [];
+      };
+      posts: {
+        Row: {
+          id: string;
+          title: string;
+          content: string;
+          category: "general" | "race" | "news" | "tech";
+          author_id: string | null;
+          author_name: string;
+          author_team_id: string | null;
+          is_pinned: boolean;
+          view_count: number;
+          like_count: number;
+          comment_count: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          content: string;
+          category?: "general" | "race" | "news" | "tech";
+          author_id?: string | null;
+          author_name: string;
+          author_team_id?: string | null;
+          is_pinned?: boolean;
+          view_count?: number;
+          like_count?: number;
+          comment_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          title?: string;
+          content?: string;
+          category?: "general" | "race" | "news" | "tech";
+          author_team_id?: string | null;
+          is_pinned?: boolean;
+          view_count?: number;
+          like_count?: number;
+          comment_count?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      comments: {
+        Row: {
+          id: string;
+          post_id: string;
+          author_id: string | null;
+          author_name: string;
+          author_team_id: string | null;
+          content: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          post_id: string;
+          author_id?: string | null;
+          author_name: string;
+          author_team_id?: string | null;
+          content: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          content?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      post_likes: {
+        Row: {
+          post_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          post_id: string;
+          user_id: string;
+          created_at?: string;
+        };
+        Update: {
+          post_id?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string | null;
+          p256dh?: string;
+          auth?: string;
+        };
+        Relationships: [];
+      };
+      race_predictions: {
+        Row: {
+          id: string;
+          race_id: string;
+          user_id: string;
+          user_nickname: string;
+          favorite_team_id: string | null;
+          pole_driver_id: string;
+          p1_driver_id: string;
+          p2_driver_id: string;
+          p3_driver_id: string;
+          fastest_lap_driver_id: string;
+          points_awarded: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          race_id: string;
+          user_id: string;
+          user_nickname: string;
+          favorite_team_id?: string | null;
+          pole_driver_id: string;
+          p1_driver_id: string;
+          p2_driver_id: string;
+          p3_driver_id: string;
+          fastest_lap_driver_id: string;
+          points_awarded?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_nickname?: string;
+          favorite_team_id?: string | null;
+          pole_driver_id?: string;
+          p1_driver_id?: string;
+          p2_driver_id?: string;
+          p3_driver_id?: string;
+          fastest_lap_driver_id?: string;
+          points_awarded?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      live_chat_messages: {
+        Row: {
+          id: string;
+          room_id: string;
+          author_id: string | null;
+          author_name: string;
+          author_team_id: string | null;
+          content: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          room_id?: string;
+          author_id?: string | null;
+          author_name: string;
+          author_team_id?: string | null;
+          content: string;
+          created_at?: string;
+        };
+        Update: {
+          content?: string;
+        };
+        Relationships: [];
+      };
+    };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      increment_post_view: {
+        Args: { target_post_id: string };
+        Returns: undefined;
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };
