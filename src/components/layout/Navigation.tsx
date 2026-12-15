@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { siteConfig } from "@/config/site";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -48,6 +50,7 @@ export function Navigation() {
 export function MobileNavigation() {
   const pathname = usePathname();
   const { t } = useI18n();
+  const { user, isAuthenticated, signOut } = useAuth();
   const { isMobileMenuOpen, closeMobileMenu, openAuthModal } = useUiStore();
 
   if (!isMobileMenuOpen) return null;
@@ -78,13 +81,54 @@ export function MobileNavigation() {
         })}
 
         <div className="mt-3 border-t border-f1-carbon-border pt-3">
-          <button
-            type="button"
-            onClick={() => openAuthModal("login")}
-            className="w-full cursor-pointer rounded-md bg-f1-red py-2.5 text-center font-display text-xs font-bold tracking-wider text-white uppercase hover:bg-f1-red-hover"
-          >
-            {t.auth.loginTab} / {t.auth.signupTab}
-          </button>
+          {isAuthenticated && user ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between rounded-md bg-f1-carbon-deep px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <div className="truncate font-display font-bold text-white">
+                    {user.nickname}
+                  </div>
+                  <div className="truncate font-mono text-[10px] text-zinc-400">
+                    {user.email}
+                  </div>
+                </div>
+                <Link
+                  href={ROUTES.profile}
+                  onClick={closeMobileMenu}
+                  className="shrink-0 rounded bg-f1-carbon px-2 py-1 font-display font-bold text-zinc-200 hover:text-white"
+                >
+                  {t.nav.profile}
+                </Link>
+              </div>
+              {user.role === "admin" ? (
+                <Link
+                  href={ROUTES.admin}
+                  onClick={closeMobileMenu}
+                  className="block w-full rounded-md border border-f1-red/60 py-2 text-center font-display text-xs font-bold tracking-wider text-f1-red uppercase"
+                >
+                  {t.nav.admin}
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileMenu();
+                  void signOut();
+                }}
+                className="w-full cursor-pointer rounded-md border border-zinc-700 py-2 text-center font-display text-xs font-bold tracking-wider text-zinc-200 uppercase hover:border-f1-red hover:text-white"
+              >
+                {t.auth.signOut}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              className="w-full cursor-pointer rounded-md bg-f1-red py-2.5 text-center font-display text-xs font-bold tracking-wider text-white uppercase hover:bg-f1-red-hover"
+            >
+              {t.auth.loginTab} / {t.auth.signupTab}
+            </button>
+          )}
         </div>
       </div>
     </div>

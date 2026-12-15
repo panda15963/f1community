@@ -1,84 +1,369 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { ROUTES } from "@/lib/constants/routes";
-import { validateSignupInput } from "../schemas/authSchema";
-import { signUpWithEmail } from "../services/authService";
+import { SEED_TEAMS } from "@/lib/data/f1SeedData";
+import { cn } from "@/lib/utils/cn";
+import { setFavoriteTeamFlair } from "@/stores/flairStore";
+import { useI18n } from "@/stores/localeStore";
+import {
+  evaluatePasswordStrength,
+  validateSignupInput,
+} from "../schemas/authSchema";
+import {
+  checkNicknameAvailable,
+  resendVerificationEmail,
+  signUpWithEmail,
+} from "../services/authService";
+
+type NicknameStatus = "idle" | "checking" | "available" | "taken";
 
 export function SignupForm() {
+  const router = useRouter();
+  const { t } = useI18n();
+
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
+  const [nicknameStatus, setNicknameStatus] = useState<NicknameStatus>("idle");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [favoriteTeamId, setFavoriteTeamId] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
+
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(
+    null
+  );
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: "error" | "success";
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
+  const strength = evaluatePasswordStrength(password);
+
+  const handleCheckNickname = async () => {
+    if (nickname.trim().length < 2) {
+      setFeedback({ type: "error", text: t.auth.invalidNickname });
+      return;
+    }
+    setFeedback(null);
+    setNicknameStatus("checking");
+    const res = await checkNicknameAvailable(nickname);
+    if (res.error) {
+      setNicknameStatus("idle");
+      setFeedback({ type: "error", text: res.error });
+      return;
+    }
+    setNicknameStatus(res.data?.available ? "available" : "taken");
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const validation = validateSignupInput({ email, nickname, password });
+    setFeedback(null);
+
+    const validation = validateSignupInput({
+      email,
+      nickname,
+      password,
+      confirmPassword,
+      favoriteTeamId: favoriteTeamId || null,
+      acceptTerms,
+    });
+
     if (!validation.valid) {
-      setMessage(Object.values(validation.errors)[0] ?? null);
+      const msg = validation.errors.email
+        ? t.auth.invalidEmail
+        : validation.errors.nickname
+          ? t.auth.invalidNickname
+          : validation.errors.password
+            ? t.auth.invalidPassword
+            : validation.errors.confirmPassword
+              ? t.auth.passwordMismatch
+              : t.auth.termsRequired;
+      setFeedback({ type: "error", text: msg });
       return;
     }
 
-    const result = await signUpWithEmail({ email, nickname, password });
-    setMessage(result.error ?? "회원가입이 완료되었습니다.");
+    setSubmitting(true);
+    if (nicknameStatus !== "available") {
+      const check = await checkNicknameAvailable(nickname);
+      if (check.data && !check.data.available) {
+        setNicknameStatus("taken");
+        setSubmitting(false);
+        setFeedback({ type: "error", text: t.auth.nicknameTaken });
+        return;
+      }
+      setNicknameStatus("available");
+    }
+
+    const result = await signUpWithEmail({
+      email,
+      nickname,
+      password,
+      favoriteTeamId: favoriteTeamId || null,
+    });
+    setSubmitting(false);
+
+    if (result.error) {
+      setFeedback({ type: "error", text: result.error });
+      return;
+    }
+
+    if (favoriteTeamId) {
+      setFavoriteTeamFlair(favoriteTeamId);
+    }
+
+    if (result.data?.needsEmailVerification) {
+      setPendingVerifyEmail(email.trim());
+      setResendCooldown(60);
+    } else {
+      setFeedback({ type: "success", text: t.auth.signupSuccess });
+      router.push(ROUTES.home);
+      router.refresh();
+    }
   };
+
+  if (pendingVerifyEmail) {
+    return (
+      <div className="space-y-4 text-center">
+        <h2 className="font-display text-xl font-black text-f1-text">
+          {t.auth.verifyTitle}
+        </h2>
+        <p className="font-mono text-sm font-bold text-f1-red">
+          {pendingVerifyEmail}
+        </p>
+        <p className="text-xs leading-relaxed text-f1-text-secondary">
+          {t.auth.verifyHint}
+        </p>
+
+        {feedback ? (
+          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            {feedback.text}
+          </p>
+        ) : null}
+
+        <Button
+          variant="secondary"
+          disabled={resendCooldown > 0}
+          onClick={async () => {
+            const res = await resendVerificationEmail(pendingVerifyEmail);
+            if (!res.error) {
+              setFeedback({ type: "success", text: t.auth.resendSent });
+              setResendCooldown(60);
+            }
+          }}
+          className="w-full uppercase"
+        >
+          {resendCooldown > 0
+            ? `${t.auth.resendCooldown} (${resendCooldown}s)`
+            : t.auth.resendEmail}
+        </Button>
+
+        <Link
+          href={ROUTES.login}
+          className="block font-display text-xs font-bold text-f1-red uppercase hover:underline"
+        >
+          {t.auth.backToLogin}
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="signup-email" className="block text-sm font-medium">
-          이메일
+        <h1 className="font-display text-xl font-black text-f1-text">
+          {t.auth.signupTab}
+        </h1>
+        <p className="mt-1 text-xs text-f1-text-secondary">
+          {t.auth.signupSubtitle}
+        </p>
+      </div>
+
+      <div>
+        <label
+          htmlFor="signup-email"
+          className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+        >
+          {t.auth.emailLabel}
         </label>
         <input
           id="signup-email"
           type="email"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
-          className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          placeholder={t.auth.emailPlaceholder}
+          className="mt-1.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
         />
       </div>
 
       <div>
-        <label htmlFor="signup-nickname" className="block text-sm font-medium">
-          닉네임
+        <label
+          htmlFor="signup-nickname"
+          className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+        >
+          {t.auth.nicknameLabel}
         </label>
-        <input
-          id="signup-nickname"
-          type="text"
-          value={nickname}
-          onChange={(e) => setNickname(e.target.value)}
-          placeholder="닉네임 입력"
-          className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-        />
+        <div className="mt-1.5 flex gap-2">
+          <input
+            id="signup-nickname"
+            type="text"
+            autoComplete="nickname"
+            value={nickname}
+            onChange={(e) => {
+              setNickname(e.target.value);
+              setNicknameStatus("idle");
+            }}
+            placeholder={t.auth.nicknamePlaceholder}
+            className="min-w-0 flex-1 rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={nicknameStatus === "checking"}
+            onClick={() => void handleCheckNickname()}
+            className="shrink-0 uppercase"
+          >
+            {nicknameStatus === "checking"
+              ? t.auth.nicknameChecking
+              : t.auth.checkNickname}
+          </Button>
+        </div>
+        {nicknameStatus === "available" ? (
+          <p className="mt-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            ✓ {t.auth.nicknameAvailable}
+          </p>
+        ) : nicknameStatus === "taken" ? (
+          <p className="mt-1 text-xs font-semibold text-f1-red">
+            ✕ {t.auth.nicknameTaken}
+          </p>
+        ) : null}
       </div>
 
       <div>
-        <label htmlFor="signup-password" className="block text-sm font-medium">
-          비밀번호
+        <label
+          htmlFor="signup-password"
+          className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+        >
+          {t.auth.passwordLabel}
         </label>
         <input
           id="signup-password"
           type="password"
+          autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="8자 이상 입력"
-          className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          placeholder={t.auth.passwordPlaceholder}
+          className="mt-1.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+        />
+        {password.length > 0 ? (
+          <div className="mt-2 grid grid-cols-4 gap-1">
+            {[1, 2, 3, 4].map((bar) => (
+              <div
+                key={bar}
+                className={cn(
+                  "h-1 rounded-full",
+                  strength.score >= bar
+                    ? strength.level === "strong"
+                      ? "bg-emerald-500"
+                      : strength.level === "medium"
+                        ? "bg-amber-500"
+                        : "bg-f1-red"
+                    : "bg-f1-border"
+                )}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div>
+        <label
+          htmlFor="signup-confirm"
+          className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+        >
+          {t.auth.confirmPasswordLabel}
+        </label>
+        <input
+          id="signup-confirm"
+          type="password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          placeholder={t.auth.confirmPasswordPlaceholder}
+          className="mt-1.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
         />
       </div>
 
-      {message ? <p className="text-sm text-red-600">{message}</p> : null}
+      <div>
+        <label
+          htmlFor="signup-team"
+          className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+        >
+          {t.auth.favoriteTeamLabel}
+        </label>
+        <select
+          id="signup-team"
+          value={favoriteTeamId}
+          onChange={(e) => setFavoriteTeamId(e.target.value)}
+          className="mt-1.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2.5 text-sm text-f1-text focus:border-f1-red focus:outline-none"
+        >
+          <option value="">{t.auth.favoriteTeamOptional}</option>
+          {SEED_TEAMS.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name} ({team.powerUnit})
+            </option>
+          ))}
+        </select>
+      </div>
 
-      <Button type="submit" className="w-full">
-        회원가입
+      <label className="flex cursor-pointer items-start gap-2.5 text-xs text-f1-text-secondary">
+        <input
+          type="checkbox"
+          checked={acceptTerms}
+          onChange={(e) => setAcceptTerms(e.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-[#E10600]"
+        />
+        <span>{t.auth.termsAgree}</span>
+      </label>
+
+      {feedback ? (
+        <p
+          className={cn(
+            "rounded-md border px-3 py-2 text-xs font-medium",
+            feedback.type === "error"
+              ? "border-f1-red/40 bg-f1-red/10 text-f1-red"
+              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          )}
+        >
+          {feedback.text}
+        </p>
+      ) : null}
+
+      <Button type="submit" disabled={submitting} className="w-full uppercase">
+        {t.auth.submitSignup}
       </Button>
 
-      <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
-        이미 계정이 있으신가요?{" "}
-        <Link href={ROUTES.login} className="font-medium hover:underline">
-          로그인
+      <p className="text-center text-xs text-f1-text-secondary">
+        {t.auth.hasAccount}{" "}
+        <Link
+          href={ROUTES.login}
+          className="font-bold text-f1-red hover:underline"
+        >
+          {t.auth.loginTab}
         </Link>
       </p>
     </form>

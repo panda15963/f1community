@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { F1Logo } from "@/components/common/F1Logo";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -22,6 +22,30 @@ export function Header() {
     closeMobileMenu,
     openAuthModal,
   } = useUiStore();
+
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsAccountMenuOpen(false);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsAccountMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleEsc);
+    };
+  }, [isAccountMenuOpen]);
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-f1-red bg-f1-carbon text-white shadow-md">
@@ -53,18 +77,21 @@ export function Header() {
 
         <div className="flex items-center gap-2">
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-2">
+            <div ref={accountMenuRef} className="relative flex items-center gap-2">
               {user.role === "admin" ? (
                 <Link
                   href={ROUTES.admin}
-                  className="rounded-md border border-f1-red/60 bg-f1-red/15 px-2.5 py-1.5 font-display text-xs font-bold tracking-wider text-f1-red uppercase transition-colors hover:bg-f1-red hover:text-white"
+                  className="hidden rounded-md border border-f1-red/60 bg-f1-red/15 px-2.5 py-1.5 font-display text-xs font-bold tracking-wider text-f1-red uppercase transition-colors hover:bg-f1-red hover:text-white sm:inline-flex"
                 >
                   {t.nav.admin}
                 </Link>
               ) : null}
-              <Link
-                href={ROUTES.profile}
-                className="inline-flex items-center gap-1.5 rounded-md border border-f1-carbon-border bg-f1-carbon-deep px-2.5 py-1.5 font-display text-xs font-bold text-white transition-colors hover:border-f1-red"
+
+              <button
+                type="button"
+                onClick={() => setIsAccountMenuOpen((prev) => !prev)}
+                aria-expanded={isAccountMenuOpen}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-f1-carbon-border bg-f1-carbon-deep px-2.5 py-1.5 font-display text-xs font-bold text-white transition-colors hover:border-f1-red"
               >
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 <span className="max-w-[110px] truncate">{user.nickname}</span>
@@ -73,14 +100,75 @@ export function Header() {
                   compact
                   className="hidden border-f1-carbon-border bg-f1-carbon text-zinc-100 sm:inline-flex"
                 />
-              </Link>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="cursor-pointer rounded-md border border-zinc-700 px-2.5 py-1.5 font-display text-xs font-bold tracking-wider text-zinc-300 uppercase transition-colors hover:border-f1-red hover:text-white"
-              >
-                {t.auth.signOut}
+                <span className="font-mono text-[10px] text-zinc-400">
+                  {isAccountMenuOpen ? "▲" : "▼"}
+                </span>
               </button>
+
+              {isAccountMenuOpen ? (
+                <div className="absolute top-full right-0 z-50 mt-2 w-60 overflow-hidden rounded-tr-2xl rounded-b-lg rounded-tl-sm border border-f1-carbon-border border-t-2 border-t-f1-red bg-f1-carbon text-xs text-zinc-200 shadow-2xl">
+                  <div className="border-b border-f1-carbon-border bg-f1-carbon-deep px-3.5 py-3">
+                    <div className="text-[10px] font-semibold text-zinc-400 uppercase">
+                      {t.auth.signedInAs}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <span className="truncate font-display text-sm font-black text-white">
+                        {user.nickname}
+                      </span>
+                      <TeamFlairBadge
+                        teamId={activeFlair}
+                        compact
+                        className="border-f1-carbon-border bg-f1-carbon text-zinc-100"
+                      />
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-[11px] text-zinc-400">
+                      {user.email}
+                    </div>
+                  </div>
+
+                  <div className="p-1.5">
+                    <Link
+                      href={ROUTES.profile}
+                      onClick={() => setIsAccountMenuOpen(false)}
+                      className="flex items-center justify-between rounded-md px-3 py-2 font-display font-bold text-zinc-200 transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      <span>{t.nav.profile}</span>
+                      <span className="text-zinc-500">&rsaquo;</span>
+                    </Link>
+                    <Link
+                      href={ROUTES.predictions}
+                      onClick={() => setIsAccountMenuOpen(false)}
+                      className="flex items-center justify-between rounded-md px-3 py-2 font-display font-bold text-zinc-200 transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      <span>{t.nav.predictions}</span>
+                      <span className="text-zinc-500">&rsaquo;</span>
+                    </Link>
+                    {user.role === "admin" ? (
+                      <Link
+                        href={ROUTES.admin}
+                        onClick={() => setIsAccountMenuOpen(false)}
+                        className="flex items-center justify-between rounded-md px-3 py-2 font-display font-bold text-f1-red transition-colors hover:bg-f1-red/15"
+                      >
+                        <span>{t.nav.admin}</span>
+                        <span>&rsaquo;</span>
+                      </Link>
+                    ) : null}
+
+                    <div className="my-1 border-t border-f1-carbon-border" />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAccountMenuOpen(false);
+                        void signOut();
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-2 text-left font-display font-bold text-zinc-400 transition-colors hover:bg-f1-red/15 hover:text-f1-red"
+                    >
+                      <span>{t.auth.signOut}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : (
             <div className="flex items-center gap-2">

@@ -15,9 +15,22 @@ export interface LoginInput {
 export interface SignupInput {
   email: string;
   password: string;
+  confirmPassword?: string;
   nickname: string;
+  favoriteTeamId?: string | null;
+  acceptTerms?: boolean;
+}
+
+export interface SignupResult {
+  user?: AuthUser;
+  needsEmailVerification: boolean;
 }
 
 export interface ForgotPasswordInput {
   email: string;
+}
+
+export interface ResetPasswordInput {
+  password: string;
+  confirmPassword: string;
 }

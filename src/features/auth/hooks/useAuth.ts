@@ -1,63 +1,116 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { hasSupabaseEnv } from "@/config/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { setFavoriteTeamFlair } from "@/stores/flairStore";
 import {
-  mapSupabaseUser,
+  fetchEnrichedAuthUser,
   signOut as signOutService,
 } from "../services/authService";
 import type { AuthUser } from "../types/auth";
 
-export function useAuth() {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [isLoading, setIsLoading] = useState(() => hasSupabaseEnv());
+interface AuthSnapshot {
+  user: AuthUser | null;
+  isLoading: boolean;
+}
 
-  useEffect(() => {
-    if (!hasSupabaseEnv()) return;
+const SERVER_SNAPSHOT: AuthSnapshot = {
+  user: null,
+  isLoading: false,
+};
 
-    let active = true;
-    const supabase = createSupabaseBrowserClient();
+let snapshot: AuthSnapshot = {
+  user: null,
+  isLoading: hasSupabaseEnv(),
+};
+let initialized = false;
+const listeners = new Set<() => void>();
 
-    supabase.auth
-      .getUser()
-      .then(({ data }) => {
-        if (!active) return;
-        setUser(data.user ? mapSupabaseUser(data.user) : null);
-        setIsLoading(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setIsLoading(false);
-      });
+function emit() {
+  listeners.forEach((listener) => listener());
+}
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      setUser(session?.user ? mapSupabaseUser(session.user) : null);
-      setIsLoading(false);
+function setAuthSnapshot(next: AuthSnapshot) {
+  snapshot = next;
+  if (next.user?.favoriteTeamId) {
+    setFavoriteTeamFlair(next.user.favoriteTeamId);
+  }
+  emit();
+}
+
+function ensureInitialized() {
+  if (initialized || typeof window === "undefined") return;
+  initialized = true;
+
+  if (!hasSupabaseEnv()) {
+    snapshot = { user: null, isLoading: false };
+    return;
+  }
+
+  const supabase = createSupabaseBrowserClient();
+
+  supabase.auth
+    .getUser()
+    .then(async ({ data }) => {
+      if (data.user) {
+        const enriched = await fetchEnrichedAuthUser(data.user);
+        setAuthSnapshot({ user: enriched, isLoading: false });
+      } else {
+        setAuthSnapshot({ user: null, isLoading: false });
+      }
+    })
+    .catch(() => {
+      setAuthSnapshot({ user: null, isLoading: false });
     });
 
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  const signOut = async () => {
-    const result = await signOutService();
-    if (!result.error) {
-      setUser(null);
+  supabase.auth.onAuthStateChange((_event, session) => {
+    if (session?.user) {
+      void fetchEnrichedAuthUser(session.user).then((enriched) => {
+        setAuthSnapshot({ user: enriched, isLoading: false });
+      });
+    } else {
+      setAuthSnapshot({ user: null, isLoading: false });
     }
-    return result;
-  };
+  });
+}
+
+function subscribe(listener: () => void) {
+  ensureInitialized();
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getSnapshot(): AuthSnapshot {
+  ensureInitialized();
+  return snapshot;
+}
+
+function getServerSnapshot(): AuthSnapshot {
+  return SERVER_SNAPSHOT;
+}
+
+export function setAuthUser(user: AuthUser | null) {
+  ensureInitialized();
+  setAuthSnapshot({ user, isLoading: false });
+}
+
+export async function signOutAuth() {
+  const result = await signOutService();
+  if (!result.error) {
+    setAuthSnapshot({ user: null, isLoading: false });
+  }
+  return result;
+}
+
+export function useAuth() {
+  const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   return {
-    user,
-    isAuthenticated: Boolean(user),
-    isLoading,
-    setUser,
-    signOut,
+    user: state.user,
+    isAuthenticated: Boolean(state.user),
+    isLoading: state.isLoading,
+    setUser: setAuthUser,
+    signOut: signOutAuth,
   };
 }

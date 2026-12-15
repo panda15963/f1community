@@ -4,19 +4,32 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { F1Logo } from "@/components/common/F1Logo";
+import { SEED_TEAMS } from "@/lib/data/f1SeedData";
 import { cn } from "@/lib/utils/cn";
+import { setFavoriteTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore, type AuthModalMode } from "@/stores/uiStore";
+import { setAuthUser } from "../hooks/useAuth";
 import {
+  evaluatePasswordStrength,
   validateForgotPasswordInput,
   validateLoginInput,
   validateSignupInput,
 } from "../schemas/authSchema";
 import {
+  checkNicknameAvailable,
   requestPasswordReset,
+  resendVerificationEmail,
   signInWithEmail,
   signUpWithEmail,
 } from "../services/authService";
+import {
+  formatAuthError,
+  getRememberedEmail,
+  saveRememberedEmail,
+} from "../utils/formatAuthError";
+
+type NicknameStatus = "idle" | "checking" | "available" | "taken";
 
 export function AuthModal() {
   const router = useRouter();
@@ -24,9 +37,24 @@ export function AuthModal() {
   const { isAuthModalOpen, authModalMode, setAuthModalMode, closeAuthModal } =
     useUiStore();
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => getRememberedEmail());
+  const [rememberEmail, setRememberEmail] = useState(() =>
+    Boolean(getRememberedEmail())
+  );
   const [nickname, setNickname] = useState("");
+  const [nicknameStatus, setNicknameStatus] = useState<NicknameStatus>("idle");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [favoriteTeamId, setFavoriteTeamId] = useState<string>("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
+
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(
+    null
+  );
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [showUnconfirmedResend, setShowUnconfirmedResend] = useState(false);
+
   const [feedback, setFeedback] = useState<{
     type: "error" | "success";
     text: string;
@@ -35,8 +63,18 @@ export function AuthModal() {
 
   const switchMode = (mode: AuthModalMode) => {
     setFeedback(null);
+    setPendingVerifyEmail(null);
+    setShowUnconfirmedResend(false);
     setAuthModalMode(mode);
   };
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     if (!isAuthModalOpen) return;
@@ -59,9 +97,47 @@ export function AuthModal() {
 
   if (!isAuthModalOpen) return null;
 
+  const strength = evaluatePasswordStrength(password);
+  const selectedTeam = SEED_TEAMS.find((team) => team.id === favoriteTeamId);
+
+  const handleCheckNickname = async () => {
+    const trimmed = nickname.trim();
+    if (trimmed.length < 2) {
+      setFeedback({ type: "error", text: t.auth.invalidNickname });
+      return;
+    }
+
+    setFeedback(null);
+    setNicknameStatus("checking");
+    const result = await checkNicknameAvailable(trimmed);
+    if (result.error) {
+      setNicknameStatus("idle");
+      setFeedback({ type: "error", text: result.error });
+      return;
+    }
+
+    setNicknameStatus(result.data?.available ? "available" : "taken");
+  };
+
+  const handleResend = async (targetEmail: string) => {
+    if (resendCooldown > 0) return;
+    setIsSubmitting(true);
+    const result = await resendVerificationEmail(targetEmail);
+    setIsSubmitting(false);
+
+    if (result.error) {
+      setFeedback({ type: "error", text: result.error });
+      return;
+    }
+
+    setFeedback({ type: "success", text: t.auth.resendSent });
+    setResendCooldown(60);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFeedback(null);
+    setShowUnconfirmedResend(false);
 
     if (authModalMode === "login") {
       const validation = validateLoginInput({ email, password });
@@ -80,8 +156,19 @@ export function AuthModal() {
       setIsSubmitting(false);
 
       if (result.error) {
-        setFeedback({ type: "error", text: result.error });
+        const formatted = formatAuthError(result.error, t.auth);
+        if (formatted.isUnconfirmed) {
+          setShowUnconfirmedResend(true);
+        }
+        setFeedback({ type: "error", text: formatted.text });
       } else {
+        saveRememberedEmail(email, rememberEmail);
+        if (result.data) {
+          setAuthUser(result.data);
+          if (result.data.favoriteTeamId) {
+            setFavoriteTeamFlair(result.data.favoriteTeamId);
+          }
+        }
         setFeedback({ type: "success", text: t.auth.loginSuccess });
         setPassword("");
         router.refresh();
@@ -91,27 +178,74 @@ export function AuthModal() {
     }
 
     if (authModalMode === "signup") {
-      const validation = validateSignupInput({ email, nickname, password });
+      const validation = validateSignupInput({
+        email,
+        nickname,
+        password,
+        confirmPassword,
+        favoriteTeamId: favoriteTeamId || null,
+        acceptTerms,
+      });
+
       if (!validation.valid) {
         const message = validation.errors.email
           ? t.auth.invalidEmail
           : validation.errors.nickname
             ? t.auth.invalidNickname
-            : t.auth.invalidPassword;
+            : validation.errors.password
+              ? t.auth.invalidPassword
+              : validation.errors.confirmPassword
+                ? t.auth.passwordMismatch
+                : t.auth.termsRequired;
         setFeedback({ type: "error", text: message });
         return;
       }
 
+      // Ensure nickname availability is checked before signup
+      if (nicknameStatus === "taken") {
+        setFeedback({ type: "error", text: t.auth.nicknameTaken });
+        return;
+      }
+
       setIsSubmitting(true);
-      const result = await signUpWithEmail({ email, nickname, password });
+      if (nicknameStatus !== "available") {
+        const nickCheck = await checkNicknameAvailable(nickname);
+        if (nickCheck.data && !nickCheck.data.available) {
+          setNicknameStatus("taken");
+          setIsSubmitting(false);
+          setFeedback({ type: "error", text: t.auth.nicknameTaken });
+          return;
+        }
+        setNicknameStatus("available");
+      }
+
+      const result = await signUpWithEmail({
+        email,
+        nickname,
+        password,
+        favoriteTeamId: favoriteTeamId || null,
+      });
       setIsSubmitting(false);
 
       if (result.error) {
         setFeedback({ type: "error", text: result.error });
+        return;
+      }
+
+      if (favoriteTeamId) {
+        setFavoriteTeamFlair(favoriteTeamId);
+      }
+
+      setPassword("");
+      setConfirmPassword("");
+
+      if (result.data?.needsEmailVerification) {
+        setPendingVerifyEmail(email.trim());
+        setResendCooldown(60);
       } else {
         setFeedback({ type: "success", text: t.auth.signupSuccess });
-        setPassword("");
         router.refresh();
+        window.setTimeout(() => closeAuthModal(), 600);
       }
       return;
     }
@@ -142,35 +276,44 @@ export function AuthModal() {
       onClick={closeAuthModal}
     >
       <div
-        className="w-full overflow-hidden rounded-t-3xl border border-f1-border bg-f1-surface shadow-2xl sm:max-w-md sm:rounded-tr-3xl sm:rounded-b-xl sm:rounded-tl-md"
+        className={cn(
+          "w-full overflow-hidden rounded-t-3xl border border-f1-border bg-f1-surface shadow-2xl sm:rounded-tr-3xl sm:rounded-b-xl sm:rounded-tl-md",
+          authModalMode === "signup" && !pendingVerifyEmail
+            ? "sm:max-w-lg"
+            : "sm:max-w-md"
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Carbon Black F1 Modal Header */}
-        <div className="border-b-2 border-f1-red bg-f1-carbon px-6 py-5 text-white">
+        <div className="border-b-2 border-f1-red bg-f1-carbon px-5 py-4 text-white">
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5">
-                <F1Logo variant="onDark" className="h-5" />
+                <F1Logo variant="onDark" className="h-4.5" />
                 <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-zinc-400 uppercase">
                   {t.auth.eyebrow}
                 </span>
               </div>
               <h2
                 id="auth-modal-title"
-                className="mt-2 font-display text-xl font-black tracking-tight text-white"
+                className="mt-1.5 font-display text-lg font-black tracking-tight text-white"
               >
-                {authModalMode === "login"
-                  ? t.auth.loginTab
-                  : authModalMode === "signup"
-                    ? t.auth.signupTab
-                    : t.auth.forgotTitle}
+                {pendingVerifyEmail
+                  ? t.auth.verifyTitle
+                  : authModalMode === "login"
+                    ? t.auth.loginTab
+                    : authModalMode === "signup"
+                      ? t.auth.signupTab
+                      : t.auth.forgotTitle}
               </h2>
-              <p className="mt-1 text-xs text-zinc-400">
-                {authModalMode === "login"
-                  ? t.auth.loginSubtitle
-                  : authModalMode === "signup"
-                    ? t.auth.signupSubtitle
-                    : t.auth.forgotSubtitle}
+              <p className="mt-0.5 text-xs text-zinc-400">
+                {pendingVerifyEmail
+                  ? t.auth.verifySubtitle
+                  : authModalMode === "login"
+                    ? t.auth.loginSubtitle
+                    : authModalMode === "signup"
+                      ? t.auth.signupSubtitle
+                      : t.auth.forgotSubtitle}
               </p>
             </div>
 
@@ -193,13 +336,13 @@ export function AuthModal() {
           </div>
 
           {/* Login / Signup Mode Switcher */}
-          {authModalMode !== "forgot" ? (
-            <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg border border-f1-carbon-border bg-f1-carbon-deep p-1 font-display text-xs font-bold uppercase">
+          {!pendingVerifyEmail && authModalMode !== "forgot" ? (
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-f1-carbon-border bg-f1-carbon-deep p-1 font-display text-xs font-bold uppercase">
               <button
                 type="button"
                 onClick={() => switchMode("login")}
                 className={cn(
-                  "cursor-pointer rounded-md py-2 tracking-wider transition-colors",
+                  "cursor-pointer rounded-md py-1.5 tracking-wider transition-colors",
                   authModalMode === "login"
                     ? "bg-f1-red text-white"
                     : "text-zinc-400 hover:text-white"
@@ -211,7 +354,7 @@ export function AuthModal() {
                 type="button"
                 onClick={() => switchMode("signup")}
                 className={cn(
-                  "cursor-pointer rounded-md py-2 tracking-wider transition-colors",
+                  "cursor-pointer rounded-md py-1.5 tracking-wider transition-colors",
                   authModalMode === "signup"
                     ? "bg-f1-red text-white"
                     : "text-zinc-400 hover:text-white"
@@ -223,141 +366,400 @@ export function AuthModal() {
           ) : null}
         </div>
 
-        {/* Form Body */}
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 px-6 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6"
-        >
-          <div>
-            <label
-              htmlFor="modal-auth-email"
-              className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
-            >
-              {t.auth.emailLabel}
-            </label>
-            <input
-              id="modal-auth-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t.auth.emailPlaceholder}
-              className="mt-1.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
-            />
-          </div>
+        {/* EMAIL VERIFICATION STEP */}
+        {pendingVerifyEmail ? (
+          <div className="space-y-4 px-6 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center sm:pb-6">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-f1-red/12 text-f1-red">
+              <svg
+                className="h-6 w-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            </div>
 
-          {authModalMode === "signup" ? (
+            <div>
+              <p className="font-mono text-sm font-bold text-f1-text">
+                {pendingVerifyEmail}
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-f1-text-secondary">
+                {t.auth.verifyHint}
+              </p>
+            </div>
+
+            {feedback ? (
+              <p
+                className={cn(
+                  "rounded-md border px-3 py-2 text-xs font-medium",
+                  feedback.type === "error"
+                    ? "border-f1-red/40 bg-f1-red/10 text-f1-red"
+                    : "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                )}
+              >
+                {feedback.text}
+              </p>
+            ) : null}
+
+            <div className="space-y-2 pt-2">
+              <Button
+                variant="secondary"
+                disabled={isSubmitting || resendCooldown > 0}
+                onClick={() => void handleResend(pendingVerifyEmail)}
+                className="w-full uppercase"
+              >
+                {resendCooldown > 0
+                  ? `${t.auth.resendCooldown} (${resendCooldown}s)`
+                  : t.auth.resendEmail}
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => switchMode("login")}
+                className="w-full uppercase"
+              >
+                {t.auth.backToLogin}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          /* LOGIN / SIGNUP / FORGOT FORM */
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-3 px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5"
+          >
+            {/* Email */}
             <div>
               <label
-                htmlFor="modal-auth-nickname"
+                htmlFor="modal-auth-email"
                 className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
               >
-                {t.auth.nicknameLabel}
+                {t.auth.emailLabel}
               </label>
               <input
-                id="modal-auth-nickname"
-                type="text"
-                autoComplete="nickname"
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder={t.auth.nicknamePlaceholder}
-                className="mt-1.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+                id="modal-auth-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={t.auth.emailPlaceholder}
+                className="mt-1 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
               />
             </div>
-          ) : null}
 
-          {authModalMode !== "forgot" ? (
-            <div>
-              <div className="flex items-center justify-between">
+            {/* Nickname + Availability Check (Signup only) */}
+            {authModalMode === "signup" ? (
+              <div>
                 <label
-                  htmlFor="modal-auth-password"
+                  htmlFor="modal-auth-nickname"
                   className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
                 >
-                  {t.auth.passwordLabel}
+                  {t.auth.nicknameLabel}
                 </label>
-                {authModalMode === "login" ? (
+                <div className="mt-1 flex gap-2">
+                  <input
+                    id="modal-auth-nickname"
+                    type="text"
+                    autoComplete="nickname"
+                    value={nickname}
+                    onChange={(e) => {
+                      setNickname(e.target.value);
+                      setNicknameStatus("idle");
+                    }}
+                    placeholder={t.auth.nicknamePlaceholder}
+                    className="min-w-0 flex-1 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={nicknameStatus === "checking"}
+                    onClick={() => void handleCheckNickname()}
+                    className="shrink-0 uppercase"
+                  >
+                    {nicknameStatus === "checking"
+                      ? t.auth.nicknameChecking
+                      : t.auth.checkNickname}
+                  </Button>
+                </div>
+                {nicknameStatus === "available" ? (
+                  <p className="mt-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    ✓ {t.auth.nicknameAvailable}
+                  </p>
+                ) : nicknameStatus === "taken" ? (
+                  <p className="mt-1 text-[11px] font-semibold text-f1-red">
+                    ✕ {t.auth.nicknameTaken}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Password & Confirm Password (2-column compact row in Signup mode) */}
+            {authModalMode !== "forgot" ? (
+              <div
+                className={cn(
+                  authModalMode === "signup"
+                    ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
+                    : "block"
+                )}
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="modal-auth-password"
+                      className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+                    >
+                      {t.auth.passwordLabel}
+                    </label>
+                    {authModalMode === "login" ? (
+                      <button
+                        type="button"
+                        onClick={() => switchMode("forgot")}
+                        className="cursor-pointer text-xs font-medium text-f1-red hover:underline"
+                      >
+                        {t.auth.forgotLink}
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="relative mt-1">
+                    <input
+                      id="modal-auth-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={
+                        authModalMode === "login"
+                          ? "current-password"
+                          : "new-password"
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={t.auth.passwordPlaceholder}
+                      className="w-full rounded-md border border-f1-border bg-f1-bg-alt py-2 pr-9 pl-3 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={
+                        showPassword ? t.auth.hidePassword : t.auth.showPassword
+                      }
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-f1-text-muted hover:text-f1-text"
+                    >
+                      {showPassword ? (
+                        <svg
+                          className="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
+                          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                          <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                          <line x1="1" y1="1" x2="23" y2="23" />
+                        </svg>
+                      ) : (
+                        <svg
+                          className="h-4 w-4"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+
+                  {authModalMode === "signup" && password.length > 0 ? (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <div className="grid flex-1 grid-cols-4 gap-1">
+                        {[1, 2, 3, 4].map((bar) => (
+                          <div
+                            key={bar}
+                            className={cn(
+                              "h-1 rounded-full transition-colors",
+                              strength.score >= bar
+                                ? strength.level === "strong"
+                                  ? "bg-emerald-500"
+                                  : strength.level === "medium"
+                                    ? "bg-amber-500"
+                                    : "bg-f1-red"
+                                : "bg-f1-border"
+                            )}
+                          />
+                        ))}
+                      </div>
+                      <span className="font-mono text-[10px] text-f1-text-muted">
+                        {strength.level === "strong"
+                          ? t.auth.strengthStrong
+                          : strength.level === "medium"
+                            ? t.auth.strengthMedium
+                            : t.auth.strengthWeak}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {authModalMode === "signup" ? (
+                  <div>
+                    <label
+                      htmlFor="modal-auth-confirm"
+                      className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+                    >
+                      {t.auth.confirmPasswordLabel}
+                    </label>
+                    <input
+                      id="modal-auth-confirm"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder={t.auth.confirmPasswordPlaceholder}
+                      className="mt-1 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+                    />
+                    {confirmPassword.length > 0 && confirmPassword !== password ? (
+                      <p className="mt-1 text-[11px] font-semibold text-f1-red">
+                        {t.auth.passwordMismatch}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Remember Email (Login only) */}
+            {authModalMode === "login" ? (
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-f1-text-secondary">
+                <input
+                  type="checkbox"
+                  checked={rememberEmail}
+                  onChange={(e) => setRememberEmail(e.target.checked)}
+                  className="h-4 w-4 accent-[#E10600]"
+                />
+                <span>{t.auth.rememberEmail}</span>
+              </label>
+            ) : null}
+
+            {/* Favorite Team + Terms (Signup only) */}
+            {authModalMode === "signup" ? (
+              <>
+                <div>
+                  <label
+                    htmlFor="modal-auth-team"
+                    className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+                  >
+                    {t.auth.favoriteTeamLabel}
+                  </label>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span
+                      className="h-8 w-1.5 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: selectedTeam?.colorHex ?? "#43435A",
+                      }}
+                    />
+                    <select
+                      id="modal-auth-team"
+                      value={favoriteTeamId}
+                      onChange={(e) => setFavoriteTeamId(e.target.value)}
+                      className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-sm text-f1-text focus:border-f1-red focus:outline-none"
+                    >
+                      <option value="">{t.auth.favoriteTeamOptional}</option>
+                      {SEED_TEAMS.map((team) => (
+                        <option key={team.id} value={team.id}>
+                          {team.name} ({team.powerUnit})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-f1-text-secondary">
+                  <input
+                    type="checkbox"
+                    checked={acceptTerms}
+                    onChange={(e) => setAcceptTerms(e.target.checked)}
+                    className="h-4 w-4 accent-[#E10600]"
+                  />
+                  <span>{t.auth.termsAgree}</span>
+                </label>
+              </>
+            ) : null}
+
+            {feedback ? (
+              <div
+                className={cn(
+                  "rounded-md border px-3 py-2 text-xs font-medium",
+                  feedback.type === "error"
+                    ? "border-f1-red/40 bg-f1-red/10 text-f1-red"
+                    : "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                )}
+              >
+                <p>{feedback.text}</p>
+                {showUnconfirmedResend && email.trim() ? (
                   <button
                     type="button"
-                    onClick={() => switchMode("forgot")}
-                    className="cursor-pointer text-xs font-medium text-f1-red hover:underline"
+                    disabled={resendCooldown > 0}
+                    onClick={() => void handleResend(email)}
+                    className="mt-1.5 cursor-pointer font-bold underline disabled:opacity-50"
                   >
-                    {t.auth.forgotLink}
+                    {resendCooldown > 0
+                      ? `${t.auth.resendCooldown} (${resendCooldown}s)`
+                      : t.auth.resendEmail}
                   </button>
                 ) : null}
               </div>
-              <input
-                id="modal-auth-password"
-                type="password"
-                autoComplete={
-                  authModalMode === "login" ? "current-password" : "new-password"
-                }
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t.auth.passwordPlaceholder}
-                className="mt-1.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
-              />
-            </div>
-          ) : null}
+            ) : null}
 
-          {feedback ? (
-            <p
-              className={cn(
-                "rounded-md border px-3 py-2 text-xs font-medium",
-                feedback.type === "error"
-                  ? "border-f1-red/40 bg-f1-red/10 text-f1-red"
-                  : "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-              )}
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-2.5 uppercase"
             >
-              {feedback.text}
-            </p>
-          ) : null}
+              {authModalMode === "login"
+                ? t.auth.submitLogin
+                : authModalMode === "signup"
+                  ? t.auth.submitSignup
+                  : t.auth.submitForgot}
+            </Button>
 
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-2.5 uppercase"
-          >
-            {authModalMode === "login"
-              ? t.auth.submitLogin
-              : authModalMode === "signup"
-                ? t.auth.submitSignup
-                : t.auth.submitForgot}
-          </Button>
-
-          <div className="border-t border-f1-border pt-3 text-center text-xs text-f1-text-secondary">
-            {authModalMode === "login" ? (
-              <>
-                {t.auth.noAccount}{" "}
-                <button
-                  type="button"
-                  onClick={() => switchMode("signup")}
-                  className="cursor-pointer font-bold text-f1-red hover:underline"
-                >
-                  {t.auth.signupTab}
-                </button>
-              </>
-            ) : authModalMode === "signup" ? (
-              <>
-                {t.auth.hasAccount}{" "}
+            <div className="border-t border-f1-border pt-3 text-center text-xs text-f1-text-secondary">
+              {authModalMode === "login" ? (
+                <>
+                  {t.auth.noAccount}{" "}
+                  <button
+                    type="button"
+                    onClick={() => switchMode("signup")}
+                    className="cursor-pointer font-bold text-f1-red hover:underline"
+                  >
+                    {t.auth.signupTab}
+                  </button>
+                </>
+              ) : authModalMode === "signup" ? (
+                <>
+                  {t.auth.hasAccount}{" "}
+                  <button
+                    type="button"
+                    onClick={() => switchMode("login")}
+                    className="cursor-pointer font-bold text-f1-red hover:underline"
+                  >
+                    {t.auth.loginTab}
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
                   onClick={() => switchMode("login")}
                   className="cursor-pointer font-bold text-f1-red hover:underline"
                 >
-                  {t.auth.loginTab}
+                  &larr; {t.auth.backToLogin}
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => switchMode("login")}
-                className="cursor-pointer font-bold text-f1-red hover:underline"
-              >
-                &larr; {t.auth.backToLogin}
-              </button>
-            )}
-          </div>
-        </form>
+              )}
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

@@ -61,6 +61,40 @@ export interface Messages {
     signupSuccess: string;
     forgotSuccess: string;
     signOut: string;
+    confirmPasswordLabel: string;
+    confirmPasswordPlaceholder: string;
+    passwordMismatch: string;
+    favoriteTeamLabel: string;
+    favoriteTeamOptional: string;
+    checkNickname: string;
+    nicknameChecking: string;
+    nicknameAvailable: string;
+    nicknameTaken: string;
+    nicknameCheckRequired: string;
+    termsAgree: string;
+    termsRequired: string;
+    strengthWeak: string;
+    strengthMedium: string;
+    strengthStrong: string;
+    showPassword: string;
+    hidePassword: string;
+    verifyTitle: string;
+    verifySubtitle: string;
+    verifyHint: string;
+    resendEmail: string;
+    resendCooldown: string;
+    resendSent: string;
+    resetTitle: string;
+    resetSubtitle: string;
+    newPasswordLabel: string;
+    submitReset: string;
+    resetSuccess: string;
+    rememberEmail: string;
+    errorInvalidCredentials: string;
+    errorEmailNotConfirmed: string;
+    errorRateLimit: string;
+    verifiedBanner: string;
+    signedInAs: string;
   };
   pwa: {
     offlineEyebrow: string;
@@ -386,6 +420,40 @@ export const messages: Record<Locale, Messages> = {
       signupSuccess: "Account created successfully.",
       forgotSuccess: "Password reset link sent to your email.",
       signOut: "Sign Out",
+      confirmPasswordLabel: "Confirm Password",
+      confirmPasswordPlaceholder: "Re-enter your password",
+      passwordMismatch: "Passwords do not match.",
+      favoriteTeamLabel: "Favorite F1 Team (Optional)",
+      favoriteTeamOptional: "Choose later",
+      checkNickname: "Check",
+      nicknameChecking: "Checking...",
+      nicknameAvailable: "Nickname is available!",
+      nicknameTaken: "This nickname is already taken.",
+      nicknameCheckRequired: "Please check nickname availability first.",
+      termsAgree: "I agree to the Community Guidelines & Privacy Policy.",
+      termsRequired: "Please agree to the terms to create an account.",
+      strengthWeak: "Weak",
+      strengthMedium: "Medium",
+      strengthStrong: "Strong",
+      showPassword: "Show password",
+      hidePassword: "Hide password",
+      verifyTitle: "Check Your Inbox",
+      verifySubtitle: "We sent a verification link to your email address.",
+      verifyHint: "Click the link in your email to activate your Paddock Pass, then sign in.",
+      resendEmail: "Resend Verification Email",
+      resendCooldown: "Resend available in",
+      resendSent: "Verification email resent!",
+      resetTitle: "Set New Password",
+      resetSubtitle: "Choose a new password with at least 8 characters.",
+      newPasswordLabel: "New Password",
+      submitReset: "Update Password",
+      resetSuccess: "Password updated! You can now sign in with your new password.",
+      rememberEmail: "Remember my email",
+      errorInvalidCredentials: "Incorrect email or password. Please try again.",
+      errorEmailNotConfirmed: "Your email is not verified yet. Check your inbox or resend the link below.",
+      errorRateLimit: "Too many attempts. Please wait a moment and try again.",
+      verifiedBanner: "Email verified! Welcome to the F1 Community Paddock.",
+      signedInAs: "Signed in as",
     },
     pwa: {
       offlineEyebrow: "PIT WALL SIGNAL LOST",
@@ -722,6 +790,40 @@ export const messages: Record<Locale, Messages> = {
       signupSuccess: "회원가입이 완료되었습니다.",
       forgotSuccess: "비밀번호 재설정 안내 메일을 발송했습니다.",
       signOut: "로그아웃",
+      confirmPasswordLabel: "비밀번호 확인",
+      confirmPasswordPlaceholder: "비밀번호를 한 번 더 입력",
+      passwordMismatch: "비밀번호가 일치하지 않습니다.",
+      favoriteTeamLabel: "응원하는 F1 팀 (선택)",
+      favoriteTeamOptional: "나중에 선택하기",
+      checkNickname: "중복확인",
+      nicknameChecking: "확인 중...",
+      nicknameAvailable: "사용 가능한 닉네임입니다!",
+      nicknameTaken: "이미 사용 중인 닉네임입니다.",
+      nicknameCheckRequired: "닉네임 중복확인을 먼저 진행해 주세요.",
+      termsAgree: "커뮤니티 이용약관 및 개인정보 처리방침에 동의합니다.",
+      termsRequired: "회원가입을 위해 약관에 동의해 주세요.",
+      strengthWeak: "약함",
+      strengthMedium: "보통",
+      strengthStrong: "강함",
+      showPassword: "비밀번호 보기",
+      hidePassword: "비밀번호 숨기기",
+      verifyTitle: "이메일 인증을 완료해 주세요",
+      verifySubtitle: "입력하신 이메일로 인증 링크를 보냈습니다.",
+      verifyHint: "메일함(스팸함 포함)에서 인증 링크를 클릭하면 계정이 활성화됩니다.",
+      resendEmail: "인증 메일 다시 보내기",
+      resendCooldown: "재발송 대기",
+      resendSent: "인증 메일을 다시 발송했습니다!",
+      resetTitle: "새 비밀번호 설정",
+      resetSubtitle: "8자 이상의 새로운 비밀번호를 입력해 주세요.",
+      newPasswordLabel: "새 비밀번호",
+      submitReset: "비밀번호 변경",
+      resetSuccess: "비밀번호가 변경되었습니다! 새 비밀번호로 로그인해 주세요.",
+      rememberEmail: "이메일 기억하기",
+      errorInvalidCredentials: "이메일 또는 비밀번호가 올바르지 않습니다.",
+      errorEmailNotConfirmed: "이메일 인증이 아직 완료되지 않았습니다. 메일함을 확인하거나 아래에서 재발송해 주세요.",
+      errorRateLimit: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+      verifiedBanner: "이메일 인증이 완료되었습니다! F1 Community 패독에 오신 것을 환영합니다.",
+      signedInAs: "로그인 계정",
     },
     pwa: {
       offlineEyebrow: "네트워크 연결 끊김",

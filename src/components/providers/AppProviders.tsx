@@ -5,6 +5,7 @@ import { CapacitorBridge } from "@/components/capacitor/CapacitorBridge";
 import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
 import { SpotifyTopRadio } from "@/components/spotify/SpotifyTopRadio";
 import { AuthModal } from "@/features/auth/components/AuthModal";
+import { AuthVerifiedToast } from "@/features/auth/components/AuthVerifiedToast";
 import { LocaleSyncEffect } from "@/stores/localeStore";
 import { ThemeSyncEffect } from "@/stores/themeStore";
 
@@ -20,6 +21,7 @@ export function AppProviders({ children }: AppProvidersProps) {
       <CapacitorBridge />
       {children}
       <AuthModal />
+      <AuthVerifiedToast />
       <SpotifyTopRadio />
       <PwaInstallBanner />
     </>

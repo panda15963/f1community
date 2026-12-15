@@ -370,6 +370,10 @@ export interface Database {
         Args: { target_post_id: string };
         Returns: undefined;
       };
+      is_nickname_available: {
+        Args: { candidate: string };
+        Returns: boolean;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

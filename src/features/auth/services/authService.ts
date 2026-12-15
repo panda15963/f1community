@@ -7,6 +7,7 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   SignupInput,
+  SignupResult,
 } from "../types/auth";
 
 const MISSING_ENV_ERROR =
@@ -33,6 +34,69 @@ export function mapSupabaseUser(user: User): AuthUser {
   };
 }
 
+export async function checkNicknameAvailable(
+  nickname: string
+): Promise<ActionResult<{ available: boolean }>> {
+  const trimmed = nickname.trim();
+  if (trimmed.length < 2) {
+    return { data: { available: false } };
+  }
+
+  if (!hasSupabaseEnv()) {
+    return { data: { available: true } };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+
+  // Prefer SECURITY DEFINER RPC (handles case-insensitive check cleanly)
+  const rpcResult = await supabase.rpc("is_nickname_available", {
+    candidate: trimmed,
+  });
+
+  if (!rpcResult.error && typeof rpcResult.data === "boolean") {
+    return { data: { available: rpcResult.data } };
+  }
+
+  // Fallback direct query if the 20261215 migration hasn't been executed yet
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id")
+    .ilike("nickname", trimmed)
+    .limit(1);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { data: { available: (data?.length ?? 0) === 0 } };
+}
+
+export async function fetchEnrichedAuthUser(user: User): Promise<AuthUser> {
+  const base = mapSupabaseUser(user);
+  if (!hasSupabaseEnv()) return base;
+
+  try {
+    const supabase = createSupabaseBrowserClient();
+    const { data } = await supabase
+      .from("profiles")
+      .select("nickname, avatar_url, favorite_team_id, role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (!data) return base;
+
+    return {
+      ...base,
+      nickname: data.nickname?.trim() || base.nickname,
+      avatarUrl: data.avatar_url ?? base.avatarUrl,
+      favoriteTeamId: data.favorite_team_id ?? base.favoriteTeamId,
+      role: data.role ?? base.role,
+    };
+  } catch {
+    return base;
+  }
+}
+
 export async function getCurrentAuthUser(): Promise<AuthUser | null> {
   if (!hasSupabaseEnv()) return null;
 
@@ -41,7 +105,7 @@ export async function getCurrentAuthUser(): Promise<AuthUser | null> {
     data: { user },
   } = await supabase.auth.getUser();
 
-  return user ? mapSupabaseUser(user) : null;
+  return user ? fetchEnrichedAuthUser(user) : null;
 }
 
 export async function signInWithEmail(
@@ -61,12 +125,13 @@ export async function signInWithEmail(
     return { error: error?.message ?? "Failed to sign in." };
   }
 
-  return { data: mapSupabaseUser(data.user) };
+  const enriched = await fetchEnrichedAuthUser(data.user);
+  return { data: enriched };
 }
 
 export async function signUpWithEmail(
   input: SignupInput
-): Promise<ActionResult<AuthUser>> {
+): Promise<ActionResult<SignupResult>> {
   if (!hasSupabaseEnv()) {
     return { error: MISSING_ENV_ERROR };
   }
@@ -74,7 +139,7 @@ export async function signUpWithEmail(
   const supabase = createSupabaseBrowserClient();
   const redirectTo =
     typeof window !== "undefined"
-      ? `${window.location.origin}/auth/callback`
+      ? `${window.location.origin}/auth/callback?next=/`
       : undefined;
 
   const { data, error } = await supabase.auth.signUp({
@@ -84,6 +149,7 @@ export async function signUpWithEmail(
       emailRedirectTo: redirectTo,
       data: {
         nickname: input.nickname.trim(),
+        favorite_team_id: input.favoriteTeamId ?? null,
       },
     },
   });
@@ -92,9 +158,54 @@ export async function signUpWithEmail(
     return { error: error.message };
   }
 
+  // When email confirmation is enabled, Supabase returns a user with null session.
+  // If an email is already registered with email confirmation enabled, identities is empty.
+  if (
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    return {
+      error: "This email is already registered. Please sign in or reset your password.",
+    };
+  }
+
+  const needsEmailVerification = !data.session;
+
   return {
-    data: data.user ? mapSupabaseUser(data.user) : undefined,
+    data: {
+      user: data.user ? mapSupabaseUser(data.user) : undefined,
+      needsEmailVerification,
+    },
   };
+}
+
+export async function resendVerificationEmail(
+  email: string
+): Promise<ActionResult> {
+  if (!hasSupabaseEnv()) {
+    return { error: MISSING_ENV_ERROR };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const redirectTo =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/auth/callback?next=/`
+      : undefined;
+
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: email.trim(),
+    options: {
+      emailRedirectTo: redirectTo,
+    },
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return {};
 }
 
 export async function requestPasswordReset(
@@ -107,13 +218,32 @@ export async function requestPasswordReset(
   const supabase = createSupabaseBrowserClient();
   const redirectTo =
     typeof window !== "undefined"
-      ? `${window.location.origin}/auth/callback?next=/`
+      ? `${window.location.origin}/auth/callback?next=/reset-password`
       : undefined;
 
   const { error } = await supabase.auth.resetPasswordForEmail(
     input.email.trim(),
     { redirectTo }
   );
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return {};
+}
+
+export async function updatePassword(
+  newPassword: string
+): Promise<ActionResult> {
+  if (!hasSupabaseEnv()) {
+    return { error: MISSING_ENV_ERROR };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
 
   if (error) {
     return { error: error.message };
@@ -133,7 +263,9 @@ export async function updateUserProfile(input: {
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase.auth.updateUser({
     data: {
-      ...(input.nickname !== undefined ? { nickname: input.nickname.trim() } : {}),
+      ...(input.nickname !== undefined
+        ? { nickname: input.nickname.trim() }
+        : {}),
       favorite_team_id: input.favoriteTeamId ?? null,
     },
   });
@@ -145,7 +277,9 @@ export async function updateUserProfile(input: {
   await supabase
     .from("profiles")
     .update({
-      ...(input.nickname !== undefined ? { nickname: input.nickname.trim() } : {}),
+      ...(input.nickname !== undefined
+        ? { nickname: input.nickname.trim() }
+        : {}),
       favorite_team_id: input.favoriteTeamId ?? null,
     })
     .eq("id", data.user.id);
