@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { PageLoadingSkeleton } from "@/components/common/PageLoadingSkeleton";
 import { getDrivers } from "@/features/driver/services/driverService";
 import { PredictionHubView } from "@/features/predictions/components/PredictionHubView";
 import { getPredictionLeaderboard } from "@/features/predictions/services/predictionService";
@@ -9,7 +11,7 @@ export const metadata: Metadata = {
   title: "Predictions",
 };
 
-export default async function PredictionsPage() {
+async function PredictionsContent() {
   const [drivers, races, leaderboard] = await Promise.all([
     getDrivers(),
     getRacesBySeason(CURRENT_F1_SEASON),
@@ -26,5 +28,13 @@ export default async function PredictionsPage() {
       nextRace={nextRace}
       initialLeaderboard={leaderboard}
     />
+  );
+}
+
+export default function PredictionsPage() {
+  return (
+    <Suspense fallback={<PageLoadingSkeleton />}>
+      <PredictionsContent />
+    </Suspense>
   );
 }
