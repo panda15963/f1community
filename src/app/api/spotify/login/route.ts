@@ -20,7 +20,8 @@ export async function GET(request: Request) {
   }
 
   const state = randomBytes(16).toString("hex");
-  const redirectUri = `${origin}/api/spotify/callback`;
+  const redirectUri =
+    env.spotifyRedirectUri || `${origin}/api/spotify/callback`;
 
   const params = new URLSearchParams({
     response_type: "code",

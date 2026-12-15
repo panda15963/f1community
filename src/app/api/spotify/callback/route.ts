@@ -28,6 +28,9 @@ export async function GET(request: Request) {
     `${env.spotifyClientId}:${env.spotifyClientSecret}`
   ).toString("base64");
 
+  const redirectUri =
+    env.spotifyRedirectUri || `${origin}/api/spotify/callback`;
+
   const tokenResponse = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST",
     headers: {
@@ -37,7 +40,7 @@ export async function GET(request: Request) {
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code,
-      redirect_uri: `${origin}/api/spotify/callback`,
+      redirect_uri: redirectUri,
     }),
   });
 

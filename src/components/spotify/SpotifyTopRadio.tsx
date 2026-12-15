@@ -7,10 +7,10 @@ import {
   parseSpotifyInput,
   type SpotifyEmbedItem,
 } from "@/lib/spotify/spotifyUtils";
+import { useSpotifySdk } from "@/lib/spotify/useSpotifySdk";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useSpotifyStore } from "@/stores/spotifyStore";
-import { SpotifyWebSdkControls } from "./SpotifyWebSdkControls";
 
 interface SpotifyEmbedController {
   loadUri: (uri: string) => void;
@@ -39,17 +39,6 @@ declare global {
   }
 }
 
-interface SpotifySessionResponse {
-  configured: boolean;
-  connected: boolean;
-  profile: {
-    id: string;
-    displayName: string;
-    isPremium: boolean;
-  } | null;
-  accessToken: string | null;
-}
-
 type PickerTab = "curated" | "custom" | "account";
 
 export function SpotifyTopRadio() {
@@ -67,20 +56,32 @@ export function SpotifyTopRadio() {
     addCustomItem,
   } = useSpotifyStore();
 
+  const {
+    session,
+    playlists,
+    loadingSession,
+    sdkReady,
+    sdkIsPlaying,
+    sdkTrack,
+    playUriViaSdk,
+    toggleSdkPlay,
+    prevSdkTrack,
+    nextSdkTrack,
+    disconnect,
+    refreshSession,
+  } = useSpotifySdk();
+
   const containerRef = useRef<HTMLDivElement>(null);
   const embedHostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
   const loadedUriRef = useRef<string>(activeItem.uri);
 
   const [tab, setTab] = useState<PickerTab>("curated");
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [embedIsPlaying, setEmbedIsPlaying] = useState(false);
   const [embedReady, setEmbedReady] = useState(false);
   const [customUrl, setCustomUrl] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
-
-  const [session, setSession] = useState<SpotifySessionResponse | null>(null);
-  const [playlists, setPlaylists] = useState<SpotifyEmbedItem[]>([]);
-  const [loadingAccount, setLoadingAccount] = useState(false);
+  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
 
   const queue = useMemo(() => {
     const map = new Map<string, SpotifyEmbedItem>();
@@ -91,6 +92,31 @@ export function SpotifyTopRadio() {
     );
     return Array.from(map.values());
   }, [recentCustom, playlists]);
+
+  // Handle OAuth return query (?spotify=connected | error | ...) and clean URL
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    const status = url.searchParams.get("spotify");
+    if (!status) return;
+
+    url.searchParams.delete("spotify");
+    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+
+    queueMicrotask(() => {
+      setTab("account");
+      if (status === "connected") {
+        setOauthNotice(null);
+        void refreshSession();
+      } else if (status === "unconfigured") {
+        setOauthNotice(t.spotify.unconfiguredNotice);
+      } else {
+        setOauthNotice(
+          `Spotify OAuth failed (${status}). Check Redirect URI and User Management in Spotify Developer Dashboard.`
+        );
+      }
+    });
+  }, [refreshSession, t.spotify.unconfiguredNotice]);
 
   // Mount official Spotify Embed iFrame API once so playback survives collapse/dropdown/page changes
   useEffect(() => {
@@ -117,7 +143,7 @@ export function SpotifyTopRadio() {
           setEmbedReady(true);
           controller.addListener("playback_update", (event) => {
             if (typeof event.data?.isPaused === "boolean") {
-              setIsPlaying(!event.data.isPaused);
+              setEmbedIsPlaying(!event.data.isPaused);
             }
           });
         }
@@ -150,15 +176,25 @@ export function SpotifyTopRadio() {
     };
   }, []);
 
+  // Keep Embed URI synced when item changes (and auto-play in embed mode when SDK is not active)
   useEffect(() => {
     if (loadedUriRef.current === activeItem.uri) return;
     loadedUriRef.current = activeItem.uri;
+
+    if (sdkReady) {
+      controllerRef.current?.pause();
+      controllerRef.current?.loadUri(activeItem.uri);
+      void playUriViaSdk(activeItem.uri);
+      return;
+    }
+
     if (controllerRef.current) {
       controllerRef.current.loadUri(activeItem.uri);
       controllerRef.current.play();
     }
-  }, [activeItem.uri]);
+  }, [activeItem.uri, sdkReady, playUriViaSdk]);
 
+  // Close dropdown on outside click or Escape
   useEffect(() => {
     if (!isPickerOpen) return;
     const handleOutside = (event: MouseEvent) => {
@@ -180,49 +216,33 @@ export function SpotifyTopRadio() {
     };
   }, [isPickerOpen, closePicker]);
 
-  useEffect(() => {
-    if (!isPickerOpen || tab !== "account") return;
-    let active = true;
-
-    async function loadSession() {
-      setLoadingAccount(true);
-      try {
-        const res = await fetch("/api/spotify/session");
-        if (!res.ok || !active) return;
-        const data = (await res.json()) as SpotifySessionResponse;
-        if (!active) return;
-        setSession(data);
-
-        if (data.connected) {
-          const plRes = await fetch("/api/spotify/playlists");
-          if (plRes.ok && active) {
-            const plData = (await plRes.json()) as {
-              playlists?: SpotifyEmbedItem[];
-            };
-            setPlaylists(plData.playlists ?? []);
-          }
-        }
-      } finally {
-        if (active) setLoadingAccount(false);
-      }
-    }
-
-    void loadSession();
-    return () => {
-      active = false;
-    };
-  }, [isPickerOpen, tab]);
+  const isPlaying = sdkReady ? sdkIsPlaying : embedIsPlaying;
+  const displayTitle = sdkReady && sdkTrack ? sdkTrack.name : activeItem.title;
+  const displaySubtitle =
+    sdkReady && sdkTrack ? sdkTrack.artist : activeItem.subtitle;
 
   const handleTogglePlay = () => {
+    if (sdkReady) {
+      controllerRef.current?.pause();
+      void toggleSdkPlay(activeItem.uri);
+      return;
+    }
+
     if (controllerRef.current) {
       controllerRef.current.togglePlay();
-      setIsPlaying((prev) => !prev);
+      setEmbedIsPlaying((prev) => !prev);
     } else {
       togglePicker();
     }
   };
 
   const handleStep = (direction: -1 | 1) => {
+    if (sdkReady && sdkTrack) {
+      if (direction === -1) void prevSdkTrack();
+      else void nextSdkTrack();
+      return;
+    }
+
     if (queue.length === 0) return;
     const currentIndex = queue.findIndex(
       (item) => item.id === activeItem.id && item.type === activeItem.type
@@ -232,6 +252,14 @@ export function SpotifyTopRadio() {
     const nextItem = queue[nextIndex];
     if (nextItem) {
       selectItem(nextItem);
+    }
+  };
+
+  const handlePickItem = (item: SpotifyEmbedItem) => {
+    const sameUri = item.uri === activeItem.uri;
+    selectItem(item);
+    if (sameUri && sdkReady) {
+      void playUriViaSdk(item.uri);
     }
   };
 
@@ -245,16 +273,6 @@ export function SpotifyTopRadio() {
     setCustomError(null);
     addCustomItem(parsed);
     setCustomUrl("");
-  };
-
-  const handleDisconnect = async () => {
-    await fetch("/api/spotify/session", { method: "DELETE" });
-    setSession((prev) =>
-      prev
-        ? { ...prev, connected: false, profile: null, accessToken: null }
-        : null
-    );
-    setPlaylists([]);
   };
 
   return (
@@ -281,6 +299,11 @@ export function SpotifyTopRadio() {
             <span className="font-display text-xs font-black tracking-wider uppercase">
               {t.spotify.title}
             </span>
+            {sdkReady ? (
+              <span className="rounded bg-[#1DB954]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#1DB954]">
+                SDK READY
+              </span>
+            ) : null}
           </div>
           <button
             type="button"
@@ -347,7 +370,7 @@ export function SpotifyTopRadio() {
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => selectItem(preset)}
+                    onClick={() => handlePickItem(preset)}
                     className={cn(
                       "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors",
                       isSelected
@@ -408,7 +431,7 @@ export function SpotifyTopRadio() {
                       <button
                         key={`${item.type}:${item.id}`}
                         type="button"
-                        onClick={() => selectItem(item)}
+                        onClick={() => handlePickItem(item)}
                         className="flex w-full cursor-pointer items-center justify-between rounded border border-f1-border bg-f1-bg-alt px-2.5 py-1.5 text-left text-xs hover:border-[#1DB954]"
                       >
                         <span className="truncate font-mono text-[11px] text-f1-text">
@@ -425,10 +448,16 @@ export function SpotifyTopRadio() {
             </div>
           ) : null}
 
-          {/* TAB 3: MY SPOTIFY (OAUTH + WEB PLAYBACK SDK) */}
+          {/* TAB 3: MY SPOTIFY (OAUTH + PERSISTENT SDK) */}
           {tab === "account" ? (
             <div className="space-y-3">
-              {loadingAccount ? (
+              {oauthNotice ? (
+                <p className="rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-2 text-[11px] font-medium text-f1-red">
+                  {oauthNotice}
+                </p>
+              ) : null}
+
+              {loadingSession ? (
                 <p className="py-3 text-center text-xs text-f1-text-muted">
                   Loading...
                 </p>
@@ -439,26 +468,47 @@ export function SpotifyTopRadio() {
                       <span className="text-[10px] text-f1-text-muted">
                         {t.spotify.connectedAs}
                       </span>
-                      <div className="truncate font-display font-bold text-f1-text">
-                        {session.profile.displayName}
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-display font-bold text-f1-text">
+                          {session.profile.displayName}
+                        </span>
+                        {session.profile.isPremium ? (
+                          <span className="rounded bg-[#1DB954]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#1DB954]">
+                            PREMIUM
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => void handleDisconnect()}
+                      onClick={() => void disconnect()}
                       className="cursor-pointer rounded border border-f1-border px-2 py-1 text-[11px] font-semibold text-f1-text-secondary hover:border-f1-red hover:text-f1-red"
                     >
                       {t.spotify.disconnectButton}
                     </button>
                   </div>
 
-                  {session.accessToken ? (
-                    <SpotifyWebSdkControls
-                      accessToken={session.accessToken}
-                      isPremium={session.profile.isPremium}
-                      selectedUri={activeItem.uri}
-                    />
-                  ) : null}
+                  {!session.profile.isPremium ? (
+                    <p className="rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-[11px] text-f1-text-secondary">
+                      {t.spotify.sdkPremiumOnly}
+                    </p>
+                  ) : (
+                    <div className="flex items-center justify-between rounded-md border border-[#1DB954]/40 bg-[#1DB954]/10 px-3 py-2 text-[11px]">
+                      <span className="font-display font-bold text-[#1DB954]">
+                        {t.spotify.sdkTitle}:{" "}
+                        {sdkReady ? t.spotify.sdkReady : t.spotify.sdkConnecting}
+                      </span>
+                      {sdkReady ? (
+                        <button
+                          type="button"
+                          onClick={() => void playUriViaSdk(activeItem.uri)}
+                          className="cursor-pointer rounded bg-[#1DB954] px-2 py-0.5 font-display text-[10px] font-black text-black uppercase"
+                        >
+                          {t.spotify.sdkPlaySelected}
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
 
                   <div>
                     <div className="mb-1.5 font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
@@ -474,7 +524,7 @@ export function SpotifyTopRadio() {
                           <button
                             key={pl.id}
                             type="button"
-                            onClick={() => selectItem(pl)}
+                            onClick={() => handlePickItem(pl)}
                             className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-2 text-left text-xs hover:border-[#1DB954]"
                           >
                             <div className="min-w-0">
@@ -545,7 +595,7 @@ export function SpotifyTopRadio() {
               : "border-f1-carbon-border hover:border-[#1DB954]/60"
           )}
         >
-          {/* Left: Unified Playlist Selector + Playing Item */}
+          {/* Left: Unified Playlist Selector + Live Playing Item */}
           <button
             type="button"
             onClick={togglePicker}
@@ -568,12 +618,19 @@ export function SpotifyTopRadio() {
             </span>
 
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="truncate font-display text-xs font-bold text-white">
-                {activeItem.title}
+              <div className="flex items-center gap-1.5">
+                <span className="truncate font-display text-xs font-bold text-white">
+                  {displayTitle}
+                </span>
+                {sdkReady ? (
+                  <span className="shrink-0 rounded bg-[#1DB954]/20 px-1 py-0.2 font-mono text-[8px] font-bold text-[#1DB954]">
+                    SDK
+                  </span>
+                ) : null}
               </div>
-              {activeItem.subtitle ? (
+              {displaySubtitle ? (
                 <div className="truncate text-[10px] text-zinc-400">
-                  {activeItem.subtitle}
+                  {displaySubtitle}
                 </div>
               ) : null}
             </div>

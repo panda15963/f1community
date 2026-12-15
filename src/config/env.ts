@@ -9,6 +9,7 @@ export const env = {
   vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "",
   spotifyClientId: process.env.SPOTIFY_CLIENT_ID ?? "",
   spotifyClientSecret: process.env.SPOTIFY_CLIENT_SECRET ?? "",
+  spotifyRedirectUri: process.env.SPOTIFY_REDIRECT_URI ?? "",
 } as const;
 
 export function hasSupabaseEnv(): boolean {
