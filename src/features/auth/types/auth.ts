@@ -17,6 +17,7 @@ export interface SignupInput {
   password: string;
   confirmPassword?: string;
   nickname: string;
+  avatarUrl?: string | null;
   favoriteTeamId?: string | null;
   acceptTerms?: boolean;
 }

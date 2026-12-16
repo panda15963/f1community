@@ -1,24 +1,78 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/stores/localeStore";
+import { useUiStore } from "@/stores/uiStore";
+import { setAuthUser } from "../hooks/useAuth";
+import { getCurrentAuthUser } from "../services/authService";
+import {
+  AUTH_BROADCAST_CHANNEL,
+  AUTH_VERIFIED_STORAGE_KEY,
+} from "../utils/formatAuthError";
 
 export function AuthVerifiedToast() {
+  const router = useRouter();
   const { t } = useI18n();
+  const { closeAuthModal } = useUiStore();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+
+    let hideTimer: number | null = null;
+
+    const triggerVerified = () => {
+      void getCurrentAuthUser().then((user) => {
+        if (user) {
+          setAuthUser(user);
+        }
+        closeAuthModal();
+        router.refresh();
+      });
+
+      setVisible(true);
+      if (hideTimer) window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => setVisible(false), 5000);
+    };
+
+    // 1. Query-string fallback (?auth=verified)
     const url = new URL(window.location.href);
-    if (url.searchParams.get("auth") !== "verified") return;
+    if (url.searchParams.get("auth") === "verified") {
+      url.searchParams.delete("auth");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      queueMicrotask(triggerVerified);
+    }
 
-    url.searchParams.delete("auth");
-    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    // 2. BroadcastChannel listener from /auth/verified tab
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+        channel.onmessage = (event) => {
+          if (event.data?.type === "verified") {
+            triggerVerified();
+          }
+        };
+      }
+    } catch {
+      // Ignore if BroadcastChannel is unavailable
+    }
 
-    queueMicrotask(() => setVisible(true));
-    const timer = window.setTimeout(() => setVisible(false), 5000);
-    return () => window.clearTimeout(timer);
-  }, []);
+    // 3. localStorage storage event fallback across tabs
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === AUTH_VERIFIED_STORAGE_KEY && event.newValue) {
+        triggerVerified();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      if (hideTimer) window.clearTimeout(hideTimer);
+      channel?.close();
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [closeAuthModal, router]);
 
   if (!visible) return null;
 

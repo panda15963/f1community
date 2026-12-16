@@ -6,42 +6,57 @@ import { LanguageToggle } from "@/components/common/LanguageToggle";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { PushNotificationButton } from "@/components/pwa/PushNotificationButton";
-import { CURRENT_F1_SEASON } from "@/lib/constants/f1";
+import {
+  CURRENT_F1_SEASON,
+  NEXT_F1_SEASON,
+  NEXT_SEASON_OPENER,
+} from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
 import { useI18n } from "@/stores/localeStore";
 
+const TARGET_TIMESTAMP_MS = new Date(NEXT_SEASON_OPENER.lightsOutIso).getTime();
+
+function computeSecondsUntilOpener(): number {
+  return Math.max(0, Math.floor((TARGET_TIMESTAMP_MS - Date.now()) / 1000));
+}
+
 export function RaceTickerBar() {
   const { t } = useI18n();
-  const [secondsLeft, setSecondsLeft] = useState(
-    2 * 86400 + 14 * 3600 + 28 * 60 + 42
-  );
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(id);
+    const sync = () => setSecondsLeft(computeSecondsUntilOpener());
+    const initTimer = window.setTimeout(sync, 0);
+    const interval = window.setInterval(sync, 1000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(interval);
+    };
   }, []);
 
-  const days = Math.floor(secondsLeft / 86400);
-  const hours = Math.floor((secondsLeft % 86400) / 3600);
-  const minutes = Math.floor((secondsLeft % 3600) / 60);
-  const seconds = secondsLeft % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const days = secondsLeft !== null ? Math.floor(secondsLeft / 86400) : null;
+  const hours =
+    secondsLeft !== null ? Math.floor((secondsLeft % 86400) / 3600) : null;
+  const minutes =
+    secondsLeft !== null ? Math.floor((secondsLeft % 3600) / 60) : null;
+  const seconds = secondsLeft !== null ? secondsLeft % 60 : null;
+  const pad = (n: number | null) =>
+    n === null ? "--" : String(n).padStart(2, "0");
 
   return (
     <div className="border-b border-f1-carbon-border bg-f1-carbon-deep text-zinc-200">
       <div className="flex w-full items-center justify-between gap-3 px-4 py-1.5 text-xs sm:px-6 lg:px-10">
         <Link
-          href={ROUTES.races}
+          href={`${ROUTES.races}/${NEXT_SEASON_OPENER.id}`}
           className="flex min-w-0 items-center gap-2.5 truncate transition-opacity hover:opacity-90"
         >
           <span className="inline-flex shrink-0 items-center gap-1.5 font-display font-bold tracking-wider text-f1-red uppercase">
             <span className="f1-live-dot h-2 w-2 rounded-full bg-f1-red" />
-            {t.ticker.nextGp} · {t.ticker.roundShort}24
+            {t.ticker.nextGp} · {t.ticker.roundShort}
+            {NEXT_SEASON_OPENER.round}
           </span>
-          <span className="truncate font-display font-bold tracking-wide text-white">
-            ABU DHABI GRAND PRIX
+          <span className="truncate font-display font-bold tracking-wide text-white uppercase">
+            {NEXT_SEASON_OPENER.name}
           </span>
           <span className="hidden font-mono text-[11px] tabular-nums text-zinc-400 md:inline">
             {t.ticker.lightsOut}{" "}
@@ -53,7 +68,7 @@ export function RaceTickerBar() {
 
         <div className="flex shrink-0 items-center gap-2">
           <span className="hidden font-mono text-[11px] font-semibold tracking-wider text-zinc-400 xl:inline">
-            {CURRENT_F1_SEASON} {t.ticker.season}
+            {CURRENT_F1_SEASON} {t.ticker.season} &rarr; {NEXT_F1_SEASON}
           </span>
           <PwaInstallButton />
           <PushNotificationButton />

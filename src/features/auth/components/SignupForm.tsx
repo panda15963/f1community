@@ -1,9 +1,17 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { Button } from "@/components/common/Button";
+import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
 import { SEED_TEAMS } from "@/lib/data/f1SeedData";
 import { cn } from "@/lib/utils/cn";
@@ -18,6 +26,7 @@ import {
   resendVerificationEmail,
   signUpWithEmail,
 } from "../services/authService";
+import { uploadAvatarFile } from "../services/avatarService";
 
 type NicknameStatus = "idle" | "checking" | "available" | "taken";
 
@@ -30,6 +39,9 @@ export function SignupForm() {
   const [nicknameStatus, setNicknameStatus] = useState<NicknameStatus>("idle");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [favoriteTeamId, setFavoriteTeamId] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
 
@@ -52,6 +64,33 @@ export function SignupForm() {
   }, [resendCooldown]);
 
   const strength = evaluatePasswordStrength(password);
+
+  const handleAvatarFileChange = async (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setFeedback(null);
+    setAvatarUploading(true);
+    const res = await uploadAvatarFile(file, "signup");
+    setAvatarUploading(false);
+
+    if (res.error) {
+      const msg =
+        res.error === "invalidType"
+          ? t.auth.avatarInvalidType
+          : res.error === "tooLarge"
+            ? t.auth.avatarTooLarge
+            : res.error;
+      setFeedback({ type: "error", text: msg });
+      return;
+    }
+    if (res.data?.url) {
+      setAvatarUrl(res.data.url);
+    }
+  };
 
   const handleCheckNickname = async () => {
     if (nickname.trim().length < 2) {
@@ -112,6 +151,7 @@ export function SignupForm() {
       email,
       nickname,
       password,
+      avatarUrl: avatarUrl.trim() || null,
       favoriteTeamId: favoriteTeamId || null,
     });
     setSubmitting(false);
@@ -306,6 +346,49 @@ export function SignupForm() {
           placeholder={t.auth.confirmPasswordPlaceholder}
           className="mt-1.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
         />
+      </div>
+
+      <div>
+        <span className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase">
+          {t.auth.avatarUrlLabel}
+        </span>
+        <div className="mt-1.5 flex items-center gap-2.5">
+          <Image
+            src={avatarUrl || DEFAULT_AVATAR_URL}
+            alt="Avatar preview"
+            width={40}
+            height={40}
+            unoptimized
+            className="h-10 w-10 shrink-0 rounded-md border border-f1-border bg-f1-carbon object-cover"
+          />
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => void handleAvatarFileChange(e)}
+            className="hidden"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={avatarUploading}
+            onClick={() => avatarInputRef.current?.click()}
+            className="uppercase"
+          >
+            {avatarUploading
+              ? t.auth.avatarUploading
+              : t.auth.avatarUploadButton}
+          </Button>
+          {avatarUrl ? (
+            <button
+              type="button"
+              onClick={() => setAvatarUrl("")}
+              className="cursor-pointer rounded border border-f1-border px-2.5 py-1.5 text-xs font-semibold text-f1-text-muted hover:border-f1-red hover:text-f1-red"
+            >
+              {t.auth.avatarReset}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div>

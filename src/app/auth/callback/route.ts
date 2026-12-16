@@ -17,11 +17,10 @@ export async function GET(request: Request) {
     if (code) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
       if (!error) {
-        const dest = new URL(safeNext, origin);
-        if (safeNext === "/") {
-          dest.searchParams.set("auth", "verified");
-        }
-        return NextResponse.redirect(dest);
+        // For standard email confirmation (next === "/"), route to /auth/verified
+        // so it notifies the original tab and attempts to close the extra tab.
+        const destPath = safeNext === "/" ? "/auth/verified" : safeNext;
+        return NextResponse.redirect(new URL(destPath, origin));
       }
     }
 
@@ -31,11 +30,13 @@ export async function GET(request: Request) {
         token_hash: tokenHash,
       });
       if (!error) {
-        const dest = new URL(safeNext, origin);
-        if (safeNext === "/") {
-          dest.searchParams.set("auth", "verified");
-        }
-        return NextResponse.redirect(dest);
+        const destPath =
+          type === "recovery"
+            ? "/reset-password"
+            : safeNext === "/"
+              ? "/auth/verified"
+              : safeNext;
+        return NextResponse.redirect(new URL(destPath, origin));
       }
     }
   }

@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import Image from "next/image";
+import { useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { PageHeader } from "@/components/common/PageHeader";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { updateUserProfile } from "@/features/auth/services/authService";
+import { uploadAvatarFile } from "@/features/auth/services/avatarService";
 import type { Team } from "@/features/team/types/team";
+import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { cn } from "@/lib/utils/cn";
 import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
@@ -28,8 +31,36 @@ export function ProfileView({ teams }: ProfileViewProps) {
     effectiveTeamId
   );
   const [nickname, setNickname] = useState(user?.nickname ?? "PaddockFan");
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? "");
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setStatusMessage(null);
+    setAvatarUploading(true);
+    const res = await uploadAvatarFile(file, user?.id ?? "profiles");
+    setAvatarUploading(false);
+
+    if (res.error) {
+      const msg =
+        res.error === "invalidType"
+          ? t.auth.avatarInvalidType
+          : res.error === "tooLarge"
+            ? t.auth.avatarTooLarge
+            : res.error;
+      setStatusMessage(msg);
+      return;
+    }
+    if (res.data?.url) {
+      setAvatarUrl(res.data.url);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -39,6 +70,7 @@ export function ProfileView({ teams }: ProfileViewProps) {
     if (isAuthenticated) {
       const result = await updateUserProfile({
         nickname,
+        avatarUrl: avatarUrl.trim() || DEFAULT_AVATAR_URL,
         favoriteTeamId: selectedTeamId,
       });
       if (result.error) {
@@ -72,17 +104,22 @@ export function ProfileView({ teams }: ProfileViewProps) {
             </div>
 
             <div className="mt-4 flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-f1-carbon font-display text-lg font-black text-white">
-                {(nickname.trim()[0] ?? "F").toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate font-display text-lg font-black text-f1-text">
-                    {nickname.trim() || "PaddockFan"}
-                  </span>
+              <Image
+                src={avatarUrl.trim() || user?.avatarUrl || DEFAULT_AVATAR_URL}
+                alt={nickname.trim() || "Avatar"}
+                width={48}
+                height={48}
+                unoptimized
+                className="h-12 w-12 shrink-0 rounded-lg border border-f1-border object-cover"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-display text-lg font-black text-f1-text">
+                  {nickname.trim() || "PaddockFan"}
+                </div>
+                <div className="mt-1 flex h-6 items-center">
                   <TeamFlairBadge teamId={selectedTeamId} />
                 </div>
-                <p className="mt-0.5 text-xs text-f1-text-secondary">
+                <p className="mt-1 truncate text-xs text-f1-text-secondary">
                   {user?.email ?? t.profile.guestNotice}
                 </p>
               </div>
@@ -119,6 +156,38 @@ export function ProfileView({ teams }: ProfileViewProps) {
               onChange={(e) => setNickname(e.target.value)}
               className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2 text-sm text-f1-text focus:border-f1-red focus:outline-none"
             />
+            <span className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase">
+              {t.auth.avatarUrlLabel}
+            </span>
+            <div className="flex items-center gap-2">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => void handleAvatarUpload(e)}
+                className="hidden"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={avatarUploading}
+                onClick={() => avatarInputRef.current?.click()}
+                className="flex-1 uppercase"
+              >
+                {avatarUploading
+                  ? t.auth.avatarUploading
+                  : t.auth.avatarUploadButton}
+              </Button>
+              {avatarUrl && avatarUrl !== DEFAULT_AVATAR_URL ? (
+                <button
+                  type="button"
+                  onClick={() => setAvatarUrl(DEFAULT_AVATAR_URL)}
+                  className="cursor-pointer rounded border border-f1-border px-2.5 py-1.5 text-xs font-semibold text-f1-text-muted hover:border-f1-red hover:text-f1-red"
+                >
+                  {t.auth.avatarReset}
+                </button>
+              ) : null}
+            </div>
             <Button
               variant="primary"
               disabled={saving}
@@ -168,9 +237,9 @@ export function ProfileView({ teams }: ProfileViewProps) {
                     type="button"
                     onClick={() => setSelectedTeamId(team.id)}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between rounded-tr-xl rounded-b-md rounded-tl-sm border p-3.5 text-left transition-all",
+                      "flex cursor-pointer items-center justify-between gap-2 rounded-tr-xl rounded-b-md rounded-tl-sm border-2 p-3.5 text-left transition-colors",
                       active
-                        ? "border-2 bg-f1-bg-alt shadow-sm"
+                        ? "bg-f1-bg-alt shadow-sm"
                         : "border-f1-border bg-f1-surface hover:bg-f1-surface-hover"
                     )}
                     style={
@@ -193,12 +262,14 @@ export function ProfileView({ teams }: ProfileViewProps) {
                         </div>
                       </div>
                     </div>
-                    {active ? (
-                      <span
-                        className="h-3 w-3 shrink-0 rounded-full"
-                        style={{ backgroundColor: team.colorHex }}
-                      />
-                    ) : null}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "h-3 w-3 shrink-0 rounded-full transition-opacity",
+                        active ? "opacity-100" : "opacity-0"
+                      )}
+                      style={{ backgroundColor: team.colorHex }}
+                    />
                   </button>
                 );
               })}

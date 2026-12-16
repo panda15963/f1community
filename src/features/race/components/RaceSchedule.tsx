@@ -6,27 +6,45 @@ import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
+import { getCircuitTrackPath } from "@/features/circuit/constants/trackPaths";
 import type { LiveF1Snapshot } from "@/lib/api/f1ExternalApi";
-import { CURRENT_F1_SEASON } from "@/lib/constants/f1";
+import {
+  CURRENT_F1_SEASON,
+  NEXT_F1_SEASON,
+  NEXT_SEASON_OPENER,
+} from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
 import { downloadRaceIcs } from "@/lib/utils/calendarIcs";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
 import type { Race } from "../types/race";
+import { RaceCalendarView } from "./RaceCalendarView";
 import { RaceCard } from "./RaceCard";
 
 interface RaceScheduleProps {
-  races: Race[];
+  upcomingSeasonRaces: Race[];
+  archiveSeasonRaces: Race[];
 }
 
 type RaceFilter = "all" | "upcoming" | "completed";
+type ScheduleViewMode = "calendar" | "list";
 
-export function RaceSchedule({ races }: RaceScheduleProps) {
+export function RaceSchedule({
+  upcomingSeasonRaces,
+  archiveSeasonRaces,
+}: RaceScheduleProps) {
   const { t, dateLocale } = useI18n();
+  const [selectedSeason, setSelectedSeason] = useState<number>(NEXT_F1_SEASON);
+  const [viewMode, setViewMode] = useState<ScheduleViewMode>("calendar");
   const [filter, setFilter] = useState<RaceFilter>("all");
   const [liveSync, setLiveSync] = useState<LiveF1Snapshot | null>(null);
   const [syncing, setSyncing] = useState(false);
+
+  const races =
+    selectedSeason === NEXT_F1_SEASON
+      ? upcomingSeasonRaces
+      : archiveSeasonRaces;
 
   const handleSyncLiveApi = async () => {
     setSyncing(true);
@@ -59,18 +77,52 @@ export function RaceSchedule({ races }: RaceScheduleProps) {
     <div>
       <PageHeader
         eyebrow={t.races.eyebrow}
-        title={`${CURRENT_F1_SEASON} ${t.races.title}`}
+        title={`${selectedSeason} ${t.races.title}`}
         description={t.races.description}
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={syncing}
-            onClick={() => void handleSyncLiveApi()}
-            className="uppercase"
-          >
-            {syncing ? t.detail.liveApiSyncing : t.detail.liveApiSync}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSeason(NEXT_F1_SEASON);
+                  setFilter("all");
+                }}
+                className={cn(
+                  "cursor-pointer rounded-md px-3 py-1 transition-colors",
+                  selectedSeason === NEXT_F1_SEASON
+                    ? "bg-f1-red text-white"
+                    : "text-f1-text-secondary hover:text-f1-text"
+                )}
+              >
+                {t.races.seasonTabUpcoming}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSeason(CURRENT_F1_SEASON);
+                  setFilter("all");
+                }}
+                className={cn(
+                  "cursor-pointer rounded-md px-3 py-1 transition-colors",
+                  selectedSeason === CURRENT_F1_SEASON
+                    ? "bg-f1-red text-white"
+                    : "text-f1-text-secondary hover:text-f1-text"
+                )}
+              >
+                {t.races.seasonTabArchive}
+              </button>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={syncing}
+              onClick={() => void handleSyncLiveApi()}
+              className="uppercase"
+            >
+              {syncing ? t.detail.liveApiSyncing : t.detail.liveApiSync}
+            </Button>
+          </div>
         }
       />
 
@@ -137,7 +189,7 @@ export function RaceSchedule({ races }: RaceScheduleProps) {
                   {t.races.trackLength}
                 </div>
                 <div className="font-mono text-base font-bold text-f1-text tabular-nums">
-                  5.281 km
+                  {NEXT_SEASON_OPENER.lengthKm}
                 </div>
               </div>
               <div>
@@ -145,7 +197,7 @@ export function RaceSchedule({ races }: RaceScheduleProps) {
                   {t.races.raceLaps}
                 </div>
                 <div className="font-mono text-base font-bold text-f1-text tabular-nums">
-                  58
+                  {NEXT_SEASON_OPENER.laps}
                 </div>
               </div>
               <div>
@@ -153,75 +205,156 @@ export function RaceSchedule({ races }: RaceScheduleProps) {
                   {t.races.lapRecord}
                 </div>
                 <div className="font-mono text-base font-bold text-f1-text tabular-nums">
-                  1:25.637
+                  {NEXT_SEASON_OPENER.lapRecord}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="f1-telemetry-grid flex items-center justify-center rounded-xl border border-f1-border bg-f1-bg-alt p-5 md:col-span-5">
+          <div className="f1-telemetry-grid flex flex-col items-center justify-center rounded-xl border border-f1-border bg-f1-bg-alt p-5 md:col-span-5">
             <svg
-              viewBox="0 0 260 148"
+              viewBox="0 0 156 88"
               className="h-auto w-full max-w-[230px] text-f1-text"
               fill="none"
               aria-hidden="true"
             >
               <path
-                d="M32 106 L84 106 L102 90 L176 90 C194 90 204 80 204 66 C204 52 192 46 176 46 L142 46 L130 32 L76 32 C58 32 46 44 46 60 L46 76 L24 92 C18 98 22 106 32 106 Z"
+                d={getCircuitTrackPath(nextRace.circuitId)}
                 stroke="#E10600"
-                strokeWidth="5"
+                strokeWidth="4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              <circle
-                cx="84"
-                cy="106"
-                r="5"
-                className="fill-f1-surface"
-                stroke="#E10600"
-                strokeWidth="2.5"
-              />
-              <text
-                x="84"
-                y="128"
-                fontSize="11"
-                fontWeight="700"
-                fill="currentColor"
-                opacity="0.7"
-              >
-                {t.races.startFinish}
-              </text>
             </svg>
+            <span className="mt-2 font-mono text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+              {nextRace.circuitName}
+            </span>
           </div>
         </Card>
-      ) : null}
+      ) : (
+        <Card
+          variant="default"
+          className="mb-8 flex flex-wrap items-center justify-between gap-4 border-f1-border bg-f1-bg-alt p-5"
+        >
+          <p className="text-sm font-medium text-f1-text-secondary">
+            {t.races.seasonCompleteBanner}
+          </p>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setSelectedSeason(NEXT_F1_SEASON);
+              setFilter("all");
+            }}
+            className="shrink-0 uppercase"
+          >
+            {t.races.seasonTabUpcoming} &rarr;
+          </Button>
+        </Card>
+      )}
 
-      {/* Status Filter Pills */}
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {(
-          [
-            { id: "all", label: t.races.filterAll },
-            { id: "upcoming", label: t.races.filterUpcoming },
-            { id: "completed", label: t.races.filterCompleted },
-          ] as const
-        ).map((item) => (
+      {/* View Mode Toggle + Status Filter Pills */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
           <button
-            key={item.id}
             type="button"
-            onClick={() => setFilter(item.id)}
+            onClick={() => setViewMode("calendar")}
             className={cn(
-              "cursor-pointer rounded-full px-3.5 py-1.5 font-display text-xs font-bold transition-colors",
-              filter === item.id
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 transition-colors",
+              viewMode === "calendar"
                 ? "bg-f1-red text-white"
-                : "bg-f1-chip text-f1-text-secondary hover:text-f1-text"
+                : "text-f1-text-secondary hover:text-f1-text"
             )}
           >
-            {item.label}
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            {t.races.viewCalendar}
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 transition-colors",
+              viewMode === "list"
+                ? "bg-f1-red text-white"
+                : "text-f1-text-secondary hover:text-f1-text"
+            )}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+            {t.races.viewList}
+          </button>
+        </div>
+
+        {viewMode === "list" ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "all", label: t.races.filterAll },
+                { id: "upcoming", label: t.races.filterUpcoming },
+                { id: "completed", label: t.races.filterCompleted },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id)}
+                className={cn(
+                  "cursor-pointer rounded-full px-3.5 py-1.5 font-display text-xs font-bold transition-colors",
+                  filter === item.id
+                    ? "bg-f1-red text-white"
+                    : "bg-f1-chip text-f1-text-secondary hover:text-f1-text"
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
-      {filteredRaces.length === 0 ? (
+      {viewMode === "calendar" ? (
+        races.length === 0 ? (
+          <EmptyState
+            title={t.races.emptyTitle}
+            description={t.races.emptyDesc}
+          />
+        ) : (
+          <RaceCalendarView
+            key={selectedSeason}
+            season={selectedSeason}
+            races={races}
+          />
+        )
+      ) : filteredRaces.length === 0 ? (
         <EmptyState
           title={t.races.emptyTitle}
           description={t.races.emptyDesc}

@@ -1,6 +1,8 @@
 import type { Messages } from "@/lib/i18n/messages";
 
 const REMEMBERED_EMAIL_KEY = "f1-remembered-email";
+export const AUTH_BROADCAST_CHANNEL = "f1-auth-channel";
+export const AUTH_VERIFIED_STORAGE_KEY = "f1-auth-verified-at";
 
 export function formatAuthError(
   rawError: string,

@@ -1,9 +1,17 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { Button } from "@/components/common/Button";
 import { F1Logo } from "@/components/common/F1Logo";
+import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { SEED_TEAMS } from "@/lib/data/f1SeedData";
 import { cn } from "@/lib/utils/cn";
 import { setFavoriteTeamFlair } from "@/stores/flairStore";
@@ -22,7 +30,9 @@ import {
   resendVerificationEmail,
   signInWithEmail,
   signUpWithEmail,
+  verifySignupOtp,
 } from "../services/authService";
+import { uploadAvatarFile } from "../services/avatarService";
 import {
   formatAuthError,
   getRememberedEmail,
@@ -46,12 +56,16 @@ export function AuthModal() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [favoriteTeamId, setFavoriteTeamId] = useState<string>("");
   const [acceptTerms, setAcceptTerms] = useState(false);
 
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(
     null
   );
+  const [otpCode, setOtpCode] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const [showUnconfirmedResend, setShowUnconfirmedResend] = useState(false);
 
@@ -100,6 +114,34 @@ export function AuthModal() {
   const strength = evaluatePasswordStrength(password);
   const selectedTeam = SEED_TEAMS.find((team) => team.id === favoriteTeamId);
 
+  const handleAvatarFileChange = async (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setFeedback(null);
+    setAvatarUploading(true);
+    const result = await uploadAvatarFile(file, "signup");
+    setAvatarUploading(false);
+
+    if (result.error) {
+      const msg =
+        result.error === "invalidType"
+          ? t.auth.avatarInvalidType
+          : result.error === "tooLarge"
+            ? t.auth.avatarTooLarge
+            : result.error;
+      setFeedback({ type: "error", text: msg });
+      return;
+    }
+
+    if (result.data?.url) {
+      setAvatarUrl(result.data.url);
+    }
+  };
+
   const handleCheckNickname = async () => {
     const trimmed = nickname.trim();
     if (trimmed.length < 2) {
@@ -132,6 +174,39 @@ export function AuthModal() {
 
     setFeedback({ type: "success", text: t.auth.resendSent });
     setResendCooldown(60);
+  };
+
+  const handleVerifyOtp = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!pendingVerifyEmail) return;
+    const cleaned = otpCode.replace(/\s+/g, "");
+    if (cleaned.length < 6) {
+      setFeedback({ type: "error", text: t.auth.otpInvalid });
+      return;
+    }
+
+    setFeedback(null);
+    setIsSubmitting(true);
+    const result = await verifySignupOtp(pendingVerifyEmail, cleaned);
+    setIsSubmitting(false);
+
+    if (result.error) {
+      setFeedback({ type: "error", text: result.error });
+      return;
+    }
+
+    if (result.data) {
+      setAuthUser(result.data);
+      if (result.data.favoriteTeamId) {
+        setFavoriteTeamFlair(result.data.favoriteTeamId);
+      }
+    }
+
+    setOtpCode("");
+    setPendingVerifyEmail(null);
+    setFeedback({ type: "success", text: t.auth.verifiedBanner });
+    router.refresh();
+    window.setTimeout(() => closeAuthModal(), 500);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -223,6 +298,7 @@ export function AuthModal() {
         email,
         nickname,
         password,
+        avatarUrl: avatarUrl.trim() || null,
         favoriteTeamId: favoriteTeamId || null,
       });
       setIsSubmitting(false);
@@ -366,32 +442,45 @@ export function AuthModal() {
           ) : null}
         </div>
 
-        {/* EMAIL VERIFICATION STEP */}
+        {/* EMAIL VERIFICATION STEP (In-Modal 6-Digit OTP + Cross-Tab Auto Sync) */}
         {pendingVerifyEmail ? (
-          <div className="space-y-4 px-6 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center sm:pb-6">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-f1-red/12 text-f1-red">
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="2" y="4" width="20" height="16" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-            </div>
-
+          <div className="space-y-4 px-5 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-center sm:pb-6">
             <div>
               <p className="font-mono text-sm font-bold text-f1-text">
                 {pendingVerifyEmail}
               </p>
-              <p className="mt-2 text-xs leading-relaxed text-f1-text-secondary">
+              <p className="mt-1.5 text-xs leading-relaxed text-f1-text-secondary">
                 {t.auth.verifyHint}
               </p>
             </div>
+
+            <form onSubmit={handleVerifyOtp} className="space-y-2.5 text-left">
+              <label
+                htmlFor="modal-auth-otp"
+                className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
+              >
+                {t.auth.otpLabel}
+              </label>
+              <input
+                id="modal-auth-otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={8}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value)}
+                placeholder={t.auth.otpPlaceholder}
+                className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-center font-mono text-base font-bold tracking-[0.28em] text-f1-text placeholder:tracking-normal placeholder:font-sans placeholder:text-xs placeholder:font-normal placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={isSubmitting}
+                className="w-full uppercase"
+              >
+                {t.auth.verifyCodeButton}
+              </Button>
+            </form>
 
             {feedback ? (
               <p
@@ -406,24 +495,24 @@ export function AuthModal() {
               </p>
             ) : null}
 
-            <div className="space-y-2 pt-2">
-              <Button
-                variant="secondary"
+            <div className="flex items-center justify-between gap-2 border-t border-f1-border pt-3 text-xs">
+              <button
+                type="button"
                 disabled={isSubmitting || resendCooldown > 0}
                 onClick={() => void handleResend(pendingVerifyEmail)}
-                className="w-full uppercase"
+                className="cursor-pointer font-semibold text-f1-text-secondary hover:text-f1-red disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {resendCooldown > 0
                   ? `${t.auth.resendCooldown} (${resendCooldown}s)`
                   : t.auth.resendEmail}
-              </Button>
-              <Button
-                variant="primary"
+              </button>
+              <button
+                type="button"
                 onClick={() => switchMode("login")}
-                className="w-full uppercase"
+                className="cursor-pointer font-bold text-f1-red hover:underline"
               >
                 {t.auth.backToLogin}
-              </Button>
+              </button>
             </div>
           </div>
         ) : (
@@ -643,36 +732,81 @@ export function AuthModal() {
               </label>
             ) : null}
 
-            {/* Favorite Team + Terms (Signup only) */}
+            {/* Favorite Team + Avatar URL (compact 2-column row, no scroll) + Terms */}
             {authModalMode === "signup" ? (
               <>
-                <div>
-                  <label
-                    htmlFor="modal-auth-team"
-                    className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
-                  >
-                    {t.auth.favoriteTeamLabel}
-                  </label>
-                  <div className="mt-1 flex items-center gap-2">
-                    <span
-                      className="h-8 w-1.5 shrink-0 rounded-full"
-                      style={{
-                        backgroundColor: selectedTeam?.colorHex ?? "#43435A",
-                      }}
-                    />
-                    <select
-                      id="modal-auth-team"
-                      value={favoriteTeamId}
-                      onChange={(e) => setFavoriteTeamId(e.target.value)}
-                      className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-sm text-f1-text focus:border-f1-red focus:outline-none"
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="modal-auth-team"
+                      className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase"
                     >
-                      <option value="">{t.auth.favoriteTeamOptional}</option>
-                      {SEED_TEAMS.map((team) => (
-                        <option key={team.id} value={team.id}>
-                          {team.name} ({team.powerUnit})
-                        </option>
-                      ))}
-                    </select>
+                      {t.auth.favoriteTeamLabel}
+                    </label>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span
+                        className="h-8 w-1.5 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: selectedTeam?.colorHex ?? "#43435A",
+                        }}
+                      />
+                      <select
+                        id="modal-auth-team"
+                        value={favoriteTeamId}
+                        onChange={(e) => setFavoriteTeamId(e.target.value)}
+                        className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-2 text-xs text-f1-text focus:border-f1-red focus:outline-none"
+                      >
+                        <option value="">{t.auth.favoriteTeamOptional}</option>
+                        {SEED_TEAMS.map((team) => (
+                          <option key={team.id} value={team.id}>
+                            {team.name} ({team.powerUnit})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block font-display text-xs font-bold tracking-wider text-f1-text-secondary uppercase">
+                      {t.auth.avatarUrlLabel}
+                    </span>
+                    <div className="mt-1 flex items-center gap-2">
+                      <Image
+                        src={avatarUrl || DEFAULT_AVATAR_URL}
+                        alt="Avatar preview"
+                        width={32}
+                        height={32}
+                        unoptimized
+                        className="h-8 w-8 shrink-0 rounded-md border border-f1-border bg-f1-carbon object-cover"
+                      />
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => void handleAvatarFileChange(e)}
+                        className="hidden"
+                      />
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={avatarUploading}
+                        onClick={() => avatarInputRef.current?.click()}
+                        className="flex-1 uppercase"
+                      >
+                        {avatarUploading
+                          ? t.auth.avatarUploading
+                          : t.auth.avatarUploadButton}
+                      </Button>
+                      {avatarUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setAvatarUrl("")}
+                          className="cursor-pointer rounded border border-f1-border px-2 py-1.5 text-[11px] font-semibold text-f1-text-muted hover:border-f1-red hover:text-f1-red"
+                        >
+                          {t.auth.avatarReset}
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
 

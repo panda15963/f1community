@@ -95,6 +95,21 @@ export interface Messages {
     errorRateLimit: string;
     verifiedBanner: string;
     signedInAs: string;
+    otpLabel: string;
+    otpPlaceholder: string;
+    verifyCodeButton: string;
+    otpInvalid: string;
+    verifiedPageTitle: string;
+    verifiedPageDesc: string;
+    closeTabButton: string;
+    continueHere: string;
+    avatarUrlLabel: string;
+    avatarUrlPlaceholder: string;
+    avatarUploadButton: string;
+    avatarUploading: string;
+    avatarReset: string;
+    avatarInvalidType: string;
+    avatarTooLarge: string;
   };
   pwa: {
     offlineEyebrow: string;
@@ -134,8 +149,11 @@ export interface Messages {
     heroTitleSuffix: string;
     heroDescription: string;
     sessionPractice: string;
+    sessionPracticeValue: string;
     sessionQualifying: string;
+    sessionQualifyingValue: string;
     sessionRace: string;
+    sessionRaceValue: string;
     ctaJoinDiscussion: string;
     ctaViewSchedule: string;
     trendingTitle: string;
@@ -209,6 +227,20 @@ export interface Messages {
     startFinish: string;
     emptyTitle: string;
     emptyDesc: string;
+    seasonTabUpcoming: string;
+    seasonTabArchive: string;
+    seasonCompleteBanner: string;
+    viewCalendar: string;
+    viewList: string;
+    calendarLegendPractice: string;
+    calendarLegendQuali: string;
+    calendarLegendRace: string;
+    calendarLegendTesting: string;
+    calendarNoRacesTitle: string;
+    calendarNoRacesDesc: string;
+    calendarJumpNext: string;
+    calendarMonthRaces: string;
+    calendarViewDetail: string;
   };
   drivers: {
     eyebrow: string;
@@ -454,6 +486,22 @@ export const messages: Record<Locale, Messages> = {
       errorRateLimit: "Too many attempts. Please wait a moment and try again.",
       verifiedBanner: "Email verified! Welcome to the F1 Community Paddock.",
       signedInAs: "Signed in as",
+      otpLabel: "6-Digit Verification Code",
+      otpPlaceholder: "Enter 6-digit code from email",
+      verifyCodeButton: "Verify & Sign In",
+      otpInvalid: "Please enter the 6-digit code from your email.",
+      verifiedPageTitle: "Verification Complete",
+      verifiedPageDesc:
+        "Your original F1 Community tab has been signed in automatically. You may safely close this tab.",
+      closeTabButton: "Close This Tab",
+      continueHere: "Continue in this tab",
+      avatarUrlLabel: "Profile Photo (Optional)",
+      avatarUrlPlaceholder: "https://... (blank = F1 logo)",
+      avatarUploadButton: "Choose Photo",
+      avatarUploading: "Uploading...",
+      avatarReset: "Default",
+      avatarInvalidType: "Please select an image file (JPG, PNG, WebP, GIF).",
+      avatarTooLarge: "Image must be 5MB or smaller.",
     },
     pwa: {
       offlineEyebrow: "PIT WALL SIGNAL LOST",
@@ -481,39 +529,42 @@ export const messages: Record<Locale, Messages> = {
       dark: "Dark",
     },
     ticker: {
-      nextGp: "NEXT GP",
+      nextGp: "2027 OPENER",
       lightsOut: "LIGHTS OUT",
-      season: "SEASON",
+      season: "OFF-SEASON",
       roundShort: "R",
     },
     home: {
-      heroBadge: "RACE WEEKEND HUB",
-      heroRoundMeta: "ROUND 24 · YAS MARINA",
-      heroTitlePrefix: "2026 Season Finale in Abu Dhabi — ",
-      heroTitleHighlight: "Championship Showdown",
+      heroBadge: "OFF-SEASON · ROAD TO 2027",
+      heroRoundMeta: "2027 ROUND 1 · BAHRAIN INTERNATIONAL CIRCUIT",
+      heroTitlePrefix: "2026 Season Complete — Countdown to ",
+      heroTitleHighlight: "2027 Bahrain Opener",
       heroTitleSuffix: "",
       heroDescription:
-        "Active aerodynamics and next-gen hybrid power units have delivered an unforgettable title fight. Join live qualifying threads, pit-wall strategy debates, and full grid telemetry.",
-      sessionPractice: "FP1 / FP2",
-      sessionQualifying: "QUALIFYING",
-      sessionRace: "GRAND PRIX",
-      ctaJoinDiscussion: "Race Discussion",
-      ctaViewSchedule: "Full Calendar",
+        "The 2026 championship has wrapped up in Abu Dhabi. Review final WDC & WCC standings, follow winter testing in Sakhir, and lock in early predictions for the 2027 season opener.",
+      sessionPractice: "2026 SEASON",
+      sessionPracticeValue: "COMPLETED",
+      sessionQualifying: "WINTER TEST",
+      sessionQualifyingValue: "FEB 24–27",
+      sessionRace: "2027 R1 BAHRAIN",
+      sessionRaceValue: "MAR 14",
+      ctaJoinDiscussion: "Off-Season Talk",
+      ctaViewSchedule: "2027 Calendar",
       trendingTitle: "Trending in Paddock",
       viewAll: "View all",
-      standingsEyebrow: "2026 CHAMPIONSHIP",
-      standingsTitle: "Championship Standings",
+      standingsEyebrow: "2026 FINAL CHAMPIONSHIP",
+      standingsTitle: "2026 Final Standings",
       tabDrivers: "Drivers (WDC)",
       tabConstructors: "Constructors (WCC)",
       pts: "PTS",
       hubTitle: "F1 Data Hub",
       hubCards: {
-        racesEyebrow: "24 ROUNDS",
+        racesEyebrow: "2027 · 24 ROUNDS",
         racesTitle: "Race Calendar",
-        racesDesc: "Full season schedule, session times & Grand Prix status",
-        driversEyebrow: "2026 GRID",
+        racesDesc: "2027 season schedule, Bahrain opener countdown & 2026 archive",
+        driversEyebrow: "2026 FINAL GRID",
         driversTitle: "Drivers Lineup",
-        driversDesc: "Driver profiles, racing numbers & WDC points",
+        driversDesc: "Driver profiles, racing numbers & 2026 final WDC points",
         teamsEyebrow: "CONSTRUCTORS",
         teamsTitle: "F1 Teams",
         teamsDesc: "Team headquarters, power units & constructor liveries",
@@ -545,8 +596,8 @@ export const messages: Record<Locale, Messages> = {
       hotBadge: "HOT",
       emptyTitle: "No discussions found",
       emptyDesc: "Try clearing filters or start the first Formula 1 thread.",
-      pollEyebrow: "RACE POLL",
-      pollTitle: "Abu Dhabi GP Pole Position Prediction",
+      pollEyebrow: "2027 OPENER POLL",
+      pollTitle: "2027 Bahrain GP Winner Prediction",
       pollVoted: "Vote recorded! Thank you for participating.",
       pollPrompt: "1,284 votes · Click a driver to vote",
       trendingTags: "Trending Topics",
@@ -572,6 +623,22 @@ export const messages: Record<Locale, Messages> = {
       startFinish: "START / FINISH",
       emptyTitle: "No races scheduled",
       emptyDesc: "Season Grand Prix rounds will appear here once synced.",
+      seasonTabUpcoming: "2027 Season (Upcoming)",
+      seasonTabArchive: "2026 Season (Completed)",
+      seasonCompleteBanner:
+        "All 2026 Grand Prix rounds have concluded. Switch to the 2027 calendar to follow the upcoming season opener in Bahrain.",
+      viewCalendar: "Calendar",
+      viewList: "List",
+      calendarLegendPractice: "Practice",
+      calendarLegendQuali: "Qualifying",
+      calendarLegendRace: "Race Day",
+      calendarLegendTesting: "Pre-Season Test",
+      calendarNoRacesTitle: "No Grand Prix this month",
+      calendarNoRacesDesc:
+        "Off-season or summer break — pick any month marked with a red dot to inspect its race weekends.",
+      calendarJumpNext: "Jump to Next Race",
+      calendarMonthRaces: "Grands Prix This Month",
+      calendarViewDetail: "Weekend Details",
     },
     drivers: {
       eyebrow: "2026 STARTING GRID",
@@ -824,6 +891,22 @@ export const messages: Record<Locale, Messages> = {
       errorRateLimit: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
       verifiedBanner: "이메일 인증이 완료되었습니다! F1 Community 패독에 오신 것을 환영합니다.",
       signedInAs: "로그인 계정",
+      otpLabel: "6자리 이메일 인증 코드",
+      otpPlaceholder: "메일에 적힌 6자리 숫자 입력",
+      verifyCodeButton: "코드 인증 후 바로 로그인",
+      otpInvalid: "이메일에 적힌 6자리 인증 코드를 입력해 주세요.",
+      verifiedPageTitle: "이메일 인증 완료",
+      verifiedPageDesc:
+        "원래 열려 있던 F1 Community 탭에 자동으로 로그인되었습니다. 이 탭은 닫으셔도 됩니다.",
+      closeTabButton: "이 탭 닫기",
+      continueHere: "이 탭에서 계속하기",
+      avatarUrlLabel: "프로필 사진 (선택)",
+      avatarUrlPlaceholder: "https://... (미입력 시 F1 로고)",
+      avatarUploadButton: "사진 선택",
+      avatarUploading: "업로드 중...",
+      avatarReset: "기본",
+      avatarInvalidType: "이미지 파일(JPG, PNG, WebP, GIF)만 선택할 수 있습니다.",
+      avatarTooLarge: "이미지는 5MB 이하만 업로드할 수 있습니다.",
     },
     pwa: {
       offlineEyebrow: "네트워크 연결 끊김",
@@ -851,39 +934,42 @@ export const messages: Record<Locale, Messages> = {
       dark: "다크",
     },
     ticker: {
-      nextGp: "다음 그랑프리",
+      nextGp: "2027 개막전",
       lightsOut: "스타트까지",
-      season: "시즌",
+      season: "오프시즌",
       roundShort: "R",
     },
     home: {
-      heroBadge: "레이스 위켄드 허브",
-      heroRoundMeta: "ROUND 24 · 야스 마리나",
-      heroTitlePrefix: "2026 시즌 최종전 아부다비 GP, ",
-      heroTitleHighlight: "챔피언십 타이틀 결정전",
-      heroTitleSuffix: "",
+      heroBadge: "오프시즌 · 2027 시즌 대기",
+      heroRoundMeta: "2027 ROUND 1 · 바레인 인터내셔널 서킷",
+      heroTitlePrefix: "2026 시즌 종료 — ",
+      heroTitleHighlight: "2027 바레인 개막전",
+      heroTitleSuffix: " 카운트다운",
       heroDescription:
-        "새로운 액티브 에어로 규정과 차세대 하이브리드 파워유닛이 만들어낸 치열한 시즌. 라이브 퀄리파잉 토론과 피트월 전략 분석에 합류하세요.",
-      sessionPractice: "FP1 / FP2",
-      sessionQualifying: "퀄리파잉",
-      sessionRace: "결승 레이스",
-      ctaJoinDiscussion: "레이스 토론방",
-      ctaViewSchedule: "전체 일정 보기",
+        "2026 시즌의 모든 그랑프리가 막을 내렸습니다. 2026 최종 드라이버·컨스트럭터 순위를 확인하고, 2월 프리시즌 테스트와 2027 바레인 개막전을 함께 기다려보세요.",
+      sessionPractice: "2026 시즌",
+      sessionPracticeValue: "경기 종료",
+      sessionQualifying: "프리시즌 테스트",
+      sessionQualifyingValue: "2월 24–27일",
+      sessionRace: "2027 R1 바레인",
+      sessionRaceValue: "3월 14일",
+      ctaJoinDiscussion: "오프시즌 토론방",
+      ctaViewSchedule: "2027 일정 보기",
       trendingTitle: "실시간 인기 게시글",
       viewAll: "전체보기",
-      standingsEyebrow: "2026 챔피언십",
-      standingsTitle: "실시간 챔피언십 순위",
+      standingsEyebrow: "2026 최종 챔피언십",
+      standingsTitle: "2026 시즌 최종 순위",
       tabDrivers: "드라이버 (WDC)",
       tabConstructors: "컨스트럭터 (WCC)",
       pts: "PTS",
       hubTitle: "F1 데이터 허브",
       hubCards: {
-        racesEyebrow: "24 라운드",
+        racesEyebrow: "2027 · 24 라운드",
         racesTitle: "레이스 캘린더",
-        racesDesc: "시즌 전체 일정, 세션 시간표 및 그랑프리 현황",
-        driversEyebrow: "2026 그리드",
+        racesDesc: "2027 시즌 전체 일정, 바레인 개막전 및 2026 아카이브",
+        driversEyebrow: "2026 최종 그리드",
         driversTitle: "드라이버 라인업",
-        driversDesc: "드라이버 프로필, 레이싱 넘버 및 챔피언십 포인트",
+        driversDesc: "드라이버 프로필, 레이싱 넘버 및 2026 최종 포인트",
         teamsEyebrow: "컨스트럭터",
         teamsTitle: "F1 팀",
         teamsDesc: "팀 거점, 파워유닛, 팀 대표 및 리버리 정보",
@@ -915,8 +1001,8 @@ export const messages: Record<Locale, Messages> = {
       hotBadge: "인기",
       emptyTitle: "등록된 게시글이 없습니다",
       emptyDesc: "필터를 변경하거나 첫 번째 F1 커뮤니티 글을 작성해 보세요.",
-      pollEyebrow: "레이스 투표",
-      pollTitle: "아부다비 GP 폴 포지션 예측",
+      pollEyebrow: "2027 개막전 투표",
+      pollTitle: "2027 바레인 GP 우승자 예측",
       pollVoted: "투표가 반영되었습니다! 참여해 주셔서 감사합니다.",
       pollPrompt: "1,284명 참여 · 드라이버를 클릭해 투표하세요",
       trendingTags: "인기 토픽",
@@ -942,6 +1028,22 @@ export const messages: Record<Locale, Messages> = {
       startFinish: "스타트 / 피니시",
       emptyTitle: "등록된 레이스 일정이 없습니다",
       emptyDesc: "시즌 그랑프리 일정이 연동되면 이곳에 표시됩니다.",
+      seasonTabUpcoming: "2027 시즌 (예정)",
+      seasonTabArchive: "2026 시즌 (종료)",
+      seasonCompleteBanner:
+        "2026 시즌의 모든 경기가 종료되었습니다. 2027 시즌 탭에서 내년 바레인 개막전 일정을 확인해 보세요.",
+      viewCalendar: "캘린더",
+      viewList: "목록",
+      calendarLegendPractice: "프랙티스",
+      calendarLegendQuali: "퀄리파잉",
+      calendarLegendRace: "결승 레이스",
+      calendarLegendTesting: "프리시즌 테스트",
+      calendarNoRacesTitle: "이달 예정된 그랑프리가 없습니다",
+      calendarNoRacesDesc:
+        "오프시즌 또는 서머 브레이크 기간입니다. 상단에서 빨간 점이 표시된 달을 선택해 보세요.",
+      calendarJumpNext: "다음 레이스 달로 이동",
+      calendarMonthRaces: "이달의 그랑프리",
+      calendarViewDetail: "상세 보기",
     },
     drivers: {
       eyebrow: "2026 스타팅 그리드",

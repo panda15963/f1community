@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { F1Logo } from "@/components/common/F1Logo";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
 import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
@@ -91,9 +93,16 @@ export function Header() {
                 type="button"
                 onClick={() => setIsAccountMenuOpen((prev) => !prev)}
                 aria-expanded={isAccountMenuOpen}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-f1-carbon-border bg-f1-carbon-deep px-2.5 py-1.5 font-display text-xs font-bold text-white transition-colors hover:border-f1-red"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-f1-carbon-border bg-f1-carbon-deep px-2 py-1 font-display text-xs font-bold text-white transition-colors hover:border-f1-red"
               >
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <Image
+                  src={user.avatarUrl || DEFAULT_AVATAR_URL}
+                  alt={user.nickname ?? "Avatar"}
+                  width={22}
+                  height={22}
+                  unoptimized
+                  className="h-5.5 w-5.5 shrink-0 rounded object-cover"
+                />
                 <span className="max-w-[110px] truncate">{user.nickname}</span>
                 <TeamFlairBadge
                   teamId={activeFlair}

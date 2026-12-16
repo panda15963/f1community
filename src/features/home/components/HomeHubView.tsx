@@ -108,7 +108,7 @@ export function HomeHubView({
               </span>
               <span className="rounded-sm bg-f1-chip px-2.5 py-0.5 font-mono text-xs font-semibold text-f1-text-secondary">
                 {nextRace
-                  ? `ROUND ${nextRace.round} · ${nextRace.circuitName.toUpperCase()}`
+                  ? `${nextRace.season} ROUND ${nextRace.round} · ${nextRace.circuitName.toUpperCase()}`
                   : t.home.heroRoundMeta}
               </span>
             </div>
@@ -131,7 +131,7 @@ export function HomeHubView({
                   {t.home.sessionPractice}
                 </div>
                 <div className="mt-0.5 font-mono text-xs font-bold text-f1-text tabular-nums sm:text-sm">
-                  FRI 13:30
+                  {t.home.sessionPracticeValue}
                 </div>
               </div>
               <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2">
@@ -139,7 +139,7 @@ export function HomeHubView({
                   {t.home.sessionQualifying}
                 </div>
                 <div className="mt-0.5 font-mono text-xs font-bold text-f1-text tabular-nums sm:text-sm">
-                  SAT 14:00
+                  {t.home.sessionQualifyingValue}
                 </div>
               </div>
               <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2">
@@ -147,7 +147,7 @@ export function HomeHubView({
                   {t.home.sessionRace}
                 </div>
                 <div className="mt-0.5 font-mono text-xs font-bold text-f1-text tabular-nums sm:text-sm">
-                  SUN 13:00
+                  {t.home.sessionRaceValue}
                 </div>
               </div>
             </div>

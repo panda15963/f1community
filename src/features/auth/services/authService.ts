@@ -1,5 +1,6 @@
 import type { User } from "@supabase/supabase-js";
 import { hasSupabaseEnv } from "@/config/env";
+import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { ActionResult } from "@/types/common";
 import type {
@@ -28,7 +29,7 @@ export function mapSupabaseUser(user: User): AuthUser {
     id: user.id,
     email: user.email ?? "",
     nickname: metadata?.nickname?.trim() || fallbackName,
-    avatarUrl: metadata?.avatar_url,
+    avatarUrl: metadata?.avatar_url?.trim() || DEFAULT_AVATAR_URL,
     favoriteTeamId: metadata?.favorite_team_id,
     role: metadata?.role ?? "user",
   };
@@ -88,7 +89,7 @@ export async function fetchEnrichedAuthUser(user: User): Promise<AuthUser> {
     return {
       ...base,
       nickname: data.nickname?.trim() || base.nickname,
-      avatarUrl: data.avatar_url ?? base.avatarUrl,
+      avatarUrl: data.avatar_url?.trim() || base.avatarUrl || DEFAULT_AVATAR_URL,
       favoriteTeamId: data.favorite_team_id ?? base.favoriteTeamId,
       role: data.role ?? base.role,
     };
@@ -149,6 +150,7 @@ export async function signUpWithEmail(
       emailRedirectTo: redirectTo,
       data: {
         nickname: input.nickname.trim(),
+        avatar_url: input.avatarUrl?.trim() || DEFAULT_AVATAR_URL,
         favorite_team_id: input.favoriteTeamId ?? null,
       },
     },
@@ -178,6 +180,29 @@ export async function signUpWithEmail(
       needsEmailVerification,
     },
   };
+}
+
+export async function verifySignupOtp(
+  email: string,
+  token: string
+): Promise<ActionResult<AuthUser>> {
+  if (!hasSupabaseEnv()) {
+    return { error: MISSING_ENV_ERROR };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: email.trim(),
+    token: token.trim(),
+    type: "signup",
+  });
+
+  if (error || !data.user) {
+    return { error: error?.message ?? "Invalid or expired verification code." };
+  }
+
+  const enriched = await fetchEnrichedAuthUser(data.user);
+  return { data: enriched };
 }
 
 export async function resendVerificationEmail(
@@ -254,17 +279,26 @@ export async function updatePassword(
 
 export async function updateUserProfile(input: {
   nickname?: string;
+  avatarUrl?: string | null;
   favoriteTeamId?: string | null;
 }): Promise<ActionResult<AuthUser>> {
   if (!hasSupabaseEnv()) {
     return {};
   }
 
+  const normalizedAvatar =
+    input.avatarUrl !== undefined
+      ? input.avatarUrl?.trim() || DEFAULT_AVATAR_URL
+      : undefined;
+
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase.auth.updateUser({
     data: {
       ...(input.nickname !== undefined
         ? { nickname: input.nickname.trim() }
+        : {}),
+      ...(normalizedAvatar !== undefined
+        ? { avatar_url: normalizedAvatar }
         : {}),
       favorite_team_id: input.favoriteTeamId ?? null,
     },
@@ -279,6 +313,9 @@ export async function updateUserProfile(input: {
     .update({
       ...(input.nickname !== undefined
         ? { nickname: input.nickname.trim() }
+        : {}),
+      ...(normalizedAvatar !== undefined
+        ? { avatar_url: normalizedAvatar }
         : {}),
       favorite_team_id: input.favoriteTeamId ?? null,
     })
