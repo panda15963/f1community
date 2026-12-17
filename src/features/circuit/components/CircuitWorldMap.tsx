@@ -123,8 +123,11 @@ export function CircuitWorldMap({
   selectedCircuitId,
   onSelectCircuit,
 }: CircuitWorldMapProps) {
-  const { t } = useI18n();
-  const [region, setRegion] = useState<"global" | "europe">("global");
+  const { t, locale } = useI18n();
+  const [viewMode, setViewMode] = useState<"google" | "global" | "europe">(
+    "google"
+  );
+  const [googleMapType, setGoogleMapType] = useState<"k" | "m">("k");
 
   const mappedCircuits = circuits.filter(
     (c): c is Circuit & { latitude: number; longitude: number } =>
@@ -136,12 +139,13 @@ export function CircuitWorldMap({
 
   if (mappedCircuits.length === 0 || !activeCircuit) return null;
 
-  const isEuropeZoom = region === "europe";
+  const isEuropeZoom = viewMode === "europe";
   const pinRadius = isEuropeZoom ? 2.4 : 6;
   const ringRadius = isEuropeZoom ? 5.2 : 12;
   const labelSize = isEuropeZoom ? 4.4 : 11;
 
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${activeCircuit.latitude},${activeCircuit.longitude}`;
+  const googleEmbedUrl = `https://maps.google.com/maps?q=${activeCircuit.latitude},${activeCircuit.longitude}&hl=${locale}&z=15&t=${googleMapType}&output=embed`;
   const raceDistance = (activeCircuit.lengthKm * activeCircuit.laps).toFixed(1);
 
   return (
@@ -160,43 +164,97 @@ export function CircuitWorldMap({
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setRegion("global")}
-            className={cn(
-              "cursor-pointer rounded-md px-3 py-1.5 transition-colors",
-              region === "global"
-                ? "bg-f1-red text-white"
-                : "text-f1-text-secondary hover:text-f1-text"
-            )}
-          >
-            {t.circuits.viewGlobal}
-          </button>
-          <button
-            type="button"
-            onClick={() => setRegion("europe")}
-            className={cn(
-              "cursor-pointer rounded-md px-3 py-1.5 transition-colors",
-              region === "europe"
-                ? "bg-f1-red text-white"
-                : "text-f1-text-secondary hover:text-f1-text"
-            )}
-          >
-            {t.circuits.viewEurope}
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {viewMode === "google" ? (
+            <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setGoogleMapType("k")}
+                className={cn(
+                  "cursor-pointer rounded-md px-2.5 py-1.5 transition-colors",
+                  googleMapType === "k"
+                    ? "bg-f1-carbon text-white"
+                    : "text-f1-text-secondary hover:text-f1-text"
+                )}
+              >
+                {t.circuits.mapTypeSatellite}
+              </button>
+              <button
+                type="button"
+                onClick={() => setGoogleMapType("m")}
+                className={cn(
+                  "cursor-pointer rounded-md px-2.5 py-1.5 transition-colors",
+                  googleMapType === "m"
+                    ? "bg-f1-carbon text-white"
+                    : "text-f1-text-secondary hover:text-f1-text"
+                )}
+              >
+                {t.circuits.mapTypeStandard}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setViewMode("google")}
+              className={cn(
+                "cursor-pointer rounded-md px-3 py-1.5 transition-colors",
+                viewMode === "google"
+                  ? "bg-f1-red text-white"
+                  : "text-f1-text-secondary hover:text-f1-text"
+              )}
+            >
+              {t.circuits.viewGoogleMaps}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("global")}
+              className={cn(
+                "cursor-pointer rounded-md px-3 py-1.5 transition-colors",
+                viewMode === "global"
+                  ? "bg-f1-red text-white"
+                  : "text-f1-text-secondary hover:text-f1-text"
+              )}
+            >
+              {t.circuits.viewGlobal}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("europe")}
+              className={cn(
+                "cursor-pointer rounded-md px-3 py-1.5 transition-colors",
+                viewMode === "europe"
+                  ? "bg-f1-red text-white"
+                  : "text-f1-text-secondary hover:text-f1-text"
+              )}
+            >
+              {t.circuits.viewEurope}
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Map + Selected Circuit Telemetry Panel */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="relative overflow-hidden rounded-xl border border-f1-border bg-f1-carbon-deep lg:col-span-8">
-          <svg
-            viewBox={VIEWBOX_BY_REGION[region]}
-            className="h-auto w-full select-none transition-all duration-300"
-            role="img"
-            aria-label={t.circuits.mapTitle}
-          >
+        <div className="relative min-h-[360px] overflow-hidden rounded-xl border border-f1-border bg-f1-carbon-deep sm:min-h-[440px] lg:col-span-8">
+          {viewMode === "google" ? (
+            <iframe
+              key={`${activeCircuit.id}-${googleMapType}-${locale}`}
+              src={googleEmbedUrl}
+              title={`${activeCircuit.name} — Google Maps`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+              className="h-full min-h-[360px] w-full border-0 sm:min-h-[440px]"
+            />
+          ) : (
+            <svg
+              viewBox={VIEWBOX_BY_REGION[viewMode]}
+              className="h-auto w-full select-none transition-all duration-300"
+              role="img"
+              aria-label={t.circuits.mapTitle}
+            >
             {/* Telemetry Lat/Lon Graticule */}
             <g stroke="rgba(255,255,255,0.06)" strokeWidth={isEuropeZoom ? 0.35 : 0.8}>
               {[100, 200, 300, 400, 500, 600, 700, 800, 900].map((x) => (
@@ -277,6 +335,7 @@ export function CircuitWorldMap({
               );
             })}
           </svg>
+          )}
         </div>
 
         {/* Selected Circuit Pit-Wall Detail Panel */}
