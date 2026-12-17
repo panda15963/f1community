@@ -1,16 +1,19 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { PageHeader } from "@/components/common/PageHeader";
+import { PlanBadge } from "@/components/common/PlanBadge";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { updateUserProfile } from "@/features/auth/services/authService";
 import { uploadAvatarFile } from "@/features/auth/services/avatarService";
 import type { Team } from "@/features/team/types/team";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
+import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
@@ -113,8 +116,11 @@ export function ProfileView({ teams }: ProfileViewProps) {
                 className="h-12 w-12 shrink-0 rounded-lg border border-f1-border object-cover"
               />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-display text-lg font-black text-f1-text">
-                  {nickname.trim() || "PaddockFan"}
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate font-display text-lg font-black text-f1-text">
+                    {nickname.trim() || "PaddockFan"}
+                  </span>
+                  <PlanBadge plan={user?.plan} compact />
                 </div>
                 <div className="mt-1 flex h-6 items-center">
                   <TeamFlairBadge teamId={selectedTeamId} />
@@ -123,6 +129,21 @@ export function ProfileView({ teams }: ProfileViewProps) {
                   {user?.email ?? t.profile.guestNotice}
                 </p>
               </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="font-display font-bold text-f1-text-secondary uppercase">
+                  {t.pricing.currentMembershipLabel}
+                </span>
+                <PlanBadge plan={user?.plan ?? "free"} compact showFree />
+              </div>
+              <Link
+                href={ROUTES.pricing}
+                className="font-display font-bold text-f1-red hover:underline"
+              >
+                {t.pricing.managePlanCta} &rsaquo;
+              </Link>
             </div>
 
             {!isAuthenticated ? (

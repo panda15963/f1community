@@ -5,8 +5,10 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { ActionResult } from "@/types/common";
 import type {
   AuthUser,
+  BillingCycle,
   ForgotPasswordInput,
   LoginInput,
+  MembershipPlanId,
   SignupInput,
   SignupResult,
 } from "../types/auth";
@@ -21,6 +23,8 @@ export function mapSupabaseUser(user: User): AuthUser {
         avatar_url?: string;
         favorite_team_id?: string;
         role?: AuthUser["role"];
+        plan?: MembershipPlanId;
+        plan_billing_cycle?: BillingCycle;
       }
     | undefined;
   const fallbackName = user.email?.split("@")[0] ?? "Driver";
@@ -32,6 +36,8 @@ export function mapSupabaseUser(user: User): AuthUser {
     avatarUrl: metadata?.avatar_url?.trim() || DEFAULT_AVATAR_URL,
     favoriteTeamId: metadata?.favorite_team_id,
     role: metadata?.role ?? "user",
+    plan: metadata?.plan ?? "free",
+    billingCycle: metadata?.plan_billing_cycle ?? "monthly",
   };
 }
 
@@ -78,11 +84,31 @@ export async function fetchEnrichedAuthUser(user: User): Promise<AuthUser> {
 
   try {
     const supabase = createSupabaseBrowserClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("profiles")
-      .select("nickname, avatar_url, favorite_team_id, role")
+      .select(
+        "nickname, avatar_url, favorite_team_id, role, plan, plan_billing_cycle"
+      )
       .eq("id", user.id)
       .maybeSingle();
+
+    if (error) {
+      // Fallback if membership plan columns haven't been migrated yet
+      const legacy = await supabase
+        .from("profiles")
+        .select("nickname, avatar_url, favorite_team_id, role")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!legacy.data) return base;
+      return {
+        ...base,
+        nickname: legacy.data.nickname?.trim() || base.nickname,
+        avatarUrl:
+          legacy.data.avatar_url?.trim() || base.avatarUrl || DEFAULT_AVATAR_URL,
+        favoriteTeamId: legacy.data.favorite_team_id ?? base.favoriteTeamId,
+        role: legacy.data.role ?? base.role,
+      };
+    }
 
     if (!data) return base;
 
@@ -92,6 +118,8 @@ export async function fetchEnrichedAuthUser(user: User): Promise<AuthUser> {
       avatarUrl: data.avatar_url?.trim() || base.avatarUrl || DEFAULT_AVATAR_URL,
       favoriteTeamId: data.favorite_team_id ?? base.favoriteTeamId,
       role: data.role ?? base.role,
+      plan: data.plan ?? base.plan ?? "free",
+      billingCycle: data.plan_billing_cycle ?? base.billingCycle ?? "monthly",
     };
   } catch {
     return base;
@@ -322,6 +350,48 @@ export async function updateUserProfile(input: {
     .eq("id", data.user.id);
 
   return { data: mapSupabaseUser(data.user) };
+}
+
+export async function updateUserPlan(input: {
+  plan: MembershipPlanId;
+  billingCycle: BillingCycle;
+}): Promise<ActionResult<AuthUser>> {
+  if (!hasSupabaseEnv()) {
+    return { error: MISSING_ENV_ERROR };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const nowIso = new Date().toISOString();
+
+  const { data, error } = await supabase.auth.updateUser({
+    data: {
+      plan: input.plan,
+      plan_billing_cycle: input.billingCycle,
+    },
+  });
+
+  if (error || !data.user) {
+    return { error: error?.message ?? "Failed to update membership plan." };
+  }
+
+  // Persist to public.profiles as well (silently ignored if migration not yet run)
+  await supabase
+    .from("profiles")
+    .update({
+      plan: input.plan,
+      plan_billing_cycle: input.billingCycle,
+      plan_updated_at: nowIso,
+    })
+    .eq("id", data.user.id);
+
+  const enriched = await fetchEnrichedAuthUser(data.user);
+  return {
+    data: {
+      ...enriched,
+      plan: input.plan,
+      billingCycle: input.billingCycle,
+    },
+  };
 }
 
 export async function signOut(): Promise<ActionResult> {

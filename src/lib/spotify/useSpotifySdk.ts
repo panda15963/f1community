@@ -6,6 +6,9 @@ import type { SpotifyEmbedItem } from "@/lib/spotify/spotifyUtils";
 interface SpotifySdkPlayer {
   connect: () => Promise<boolean>;
   disconnect: () => void;
+  activateElement?: () => Promise<void>;
+  setVolume?: (volume: number) => Promise<void>;
+  getCurrentState?: () => Promise<SpotifyPlaybackState | null>;
   togglePlay: () => Promise<void>;
   previousTrack: () => Promise<void>;
   nextTrack: () => Promise<void>;
@@ -66,6 +69,8 @@ export function useSpotifySdk() {
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [sdkIsPlaying, setSdkIsPlaying] = useState(false);
   const [sdkTrack, setSdkTrack] = useState<SdkTrackInfo | null>(null);
+  const [sdkError, setSdkError] = useState<string | null>(null);
+  const [volume, setVolumeState] = useState(0.85);
 
   const fetchSessionPayload = useCallback(async () => {
     try {
@@ -92,6 +97,7 @@ export function useSpotifySdk() {
 
   const refreshSession = useCallback(async () => {
     setLoadingSession(true);
+    setSdkError(null);
     const result = await fetchSessionPayload();
     if (result) {
       setSession(result.data);
@@ -136,15 +142,27 @@ export function useSpotifySdk() {
       const player = new window.Spotify.Player({
         name: "F1 Community Pit-Wall Radio",
         getOAuthToken: (cb) => {
-          if (accessTokenRef.current) cb(accessTokenRef.current);
+          void fetch("/api/spotify/session")
+            .then((r) => (r.ok ? (r.json() as Promise<SpotifySessionData>) : null))
+            .then((fresh) => {
+              const token = fresh?.accessToken ?? accessTokenRef.current;
+              if (token) {
+                accessTokenRef.current = token;
+                cb(token);
+              }
+            })
+            .catch(() => {
+              if (accessTokenRef.current) cb(accessTokenRef.current);
+            });
         },
-        volume: 0.75,
+        volume: 0.85,
       });
 
       player.addListener("ready", (payload) => {
         const data = payload as { device_id?: string };
         if (mounted && data.device_id) {
           setDeviceId(data.device_id);
+          setSdkError(null);
         }
       });
 
@@ -152,10 +170,29 @@ export function useSpotifySdk() {
         if (mounted) setDeviceId(null);
       });
 
+      const handleSdkError = (label: string) => (payload: unknown) => {
+        const msg =
+          (payload as { message?: string } | null)?.message ?? label;
+        if (mounted) setSdkError(`${label}: ${msg}`);
+      };
+
+      player.addListener("initialization_error", handleSdkError("Init Error"));
+      player.addListener("authentication_error", handleSdkError("Auth Error"));
+      player.addListener("account_error", handleSdkError("Account Error"));
+      player.addListener("playback_error", handleSdkError("Playback Error"));
+      player.addListener("autoplay_failed", () => {
+        if (mounted) {
+          setSdkError(
+            "Browser blocked autoplay. Click Play again to start audio."
+          );
+        }
+      });
+
       player.addListener("player_state_changed", (payload) => {
         const state = payload as SpotifyPlaybackState | null;
         if (!mounted || !state) return;
         setSdkIsPlaying(!state.paused);
+        if (!state.paused) setSdkError(null);
         const track = state.track_window?.current_track;
         if (track?.name) {
           setSdkTrack({
@@ -194,51 +231,124 @@ export function useSpotifySdk() {
     };
   }, [isPremium, accessToken]);
 
+  const setSdkVolume = useCallback(async (nextVolume: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVolume));
+    setVolumeState(clamped);
+    try {
+      await playerRef.current?.setVolume?.(clamped);
+    } catch {
+      // Ignore SDK volume errors
+    }
+  }, []);
+
   const playUriViaSdk = useCallback(
     async (uri: string): Promise<boolean> => {
       if (!deviceId || !accessTokenRef.current) return false;
+      setSdkError(null);
+
+      // Required by Chrome/Safari/Edge inside user click gesture to unlock audio
+      try {
+        await playerRef.current?.activateElement?.();
+        await playerRef.current?.setVolume?.(volume);
+      } catch {
+        // Continue to API call
+      }
+
       const isTrack = uri.startsWith("spotify:track:");
       const body = isTrack ? { uris: [uri] } : { context_uri: uri };
 
-      const res = await fetch(
-        `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(deviceId)}`,
-        {
+      const sendPlay = () =>
+        fetch(
+          `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(deviceId)}`,
+          {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${accessTokenRef.current}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          }
+        );
+
+      let res = await sendPlay();
+
+      // If device is not yet active in Spotify Connect, transfer playback first and retry
+      if (res.status === 404 || res.status === 403) {
+        await fetch("https://api.spotify.com/v1/me/player", {
           method: "PUT",
           headers: {
             Authorization: `Bearer ${accessTokenRef.current}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify(body),
-        }
-      );
+          body: JSON.stringify({ device_ids: [deviceId], play: false }),
+        });
+        res = await sendPlay();
+      }
 
       if (res.ok) {
         setSdkIsPlaying(true);
+        setSdkError(null);
         return true;
       }
+
+      try {
+        const errBody = (await res.json()) as {
+          error?: { message?: string };
+        };
+        setSdkError(
+          errBody.error?.message ??
+            `Spotify playback failed (HTTP ${res.status}).`
+        );
+      } catch {
+        setSdkError(`Spotify playback failed (HTTP ${res.status}).`);
+      }
+      setSdkIsPlaying(false);
       return false;
     },
-    [deviceId]
+    [deviceId, volume]
   );
 
   const toggleSdkPlay = useCallback(
-    async (fallbackUri: string) => {
-      if (!playerRef.current) return;
-      if (!sdkTrack && fallbackUri) {
-        await playUriViaSdk(fallbackUri);
-        return;
+    async (fallbackUri: string): Promise<boolean> => {
+      if (!playerRef.current) return false;
+      try {
+        await playerRef.current.activateElement?.();
+      } catch {
+        // Ignore
       }
-      await playerRef.current.togglePlay();
+      try {
+        const currentState = await playerRef.current.getCurrentState?.();
+        if (!currentState && fallbackUri) {
+          return playUriViaSdk(fallbackUri);
+        }
+        await playerRef.current.togglePlay();
+        if (currentState) {
+          setSdkIsPlaying(currentState.paused);
+        }
+        return true;
+      } catch {
+        return playUriViaSdk(fallbackUri);
+      }
     },
-    [sdkTrack, playUriViaSdk]
+    [playUriViaSdk]
   );
 
   const prevSdkTrack = useCallback(async () => {
-    await playerRef.current?.previousTrack();
+    try {
+      await playerRef.current?.activateElement?.();
+      await playerRef.current?.previousTrack();
+    } catch {
+      // Ignore
+    }
   }, []);
 
   const nextSdkTrack = useCallback(async () => {
-    await playerRef.current?.nextTrack();
+    try {
+      await playerRef.current?.activateElement?.();
+      await playerRef.current?.nextTrack();
+    } catch {
+      // Ignore
+    }
   }, []);
 
   const disconnect = useCallback(async () => {
@@ -247,6 +357,7 @@ export function useSpotifySdk() {
     setDeviceId(null);
     setSdkTrack(null);
     setSdkIsPlaying(false);
+    setSdkError(null);
     await fetch("/api/spotify/session", { method: "DELETE" });
     setSession((prev) =>
       prev
@@ -263,6 +374,9 @@ export function useSpotifySdk() {
     sdkReady: Boolean(isPremium && deviceId),
     sdkIsPlaying,
     sdkTrack,
+    sdkError,
+    volume,
+    setSdkVolume,
     playUriViaSdk,
     toggleSdkPlay,
     prevSdkTrack,

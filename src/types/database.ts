@@ -17,6 +17,9 @@ export interface Database {
           avatar_url: string | null;
           favorite_team_id: string | null;
           role: "user" | "admin";
+          plan: "free" | "pro" | "vip";
+          plan_billing_cycle: "monthly" | "yearly";
+          plan_updated_at: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -27,6 +30,9 @@ export interface Database {
           avatar_url?: string | null;
           favorite_team_id?: string | null;
           role?: "user" | "admin";
+          plan?: "free" | "pro" | "vip";
+          plan_billing_cycle?: "monthly" | "yearly";
+          plan_updated_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -36,6 +42,9 @@ export interface Database {
           avatar_url?: string | null;
           favorite_team_id?: string | null;
           role?: "user" | "admin";
+          plan?: "free" | "pro" | "vip";
+          plan_billing_cycle?: "monthly" | "yearly";
+          plan_updated_at?: string | null;
           updated_at?: string;
         };
         Relationships: [];

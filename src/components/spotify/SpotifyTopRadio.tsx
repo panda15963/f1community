@@ -15,12 +15,20 @@ import { useSpotifyStore } from "@/stores/spotifyStore";
 interface SpotifyEmbedController {
   loadUri: (uri: string) => void;
   play: () => void;
+  resume?: () => void;
   pause: () => void;
   togglePlay: () => void;
   destroy?: () => void;
   addListener: (
     event: string,
-    cb: (event: { data?: { isPaused?: boolean; isBuffering?: boolean } }) => void
+    cb: (event: {
+      data?: {
+        isPaused?: boolean;
+        isBuffering?: boolean;
+        position?: number;
+        duration?: number;
+      };
+    }) => void
   ) => void;
 }
 
@@ -50,6 +58,7 @@ export function SpotifyTopRadio() {
     recentCustom,
     toggleCollapse,
     expand,
+    openPicker,
     togglePicker,
     closePicker,
     selectItem,
@@ -63,6 +72,9 @@ export function SpotifyTopRadio() {
     sdkReady,
     sdkIsPlaying,
     sdkTrack,
+    sdkError,
+    volume,
+    setSdkVolume,
     playUriViaSdk,
     toggleSdkPlay,
     prevSdkTrack,
@@ -75,10 +87,13 @@ export function SpotifyTopRadio() {
   const embedHostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<SpotifyEmbedController | null>(null);
   const loadedUriRef = useRef<string>(activeItem.uri);
+  const embedUnlockedRef = useRef(false);
+  const unlockCheckTimerRef = useRef<number | null>(null);
 
   const [tab, setTab] = useState<PickerTab>("curated");
   const [embedIsPlaying, setEmbedIsPlaying] = useState(false);
   const [embedReady, setEmbedReady] = useState(false);
+  const [showUnlockHint, setShowUnlockHint] = useState(false);
   const [customUrl, setCustomUrl] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
   const [oauthNotice, setOauthNotice] = useState<string | null>(null);
@@ -118,17 +133,49 @@ export function SpotifyTopRadio() {
     });
   }, [refreshSession, t.spotify.unconfiguredNotice]);
 
-  // Mount official Spotify Embed iFrame API once so playback survives collapse/dropdown/page changes
+  // Mount official Spotify Embed iFrame API once into an imperative child slot
+  // (Spotify's createController replaces the passed node with an <iframe>, so never pass React's ref node directly)
   useEffect(() => {
     const host = embedHostRef.current;
     if (!host) return;
 
     let cancelled = false;
+    let mountedController: SpotifyEmbedController | null = null;
+
+    const applyPlaybackState = (isPaused: boolean) => {
+      const nowPlaying = !isPaused;
+      setEmbedIsPlaying(nowPlaying);
+      if (nowPlaying) {
+        embedUnlockedRef.current = true;
+        setShowUnlockHint(false);
+      }
+    };
+
+    // Fallback listener for raw Spotify embed postMessage updates
+    const handleWindowMessage = (event: MessageEvent) => {
+      if (event.origin !== "https://open.spotify.com") return;
+      const raw = event.data as
+        | {
+            type?: string;
+            payload?: { isPaused?: boolean };
+            data?: { isPaused?: boolean };
+          }
+        | undefined;
+      if (!raw || raw.type !== "playback_update") return;
+      const paused = raw.payload?.isPaused ?? raw.data?.isPaused;
+      if (typeof paused === "boolean") {
+        applyPlaybackState(paused);
+      }
+    };
+    window.addEventListener("message", handleWindowMessage);
 
     const mountController = (api: SpotifyIframeApi) => {
-      if (cancelled || !embedHostRef.current || controllerRef.current) return;
+      if (cancelled || !embedHostRef.current || mountedController) return;
+      const slot = document.createElement("div");
+      embedHostRef.current.replaceChildren(slot);
+
       api.createController(
-        embedHostRef.current,
+        slot,
         {
           uri: loadedUriRef.current,
           width: "100%",
@@ -139,11 +186,21 @@ export function SpotifyTopRadio() {
             controller.destroy?.();
             return;
           }
+          mountedController = controller;
           controllerRef.current = controller;
           setEmbedReady(true);
+
+          const iframeEl = embedHostRef.current?.querySelector("iframe");
+          if (iframeEl) {
+            iframeEl.setAttribute(
+              "allow",
+              "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            );
+          }
+
           controller.addListener("playback_update", (event) => {
             if (typeof event.data?.isPaused === "boolean") {
-              setEmbedIsPlaying(!event.data.isPaused);
+              applyPlaybackState(event.data.isPaused);
             }
           });
         }
@@ -171,8 +228,15 @@ export function SpotifyTopRadio() {
 
     return () => {
       cancelled = true;
-      controllerRef.current?.destroy?.();
-      controllerRef.current = null;
+      window.removeEventListener("message", handleWindowMessage);
+      if (unlockCheckTimerRef.current) {
+        window.clearTimeout(unlockCheckTimerRef.current);
+      }
+      mountedController?.destroy?.();
+      if (controllerRef.current === mountedController) {
+        controllerRef.current = null;
+      }
+      host.replaceChildren();
     };
   }, []);
 
@@ -224,15 +288,37 @@ export function SpotifyTopRadio() {
   const handleTogglePlay = () => {
     if (sdkReady) {
       controllerRef.current?.pause();
-      void toggleSdkPlay(activeItem.uri);
+      void toggleSdkPlay(activeItem.uri).then((ok) => {
+        if (!ok) openPicker();
+      });
       return;
     }
 
-    if (controllerRef.current) {
+    if (!controllerRef.current) {
+      openPicker();
+      return;
+    }
+
+    if (embedIsPlaying) {
+      controllerRef.current.pause();
+      return;
+    }
+
+    // Attempt playback via Embed API (resume/togglePlay works both from paused and initial state);
+    // if browser autoplay blocks cross-origin iframe, open picker and guide user to click Spotify's ▶ once.
+    if (embedUnlockedRef.current) {
       controllerRef.current.togglePlay();
-      setEmbedIsPlaying((prev) => !prev);
     } else {
-      togglePicker();
+      controllerRef.current.play();
+      openPicker();
+      if (unlockCheckTimerRef.current) {
+        window.clearTimeout(unlockCheckTimerRef.current);
+      }
+      unlockCheckTimerRef.current = window.setTimeout(() => {
+        if (!embedUnlockedRef.current) {
+          setShowUnlockHint(true);
+        }
+      }, 700);
     }
   };
 
@@ -257,9 +343,14 @@ export function SpotifyTopRadio() {
 
   const handlePickItem = (item: SpotifyEmbedItem) => {
     const sameUri = item.uri === activeItem.uri;
-    selectItem(item);
-    if (sameUri && sdkReady) {
-      void playUriViaSdk(item.uri);
+    const keepOpen = !sdkReady && !embedUnlockedRef.current;
+    selectItem(item, keepOpen);
+    if (sdkReady) {
+      if (sameUri) {
+        void playUriViaSdk(item.uri);
+      }
+    } else if (!embedUnlockedRef.current) {
+      setShowUnlockHint(true);
     }
   };
 
@@ -284,13 +375,14 @@ export function SpotifyTopRadio() {
         isCollapsed ? "w-auto" : "left-3 sm:left-auto sm:w-[390px]"
       )}
     >
-      {/* Upward Playlist Picker & Always-Mounted Spotify Engine */}
+      {/* Upward Playlist Picker & Always-Mounted Spotify Engine (never height:0 so audio stays alive) */}
       <div
+        aria-hidden={!(isPickerOpen && !isCollapsed)}
         className={cn(
-          "absolute right-0 bottom-full left-0 mb-2 overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-[#1DB954] bg-f1-surface text-f1-text shadow-2xl transition-opacity sm:left-auto sm:w-[420px]",
+          "absolute right-0 bottom-full left-0 mb-2 overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-[#1DB954] bg-f1-surface text-f1-text shadow-2xl transition-all sm:left-auto sm:w-[420px]",
           isPickerOpen && !isCollapsed
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none h-0 border-0 opacity-0 shadow-none"
+            ? "pointer-events-auto translate-y-0 opacity-100"
+            : "pointer-events-none -z-10 translate-y-2 opacity-0 shadow-none"
         )}
       >
         <div className="flex items-center justify-between border-b border-f1-border bg-f1-carbon px-4 py-2.5 text-white">
@@ -324,6 +416,52 @@ export function SpotifyTopRadio() {
         </div>
 
         <div className="p-4">
+          {showUnlockHint && !sdkReady ? (
+            <div className="mb-2.5 flex items-center justify-between gap-2 rounded-md border border-[#1DB954]/50 bg-[#1DB954]/12 px-3 py-2 text-[11px] font-semibold text-[#1DB954]">
+              <span>🔊 {t.spotify.audioUnlockHint}</span>
+              <button
+                type="button"
+                onClick={() => setShowUnlockHint(false)}
+                className="cursor-pointer opacity-75 hover:opacity-100"
+                aria-label={t.spotify.close}
+              >
+                ✕
+              </button>
+            </div>
+          ) : null}
+
+          {sdkError ? (
+            <div className="mb-2.5 rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-2 text-[11px] font-medium text-f1-red">
+              {sdkError}
+            </div>
+          ) : null}
+
+          {sdkReady ? (
+            <div className="mb-3 flex items-center gap-2.5 rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs">
+              <button
+                type="button"
+                onClick={() => void setSdkVolume(volume > 0 ? 0 : 0.85)}
+                className="cursor-pointer text-sm"
+                title={t.spotify.volumeLabel}
+                aria-label={t.spotify.volumeLabel}
+              >
+                {volume === 0 ? "🔇" : "🔊"}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(volume * 100)}
+                onChange={(e) => void setSdkVolume(Number(e.target.value) / 100)}
+                aria-label={t.spotify.volumeLabel}
+                className="h-1.5 flex-1 cursor-pointer accent-[#1DB954]"
+              />
+              <span className="w-8 text-right font-mono text-[11px] font-bold text-f1-text-secondary tabular-nums">
+                {Math.round(volume * 100)}%
+              </span>
+            </div>
+          ) : null}
+
           {/* Live Spotify Embed Controller Host (always mounted) */}
           <div className="mb-3 overflow-hidden rounded-lg bg-f1-bg-alt">
             <div ref={embedHostRef} className="min-h-[80px] w-full" />

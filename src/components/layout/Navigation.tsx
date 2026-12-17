@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PlanBadge } from "@/components/common/PlanBadge";
 import { siteConfig } from "@/config/site";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { ROUTES } from "@/lib/constants/routes";
@@ -79,6 +80,18 @@ export function MobileNavigation() {
             </Link>
           );
         })}
+
+        <Link
+          href={ROUTES.pricing}
+          onClick={closeMobileMenu}
+          className={cn(
+            "flex items-center justify-between rounded-md border border-amber-400/35 bg-amber-500/10 px-3 py-2.5 font-display text-sm font-bold tracking-wider text-amber-300 uppercase transition-colors hover:bg-amber-500/20",
+            pathname === ROUTES.pricing ? "border-amber-400" : ""
+          )}
+        >
+          <span>{t.nav.pricing}</span>
+          <PlanBadge plan={user?.plan ?? "free"} compact showFree />
+        </Link>
 
         <div className="mt-3 border-t border-f1-carbon-border pt-3">
           {isAuthenticated && user ? (

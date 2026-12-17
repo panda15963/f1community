@@ -6,6 +6,7 @@ export const ROUTES = {
   teams: "/teams",
   circuits: "/circuits",
   predictions: "/predictions",
+  pricing: "/pricing",
   profile: "/profile",
   login: "/login",
   signup: "/signup",

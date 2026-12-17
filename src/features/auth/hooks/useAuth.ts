@@ -64,7 +64,13 @@ function ensureInitialized() {
       setAuthSnapshot({ user: null, isLoading: false });
     });
 
-  supabase.auth.onAuthStateChange((_event, session) => {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN") {
+      touchSessionActivity();
+    } else if (event === "SIGNED_OUT") {
+      clearSessionActivity();
+    }
+
     if (session?.user) {
       void fetchEnrichedAuthUser(session.user).then((enriched) => {
         setAuthSnapshot({ user: enriched, isLoading: false });
@@ -90,14 +96,55 @@ function getServerSnapshot(): AuthSnapshot {
   return SERVER_SNAPSHOT;
 }
 
+export const SESSION_ACTIVITY_STORAGE_KEY = "f1community.lastActivityAt";
+
+export function touchSessionActivity(timestamp = Date.now()) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      SESSION_ACTIVITY_STORAGE_KEY,
+      String(timestamp)
+    );
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+export function clearSessionActivity() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SESSION_ACTIVITY_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function readSessionActivity(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_ACTIVITY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function setAuthUser(user: AuthUser | null) {
   ensureInitialized();
+  if (user) {
+    touchSessionActivity();
+  } else {
+    clearSessionActivity();
+  }
   setAuthSnapshot({ user, isLoading: false });
 }
 
 export async function signOutAuth() {
   const result = await signOutService();
   if (!result.error) {
+    clearSessionActivity();
     setAuthSnapshot({ user: null, isLoading: false });
   }
   return result;

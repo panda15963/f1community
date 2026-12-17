@@ -82,6 +82,15 @@ export const spotifyStoreActions = {
     snapshot = { ...snapshot, isCollapsed: false };
     emit();
   },
+  openPicker() {
+    ensureInitialized();
+    snapshot = {
+      ...snapshot,
+      isCollapsed: false,
+      isPickerOpen: true,
+    };
+    emit();
+  },
   togglePicker() {
     ensureInitialized();
     snapshot = {
@@ -97,13 +106,13 @@ export const spotifyStoreActions = {
     snapshot = { ...snapshot, isPickerOpen: false };
     emit();
   },
-  selectItem(item: SpotifyEmbedItem) {
+  selectItem(item: SpotifyEmbedItem, keepPickerOpen = false) {
     ensureInitialized();
     snapshot = {
       ...snapshot,
       activeItem: item,
       isCollapsed: false,
-      isPickerOpen: false,
+      isPickerOpen: keepPickerOpen ? snapshot.isPickerOpen : false,
     };
     emit();
   },

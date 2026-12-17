@@ -19,6 +19,11 @@ create table if not exists public.profiles (
 alter table public.profiles
   alter column avatar_url set default '/icons/f1-app-icon.svg';
 
+alter table public.profiles
+  add column if not exists plan text not null default 'free' check (plan in ('free', 'pro', 'vip')),
+  add column if not exists plan_billing_cycle text not null default 'monthly' check (plan_billing_cycle in ('monthly', 'yearly')),
+  add column if not exists plan_updated_at timestamptz;
+
 update public.profiles
 set avatar_url = '/icons/f1-app-icon.svg'
 where avatar_url is null or trim(avatar_url) = '';
@@ -116,6 +121,12 @@ create table if not exists public.post_likes (
   user_id uuid not null references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (post_id, user_id)
+);
+
+create table if not exists public.post_views (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts (id) on delete cascade,
+  created_at timestamptz not null default now()
 );
 
 create table if not exists public.push_subscriptions (
@@ -262,14 +273,35 @@ create trigger on_comment_changed
   after insert or delete on public.comments
   for each row execute function public.sync_post_comment_count();
 
-create or replace function public.increment_post_view(target_post_id uuid)
-returns void
+create or replace function public.sync_post_view_count()
+returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
 begin
-  update public.posts set view_count = view_count + 1 where id = target_post_id;
+  update public.posts
+  set view_count = view_count + 1
+  where id = new.post_id;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_post_view_inserted on public.post_views;
+create trigger on_post_view_inserted
+  after insert on public.post_views
+  for each row execute function public.sync_post_view_count();
+
+create or replace function public.increment_post_view(target_post_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  insert into public.post_views (post_id) values (target_post_id);
+exception when foreign_key_violation then
+  null;
 end;
 $$;
 
@@ -277,7 +309,7 @@ create or replace function public.is_nickname_available(candidate text)
 returns boolean
 language sql
 stable
-security definer
+security invoker
 set search_path = public
 as $$
   select not exists (
@@ -286,6 +318,18 @@ as $$
     where lower(nickname) = lower(trim(candidate))
   );
 $$;
+
+-- Revoke RPC execution from internal SECURITY DEFINER trigger functions
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.sync_post_like_count() from public, anon, authenticated;
+revoke all on function public.sync_post_comment_count() from public, anon, authenticated;
+revoke all on function public.sync_post_view_count() from public, anon, authenticated;
+
+do $$
+begin
+  revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+exception when undefined_function then null;
+end $$;
 
 -- 4. Row Level Security (RLS)
 alter table public.profiles enable row level security;
@@ -296,6 +340,7 @@ alter table public.races enable row level security;
 alter table public.posts enable row level security;
 alter table public.comments enable row level security;
 alter table public.post_likes enable row level security;
+alter table public.post_views enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.race_predictions enable row level security;
 alter table public.live_chat_messages enable row level security;
@@ -303,20 +348,22 @@ alter table public.live_chat_messages enable row level security;
 drop policy if exists "Public read profiles" on public.profiles;
 create policy "Public read profiles" on public.profiles for select using (true);
 drop policy if exists "Users update own profile" on public.profiles;
-create policy "Users update own profile" on public.profiles for update using (auth.uid() = id);
+create policy "Users update own profile" on public.profiles for update to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "Public read teams" on public.teams;
 create policy "Public read teams" on public.teams for select using (true);
 drop policy if exists "Admin update teams" on public.teams;
-create policy "Admin update teams" on public.teams for update using (
-  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+create policy "Admin update teams" on public.teams for update to authenticated using (
+  exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
 );
 
 drop policy if exists "Public read drivers" on public.drivers;
 create policy "Public read drivers" on public.drivers for select using (true);
 drop policy if exists "Admin update drivers" on public.drivers;
-create policy "Admin update drivers" on public.drivers for update using (
-  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+create policy "Admin update drivers" on public.drivers for update to authenticated using (
+  exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
 );
 
 drop policy if exists "Public read circuits" on public.circuits;
@@ -325,61 +372,76 @@ create policy "Public read circuits" on public.circuits for select using (true);
 drop policy if exists "Public read races" on public.races;
 create policy "Public read races" on public.races for select using (true);
 drop policy if exists "Admin update races" on public.races;
-create policy "Admin update races" on public.races for update using (
-  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+create policy "Admin update races" on public.races for update to authenticated using (
+  exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
 );
 
 drop policy if exists "Public read posts" on public.posts;
 create policy "Public read posts" on public.posts for select using (true);
 drop policy if exists "Authenticated insert posts" on public.posts;
-create policy "Authenticated insert posts" on public.posts for insert with check (auth.uid() = author_id);
+create policy "Authenticated insert posts" on public.posts for insert to authenticated with check ((select auth.uid()) = author_id);
 drop policy if exists "Author update own posts" on public.posts;
-create policy "Author update own posts" on public.posts for update using (auth.uid() = author_id);
-drop policy if exists "Author delete own posts" on public.posts;
-create policy "Author delete own posts" on public.posts for delete using (auth.uid() = author_id);
 drop policy if exists "Admin update any post" on public.posts;
-create policy "Admin update any post" on public.posts for update using (
-  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+drop policy if exists "Author or admin update posts" on public.posts;
+create policy "Author or admin update posts" on public.posts for update to authenticated using (
+  (select auth.uid()) = author_id
+  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
 );
+drop policy if exists "Author delete own posts" on public.posts;
 drop policy if exists "Admin delete any post" on public.posts;
-create policy "Admin delete any post" on public.posts for delete using (
-  exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+drop policy if exists "Author or admin delete posts" on public.posts;
+create policy "Author or admin delete posts" on public.posts for delete to authenticated using (
+  (select auth.uid()) = author_id
+  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
 );
 
 drop policy if exists "Public read comments" on public.comments;
 create policy "Public read comments" on public.comments for select using (true);
 drop policy if exists "Authenticated insert comments" on public.comments;
-create policy "Authenticated insert comments" on public.comments for insert with check (auth.uid() = author_id);
+create policy "Authenticated insert comments" on public.comments for insert to authenticated with check ((select auth.uid()) = author_id);
 drop policy if exists "Author delete own comments" on public.comments;
-create policy "Author delete own comments" on public.comments for delete using (auth.uid() = author_id);
+create policy "Author delete own comments" on public.comments for delete to authenticated using ((select auth.uid()) = author_id);
 
 drop policy if exists "Public read post_likes" on public.post_likes;
 create policy "Public read post_likes" on public.post_likes for select using (true);
 drop policy if exists "Authenticated insert own like" on public.post_likes;
-create policy "Authenticated insert own like" on public.post_likes for insert with check (auth.uid() = user_id);
+create policy "Authenticated insert own like" on public.post_likes for insert to authenticated with check ((select auth.uid()) = user_id);
 drop policy if exists "Authenticated delete own like" on public.post_likes;
-create policy "Authenticated delete own like" on public.post_likes for delete using (auth.uid() = user_id);
+create policy "Authenticated delete own like" on public.post_likes for delete to authenticated using ((select auth.uid()) = user_id);
+
+drop policy if exists "Record view for existing post" on public.post_views;
+create policy "Record view for existing post" on public.post_views for insert to anon, authenticated with check (
+  exists (select 1 from public.posts p where p.id = post_id)
+);
 
 drop policy if exists "Anyone can register push subscription" on public.push_subscriptions;
-create policy "Anyone can register push subscription" on public.push_subscriptions for insert with check (true);
+create policy "Anyone can register push subscription" on public.push_subscriptions for insert to anon, authenticated with check (
+  char_length(trim(endpoint)) > 0
+  and char_length(trim(p256dh)) > 0
+  and char_length(trim(auth)) > 0
+  and (user_id is null or user_id = (select auth.uid()))
+);
 drop policy if exists "Users manage own push subscriptions" on public.push_subscriptions;
-create policy "Users manage own push subscriptions" on public.push_subscriptions for update using (auth.uid() = user_id or user_id is null);
+create policy "Users manage own push subscriptions" on public.push_subscriptions for update to anon, authenticated using ((select auth.uid()) = user_id or user_id is null) with check (
+  char_length(trim(endpoint)) > 0
+  and (user_id is null or user_id = (select auth.uid()))
+);
 
 drop policy if exists "Public read predictions" on public.race_predictions;
 create policy "Public read predictions" on public.race_predictions for select using (true);
 drop policy if exists "Authenticated upsert own prediction" on public.race_predictions;
-create policy "Authenticated upsert own prediction" on public.race_predictions for insert with check (auth.uid() = user_id);
+create policy "Authenticated upsert own prediction" on public.race_predictions for insert to authenticated with check ((select auth.uid()) = user_id);
 drop policy if exists "Authenticated update own prediction" on public.race_predictions;
-create policy "Authenticated update own prediction" on public.race_predictions for update using (auth.uid() = user_id);
+create policy "Authenticated update own prediction" on public.race_predictions for update to authenticated using ((select auth.uid()) = user_id);
 
 drop policy if exists "Public read live chat" on public.live_chat_messages;
 create policy "Public read live chat" on public.live_chat_messages for select using (true);
 drop policy if exists "Authenticated insert live chat" on public.live_chat_messages;
-create policy "Authenticated insert live chat" on public.live_chat_messages for insert with check (auth.uid() = author_id);
+create policy "Authenticated insert live chat" on public.live_chat_messages for insert to authenticated with check ((select auth.uid()) = author_id);
 drop policy if exists "Author or admin delete live chat" on public.live_chat_messages;
-create policy "Author or admin delete live chat" on public.live_chat_messages for delete using (
-  auth.uid() = author_id
-  or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+create policy "Author or admin delete live chat" on public.live_chat_messages for delete to authenticated using (
+  (select auth.uid()) = author_id
+  or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
 );
 
 -- 5. Realtime Publication
@@ -420,6 +482,7 @@ grant insert, update, delete on
   public.live_chat_messages
   to authenticated;
 
+grant insert on public.post_views to anon, authenticated;
 grant select, insert, update on public.push_subscriptions to anon, authenticated;
 
 grant execute on function public.is_nickname_available(text) to anon, authenticated;

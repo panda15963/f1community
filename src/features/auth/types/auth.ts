@@ -1,3 +1,6 @@
+export type MembershipPlanId = "free" | "pro" | "vip";
+export type BillingCycle = "monthly" | "yearly";
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -5,6 +8,8 @@ export interface AuthUser {
   avatarUrl?: string;
   favoriteTeamId?: string;
   role: "user" | "admin";
+  plan?: MembershipPlanId;
+  billingCycle?: BillingCycle;
 }
 
 export interface LoginInput {

@@ -23,6 +23,7 @@ export interface Messages {
     teams: string;
     circuits: string;
     predictions: string;
+    pricing: string;
     profile: string;
     admin: string;
     login: string;
@@ -110,6 +111,14 @@ export interface Messages {
     avatarReset: string;
     avatarInvalidType: string;
     avatarTooLarge: string;
+    idleWarningTitle: string;
+    idleWarningBody: string;
+    idleExtendButton: string;
+    idleSignOutNow: string;
+    idleExpiredTitle: string;
+    idleExpiredBody: string;
+    idleSignInAgain: string;
+    passwordLeaked: string;
   };
   pwa: {
     offlineEyebrow: string;
@@ -278,6 +287,9 @@ export interface Messages {
     mapTitle: string;
     viewGlobal: string;
     viewEurope: string;
+    viewGoogleMaps: string;
+    mapTypeSatellite: string;
+    mapTypeStandard: string;
     coordinates: string;
     openGoogleMaps: string;
     selectPinHint: string;
@@ -393,6 +405,41 @@ export interface Messages {
     embeddedInPost: string;
     radioLive: string;
     chooseList: string;
+    audioUnlockHint: string;
+    volumeLabel: string;
+  };
+  pricing: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    monthly: string;
+    yearly: string;
+    saveBadge: string;
+    perMonth: string;
+    billedYearly: string;
+    currentPlan: string;
+    mostPopular: string;
+    vipTier: string;
+    selectPlan: string;
+    switchPlan: string;
+    signInToUpgrade: string;
+    updating: string;
+    updatedSuccess: string;
+    previewModeNote: string;
+    confirmTitle: string;
+    confirmBody: string;
+    confirmButton: string;
+    cancelButton: string;
+    compareTitle: string;
+    compareFeature: string;
+    faqTitle: string;
+    managePlanCta: string;
+    currentMembershipLabel: string;
+    homeBannerTitle: string;
+    homeBannerDesc: string;
+    homeBannerPriceHint: string;
+    homeBannerCta: string;
+    homeBannerPerks: [string, string, string];
   };
 }
 
@@ -414,6 +461,7 @@ export const messages: Record<Locale, Messages> = {
       teams: "Teams",
       circuits: "Circuits",
       predictions: "Predictions",
+      pricing: "Membership",
       profile: "My Paddock",
       admin: "Admin",
       login: "Sign In",
@@ -502,6 +550,17 @@ export const messages: Record<Locale, Messages> = {
       avatarReset: "Default",
       avatarInvalidType: "Please select an image file (JPG, PNG, WebP, GIF).",
       avatarTooLarge: "Image must be 5MB or smaller.",
+      idleWarningTitle: "Session Expiring Soon",
+      idleWarningBody:
+        "No activity detected for 29 minutes. You will be automatically signed out in",
+      idleExtendButton: "Stay Signed In",
+      idleSignOutNow: "Sign Out",
+      idleExpiredTitle: "Signed Out Due to Inactivity",
+      idleExpiredBody:
+        "For your security, you were automatically signed out after 30 minutes of inactivity.",
+      idleSignInAgain: "Sign In Again",
+      passwordLeaked:
+        "This password has appeared in a known data breach. Please choose a stronger, unique password.",
     },
     pwa: {
       offlineEyebrow: "PIT WALL SIGNAL LOST",
@@ -679,6 +738,9 @@ export const messages: Record<Locale, Messages> = {
       mapTitle: "Circuit Locations",
       viewGlobal: "World",
       viewEurope: "Europe",
+      viewGoogleMaps: "Google Maps",
+      mapTypeSatellite: "Satellite",
+      mapTypeStandard: "Map",
       coordinates: "GPS Coordinates",
       openGoogleMaps: "Open in Google Maps",
       selectPinHint: "Click any pin or card to inspect track specs",
@@ -800,6 +862,50 @@ export const messages: Record<Locale, Messages> = {
       embeddedInPost: "Attached Spotify Audio",
       radioLive: "F1 RADIO",
       chooseList: "Playlists",
+      audioUnlockHint:
+        "Click ▶ inside the Spotify player once to unlock browser audio.",
+      volumeLabel: "Volume",
+    },
+    pricing: {
+      eyebrow: "PADDOCK PASS MEMBERSHIP",
+      title: "Choose Your Grid Tier",
+      description:
+        "Unlock PRO & VIP paddock badges, priority race alerts, ad-free telemetry, and exclusive Formula 1 community perks.",
+      monthly: "Monthly",
+      yearly: "Yearly",
+      saveBadge: "SAVE 20%",
+      perMonth: "/ mo",
+      billedYearly: "Billed annually",
+      currentPlan: "Current Plan",
+      mostPopular: "MOST POPULAR",
+      vipTier: "VIP ACCESS",
+      selectPlan: "Choose Plan",
+      switchPlan: "Switch to Plan",
+      signInToUpgrade: "Sign In to Upgrade",
+      updating: "Activating...",
+      updatedSuccess: "Your membership plan has been updated!",
+      previewModeNote:
+        "Preview Mode — No credit card is charged yet. Your selected tier & badge activate immediately.",
+      confirmTitle: "Confirm Membership Plan",
+      confirmBody:
+        "Switch your Paddock Pass membership to the selected tier? Your profile badge will update across the community immediately.",
+      confirmButton: "Activate Plan",
+      cancelButton: "Cancel",
+      compareTitle: "Compare Membership Perks",
+      compareFeature: "Feature",
+      faqTitle: "Frequently Asked Questions",
+      managePlanCta: "Manage / Upgrade Plan",
+      currentMembershipLabel: "Active Membership",
+      homeBannerTitle: "Unlock Pit Wall Pro & Paddock Club VIP",
+      homeBannerDesc:
+        "Stand out with a PRO/VIP badge beside your name, enjoy an ad-free paddock, and receive priority lights-out race alerts.",
+      homeBannerPriceHint: "From $3.99/mo · Save 20% with yearly billing",
+      homeBannerCta: "Explore Plans",
+      homeBannerPerks: [
+        "PRO & VIP Badges",
+        "Ad-Free Paddock",
+        "Priority Race Alerts",
+      ],
     },
   },
   ko: {
@@ -819,6 +925,7 @@ export const messages: Record<Locale, Messages> = {
       teams: "팀",
       circuits: "서킷",
       predictions: "승부 예측",
+      pricing: "멤버십",
       profile: "마이페이지",
       admin: "관리자",
       login: "로그인",
@@ -907,6 +1014,17 @@ export const messages: Record<Locale, Messages> = {
       avatarReset: "기본",
       avatarInvalidType: "이미지 파일(JPG, PNG, WebP, GIF)만 선택할 수 있습니다.",
       avatarTooLarge: "이미지는 5MB 이하만 업로드할 수 있습니다.",
+      idleWarningTitle: "자동 로그아웃 안내",
+      idleWarningBody:
+        "29분간 활동이 없어 곧 자동으로 로그아웃됩니다. 남은 시간:",
+      idleExtendButton: "로그인 연장",
+      idleSignOutNow: "지금 로그아웃",
+      idleExpiredTitle: "자동 로그아웃 되었습니다",
+      idleExpiredBody:
+        "계정 보안을 위해 30분간 활동이 없어 자동으로 로그아웃되었습니다.",
+      idleSignInAgain: "다시 로그인",
+      passwordLeaked:
+        "유출 이력이 있는 비밀번호입니다. 보안을 위해 다른 안전한 비밀번호를 입력해 주세요.",
     },
     pwa: {
       offlineEyebrow: "네트워크 연결 끊김",
@@ -1084,6 +1202,9 @@ export const messages: Record<Locale, Messages> = {
       mapTitle: "전 세계 서킷 위치 지도",
       viewGlobal: "전 세계",
       viewEurope: "유럽 확대",
+      viewGoogleMaps: "Google 지도",
+      mapTypeSatellite: "위성",
+      mapTypeStandard: "일반 지도",
       coordinates: "GPS 좌표",
       openGoogleMaps: "Google 지도에서 보기",
       selectPinHint: "지도의 핀이나 아래 카드를 클릭해 서킷 정보를 확인하세요",
@@ -1205,6 +1326,50 @@ export const messages: Record<Locale, Messages> = {
       embeddedInPost: "첨부된 Spotify 음악",
       radioLive: "F1 라디오",
       chooseList: "리스트 선택",
+      audioUnlockHint:
+        "브라우저 소리 정책상 최초 1회 아래 Spotify ▶ 버튼을 직접 눌러주세요.",
+      volumeLabel: "볼륨",
+    },
+    pricing: {
+      eyebrow: "패독 패스 멤버십",
+      title: "멤버십 요금제 선택",
+      description:
+        "PRO·VIP 닉네임 배지, 레이스 우선 푸시 알림, 광고 없는 텔레메트리와 프리미엄 커뮤니티 혜택을 이용해 보세요.",
+      monthly: "월간 결제",
+      yearly: "연간 결제",
+      saveBadge: "20% 할인",
+      perMonth: "/ 월",
+      billedYearly: "연간 일시 결제 기준",
+      currentPlan: "이용 중인 플랜",
+      mostPopular: "가장 인기",
+      vipTier: "VIP 전용",
+      selectPlan: "플랜 선택",
+      switchPlan: "이 플랜으로 변경",
+      signInToUpgrade: "로그인 후 업그레이드",
+      updating: "적용 중...",
+      updatedSuccess: "멤버십 플랜이 즉시 적용되었습니다!",
+      previewModeNote:
+        "결제 연동 전 체험 모드 — 실제 요금이 청구되지 않으며 선택한 플랜과 배지가 즉시 반영됩니다.",
+      confirmTitle: "멤버십 플랜 변경 확인",
+      confirmBody:
+        "선택한 플랜으로 패독 패스를 변경할까요? 헤더와 마이페이지에 멤버십 배지가 즉시 적용됩니다.",
+      confirmButton: "플랜 적용하기",
+      cancelButton: "취소",
+      compareTitle: "요금제별 혜택 비교",
+      compareFeature: "제공 기능",
+      faqTitle: "자주 묻는 질문",
+      managePlanCta: "요금제 변경 / 업그레이드",
+      currentMembershipLabel: "현재 멤버십",
+      homeBannerTitle: "피트월 PRO · 패독 클럽 VIP로 업그레이드",
+      homeBannerDesc:
+        "닉네임 옆 PRO·VIP 배지, 광고 없는 텔레메트리, 그랑프리 스타트 우선 푸시 알림 등 프리미엄 패독 혜택을 만나보세요.",
+      homeBannerPriceHint: "월 ₩4,700부터 · 연간 결제 시 20% 할인",
+      homeBannerCta: "요금제 보기",
+      homeBannerPerks: [
+        "PRO · VIP 닉네임 배지",
+        "광고 없는 패독",
+        "레이스 우선 푸시 알림",
+      ],
     },
   },
 };

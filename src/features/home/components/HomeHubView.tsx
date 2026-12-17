@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Card } from "@/components/common/Card";
+import { PlanBadge } from "@/components/common/PlanBadge";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
 import type { Race } from "@/features/race/types/race";
@@ -33,7 +35,9 @@ export function HomeHubView({
   races,
 }: HomeHubViewProps) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const [standingTab, setStandingTab] = useState<"wdc" | "wcc">("wdc");
+  const showMembershipBanner = !user?.plan || user.plan === "free";
 
   const nextRace =
     races.find((r) => r.status === "live" || r.status === "upcoming") ??
@@ -371,6 +375,60 @@ export function HomeHubView({
           ))}
         </div>
       </section>
+
+      {/* PADDOCK PASS MEMBERSHIP BANNER (shown only to guests & Free tier users) */}
+      {showMembershipBanner ? (
+        <section>
+          <Card
+            variant="red"
+            className="relative overflow-hidden bg-f1-carbon p-6 text-white sm:p-8"
+          >
+            <div className="f1-telemetry-grid pointer-events-none absolute inset-0 opacity-40" />
+            <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[11px] font-bold tracking-[0.2em] text-amber-300 uppercase">
+                    {t.pricing.eyebrow}
+                  </span>
+                  <PlanBadge plan="pro" compact />
+                  <PlanBadge plan="vip" compact />
+                </div>
+
+                <h2 className="font-display text-2xl font-black tracking-tight text-white sm:text-3xl">
+                  {t.pricing.homeBannerTitle}
+                </h2>
+                <p className="max-w-2xl text-sm leading-relaxed text-zinc-300">
+                  {t.pricing.homeBannerDesc}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {t.pricing.homeBannerPerks.map((perk) => (
+                    <span
+                      key={perk}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-200"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-f1-red" />
+                      {perk}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-col items-start gap-2.5 lg:items-end">
+                <span className="font-mono text-xs font-semibold text-amber-300">
+                  {t.pricing.homeBannerPriceHint}
+                </span>
+                <Link
+                  href={ROUTES.pricing}
+                  className="inline-flex items-center justify-center rounded-md bg-f1-red px-5 py-2.5 font-display text-xs font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+                >
+                  {t.pricing.homeBannerCta} &rarr;
+                </Link>
+              </div>
+            </div>
+          </Card>
+        </section>
+      ) : null}
     </div>
   );
 }

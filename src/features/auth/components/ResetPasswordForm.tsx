@@ -12,6 +12,7 @@ import {
   validateResetPasswordInput,
 } from "../schemas/authSchema";
 import { updatePassword } from "../services/authService";
+import { checkLeakedPassword } from "../services/passwordLeakCheck";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -43,6 +44,13 @@ export function ResetPasswordForm() {
     }
 
     setSubmitting(true);
+    const leakCheck = await checkLeakedPassword(password);
+    if (leakCheck.leaked) {
+      setSubmitting(false);
+      setFeedback({ type: "error", text: t.auth.passwordLeaked });
+      return;
+    }
+
     const result = await updatePassword(password);
     setSubmitting(false);
 

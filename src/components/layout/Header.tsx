@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { F1Logo } from "@/components/common/F1Logo";
+import { PlanBadge } from "@/components/common/PlanBadge";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
@@ -78,6 +79,20 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Link
+            href={ROUTES.pricing}
+            className="hidden items-center gap-1.5 rounded-md border border-amber-400/50 bg-amber-500/12 px-2.5 py-1.5 font-display text-xs font-black tracking-wider text-amber-300 uppercase transition-colors hover:border-amber-400 hover:bg-amber-500/20 sm:inline-flex"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            <span>
+              {user?.plan === "vip"
+                ? "VIP"
+                : user?.plan === "pro"
+                  ? "PRO"
+                  : t.nav.pricing}
+            </span>
+          </Link>
+
           {isAuthenticated && user ? (
             <div ref={accountMenuRef} className="relative flex items-center gap-2">
               {user.role === "admin" ? (
@@ -104,6 +119,7 @@ export function Header() {
                   className="h-5.5 w-5.5 shrink-0 rounded object-cover"
                 />
                 <span className="max-w-[110px] truncate">{user.nickname}</span>
+                <PlanBadge plan={user.plan} compact />
                 <TeamFlairBadge
                   teamId={activeFlair}
                   compact
@@ -124,6 +140,7 @@ export function Header() {
                       <span className="truncate font-display text-sm font-black text-white">
                         {user.nickname}
                       </span>
+                      <PlanBadge plan={user.plan} compact />
                       <TeamFlairBadge
                         teamId={activeFlair}
                         compact
@@ -151,6 +168,14 @@ export function Header() {
                     >
                       <span>{t.nav.predictions}</span>
                       <span className="text-zinc-500">&rsaquo;</span>
+                    </Link>
+                    <Link
+                      href={ROUTES.pricing}
+                      onClick={() => setIsAccountMenuOpen(false)}
+                      className="flex items-center justify-between rounded-md px-3 py-2 font-display font-bold text-amber-300 transition-colors hover:bg-amber-500/15"
+                    >
+                      <span>{t.nav.pricing}</span>
+                      <PlanBadge plan={user.plan ?? "free"} compact showFree />
                     </Link>
                     {user.role === "admin" ? (
                       <Link

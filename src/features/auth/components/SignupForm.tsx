@@ -27,6 +27,7 @@ import {
   signUpWithEmail,
 } from "../services/authService";
 import { uploadAvatarFile } from "../services/avatarService";
+import { checkLeakedPassword } from "../services/passwordLeakCheck";
 
 type NicknameStatus = "idle" | "checking" | "available" | "taken";
 
@@ -136,6 +137,13 @@ export function SignupForm() {
     }
 
     setSubmitting(true);
+    const leakCheck = await checkLeakedPassword(password);
+    if (leakCheck.leaked) {
+      setSubmitting(false);
+      setFeedback({ type: "error", text: t.auth.passwordLeaked });
+      return;
+    }
+
     if (nicknameStatus !== "available") {
       const check = await checkNicknameAvailable(nickname);
       if (check.data && !check.data.available) {

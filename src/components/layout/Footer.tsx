@@ -41,6 +41,9 @@ export function Footer() {
           <Link href={ROUTES.circuits} className="text-zinc-300 transition-colors hover:text-f1-red">
             {t.nav.circuits}
           </Link>
+          <Link href={ROUTES.pricing} className="text-amber-300 transition-colors hover:text-amber-200">
+            {t.nav.pricing}
+          </Link>
         </div>
       </div>
     </footer>

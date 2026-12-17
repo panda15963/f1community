@@ -33,6 +33,7 @@ import {
   verifySignupOtp,
 } from "../services/authService";
 import { uploadAvatarFile } from "../services/avatarService";
+import { checkLeakedPassword } from "../services/passwordLeakCheck";
 import {
   formatAuthError,
   getRememberedEmail,
@@ -283,6 +284,13 @@ export function AuthModal() {
       }
 
       setIsSubmitting(true);
+      const leakCheck = await checkLeakedPassword(password);
+      if (leakCheck.leaked) {
+        setIsSubmitting(false);
+        setFeedback({ type: "error", text: t.auth.passwordLeaked });
+        return;
+      }
+
       if (nicknameStatus !== "available") {
         const nickCheck = await checkNicknameAvailable(nickname);
         if (nickCheck.data && !nickCheck.data.available) {
