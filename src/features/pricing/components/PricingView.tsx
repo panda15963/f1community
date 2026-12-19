@@ -553,8 +553,8 @@ export function PricingView() {
             className="w-full max-w-sm overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border bg-f1-surface shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="border-b-2 border-f1-red bg-f1-carbon px-5 py-4 text-white">
-              <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-zinc-400 uppercase">
+            <div className="border-b-2 border-f1-red bg-f1-bg-alt px-5 py-4 text-f1-text transition-colors dark:bg-f1-carbon dark:text-white">
+              <div className="font-mono text-[10px] font-bold tracking-[0.2em] text-f1-text-muted uppercase dark:text-zinc-400">
                 {t.pricing.eyebrow}
               </div>
               <h3

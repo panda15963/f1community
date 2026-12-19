@@ -1,7 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Button } from "@/components/common/Button";
+import { F1Logo } from "@/components/common/F1Logo";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useDebounce } from "@/hooks/useDebounce";
 import {
   F1_CURATED_SPOTIFY_PRESETS,
   parseSpotifyInput,
@@ -11,24 +21,17 @@ import { useSpotifySdk } from "@/lib/spotify/useSpotifySdk";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useSpotifyStore } from "@/stores/spotifyStore";
+import { useUiStore } from "@/stores/uiStore";
 
 interface SpotifyEmbedController {
   loadUri: (uri: string) => void;
   play: () => void;
-  resume?: () => void;
   pause: () => void;
   togglePlay: () => void;
   destroy?: () => void;
   addListener: (
     event: string,
-    cb: (event: {
-      data?: {
-        isPaused?: boolean;
-        isBuffering?: boolean;
-        position?: number;
-        duration?: number;
-      };
-    }) => void
+    cb: (event: { data?: { isPaused?: boolean } }) => void
   ) => void;
 }
 
@@ -48,9 +51,120 @@ declare global {
 }
 
 type PickerTab = "curated" | "custom" | "account";
+type CatalogFilter = "all" | "track" | "playlist" | "show";
+
+const SPOTIFY_ICON_PATH =
+  "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.58 14.42c-.18.3-.56.39-.86.21-2.36-1.44-5.33-1.77-8.83-.97-.34.08-.68-.13-.76-.47-.08-.34.13-.68.47-.76 3.83-.88 7.11-.5 9.77 1.13.3.18.39.56.21.86zm1.22-2.72c-.23.37-.71.49-1.08.26-2.7-1.66-6.82-2.14-10.01-1.17-.42.13-.86-.11-.99-.53-.13-.42.11-.86.53-.99 3.65-1.11 8.19-.57 11.29 1.34.37.23.49.72.26 1.09zm.11-2.83C14.67 8.95 9.33 8.77 6.24 9.71c-.5.15-1.02-.13-1.17-.63-.15-.5.13-1.02.63-1.17 3.55-1.08 9.45-.87 13.19 1.35.45.27.6.85.33 1.3-.27.44-.86.59-1.31.31z";
+
+function SpotifyMark({ className }: { className: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d={SPOTIFY_ICON_PATH} />
+    </svg>
+  );
+}
+
+function TransportControls({
+  isPlaying,
+  onPrev,
+  onToggle,
+  onNext,
+  variant,
+}: {
+  isPlaying: boolean;
+  onPrev: () => void;
+  onToggle: () => void;
+  onNext: () => void;
+  variant: "card" | "bar";
+}) {
+  const isCard = variant === "card";
+  const stepCls = isCard
+    ? "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-f1-text-secondary transition-colors hover:bg-f1-red/10 hover:text-f1-text dark:text-white/90 dark:hover:bg-white/15 dark:hover:text-white"
+    : "inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-f1-text-secondary transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white";
+  const playCls = isCard
+    ? "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-f1-red text-white shadow-md transition-transform hover:scale-105 active:scale-95 dark:bg-white dark:text-[#9e0500]"
+    : "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#1DB954] text-black transition-transform hover:scale-105 active:scale-95";
+  const iconSize = isCard ? "h-4 w-4" : "h-3.5 w-3.5";
+
+  return (
+    <>
+      <button type="button" onClick={onPrev} title="Previous" aria-label="Previous" className={stepCls}>
+        <svg className={iconSize} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggle}
+        title={isPlaying ? "Pause" : "Play"}
+        aria-label={isPlaying ? "Pause" : "Play"}
+        className={playCls}
+      >
+        <svg
+          className={cn(iconSize, !isPlaying && "ml-0.5")}
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          {isPlaying ? (
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+          ) : (
+            <path d="M8 5v14l11-7z" />
+          )}
+        </svg>
+      </button>
+
+      <button type="button" onClick={onNext} title="Next" aria-label="Next" className={stepCls}>
+        <svg className={iconSize} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" />
+        </svg>
+      </button>
+    </>
+  );
+}
+
+function dedupeItems(...lists: SpotifyEmbedItem[][]): SpotifyEmbedItem[] {
+  const map = new Map<string, SpotifyEmbedItem>();
+  for (const list of lists) {
+    for (const item of list) map.set(`${item.type}:${item.id}`, item);
+  }
+  return Array.from(map.values());
+}
+
+async function fetchCatalogApi(
+  filter: CatalogFilter,
+  query: string,
+  offset: number,
+  signal?: AbortSignal
+): Promise<{
+  items: SpotifyEmbedItem[];
+  hasMore: boolean;
+  nextOffset: number;
+} | null> {
+  const params = new URLSearchParams({ filter, offset: String(offset) });
+  if (query.trim()) params.set("q", query.trim());
+
+  const res = await fetch(`/api/spotify/catalog?${params.toString()}`, { signal });
+  if (!res.ok) return null;
+
+  const data = (await res.json()) as {
+    items?: SpotifyEmbedItem[];
+    hasMore?: boolean;
+    nextOffset?: number;
+  };
+  const items = Array.isArray(data.items) ? data.items : [];
+  return {
+    items,
+    hasMore: Boolean(data.hasMore),
+    nextOffset: data.nextOffset ?? offset + items.length,
+  };
+}
 
 export function SpotifyTopRadio() {
   const { t } = useI18n();
+  const { isAuthenticated } = useAuth();
+  const { openAuthModal } = useUiStore();
   const {
     isCollapsed,
     isPickerOpen,
@@ -81,7 +195,7 @@ export function SpotifyTopRadio() {
     nextSdkTrack,
     disconnect,
     refreshSession,
-  } = useSpotifySdk();
+  } = useSpotifySdk(isAuthenticated);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const embedHostRef = useRef<HTMLDivElement>(null);
@@ -91,6 +205,20 @@ export function SpotifyTopRadio() {
   const unlockCheckTimerRef = useRef<number | null>(null);
 
   const [tab, setTab] = useState<PickerTab>("curated");
+  const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>("all");
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const debouncedQuery = useDebounce(catalogQuery, 350);
+  const [catalogItems, setCatalogItems] = useState<SpotifyEmbedItem[]>(
+    F1_CURATED_SPOTIFY_PRESETS
+  );
+  const [catalogNextOffset, setCatalogNextOffset] = useState(0);
+  const [catalogHasMore, setCatalogHasMore] = useState(true);
+  const [catalogLoadedKey, setCatalogLoadedKey] = useState("");
+  const [catalogLoadingMore, setCatalogLoadingMore] = useState(false);
+
+  const catalogLoading =
+    catalogLoadedKey !== `${catalogFilter}|${debouncedQuery.trim()}`;
+
   const [embedIsPlaying, setEmbedIsPlaying] = useState(false);
   const [embedReady, setEmbedReady] = useState(false);
   const [showUnlockHint, setShowUnlockHint] = useState(false);
@@ -98,17 +226,59 @@ export function SpotifyTopRadio() {
   const [customError, setCustomError] = useState<string | null>(null);
   const [oauthNotice, setOauthNotice] = useState<string | null>(null);
 
-  const queue = useMemo(() => {
-    const map = new Map<string, SpotifyEmbedItem>();
-    [...F1_CURATED_SPOTIFY_PRESETS, ...recentCustom, ...playlists].forEach(
-      (item) => {
-        map.set(`${item.type}:${item.id}`, item);
+  const handleLoadMoreCatalog = useCallback(async () => {
+    setCatalogLoadingMore(true);
+    try {
+      const data = await fetchCatalogApi(
+        catalogFilter,
+        debouncedQuery,
+        catalogNextOffset
+      );
+      if (data) {
+        setCatalogItems((prev) => dedupeItems(prev, data.items));
+        setCatalogHasMore(data.hasMore);
+        setCatalogNextOffset(data.nextOffset);
       }
-    );
-    return Array.from(map.values());
-  }, [recentCustom, playlists]);
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setCatalogLoadingMore(false);
+    }
+  }, [catalogFilter, debouncedQuery, catalogNextOffset]);
 
-  // Handle OAuth return query (?spotify=connected | error | ...) and clean URL
+  useEffect(() => {
+    const controller = new AbortController();
+    const key = `${catalogFilter}|${debouncedQuery.trim()}`;
+
+    fetchCatalogApi(catalogFilter, debouncedQuery, 0, controller.signal)
+      .then((data) => {
+        if (data) {
+          setCatalogItems(data.items);
+          setCatalogHasMore(data.hasMore);
+          setCatalogNextOffset(data.nextOffset);
+        }
+        setCatalogLoadedKey(key);
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setCatalogLoadedKey(key);
+      });
+
+    return () => controller.abort();
+  }, [catalogFilter, debouncedQuery]);
+
+  const queue = useMemo(
+    () =>
+      dedupeItems(
+        F1_CURATED_SPOTIFY_PRESETS,
+        catalogItems,
+        recentCustom,
+        playlists
+      ),
+    [catalogItems, recentCustom, playlists]
+  );
+
+  // Handle OAuth return query (?spotify=connected | error | ...)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
@@ -134,7 +304,6 @@ export function SpotifyTopRadio() {
   }, [refreshSession, t.spotify.unconfiguredNotice]);
 
   // Mount official Spotify Embed iFrame API once into an imperative child slot
-  // (Spotify's createController replaces the passed node with an <iframe>, so never pass React's ref node directly)
   useEffect(() => {
     const host = embedHostRef.current;
     if (!host) return;
@@ -151,7 +320,6 @@ export function SpotifyTopRadio() {
       }
     };
 
-    // Fallback listener for raw Spotify embed postMessage updates
     const handleWindowMessage = (event: MessageEvent) => {
       if (event.origin !== "https://open.spotify.com") return;
       const raw = event.data as
@@ -161,13 +329,38 @@ export function SpotifyTopRadio() {
             data?: { isPaused?: boolean };
           }
         | undefined;
-      if (!raw || raw.type !== "playback_update") return;
+      if (raw?.type !== "playback_update") return;
       const paused = raw.payload?.isPaused ?? raw.data?.isPaused;
-      if (typeof paused === "boolean") {
-        applyPlaybackState(paused);
-      }
+      if (typeof paused === "boolean") applyPlaybackState(paused);
     };
     window.addEventListener("message", handleWindowMessage);
+
+    const sanitizeEmbedIframe = () => {
+      const iframeEl = embedHostRef.current?.querySelector("iframe");
+      if (!iframeEl) return;
+      // Block `encrypted-media` on Embed iframe to prevent Windows HDCP monitor flicker on track switches
+      const desiredAllow =
+        "autoplay; clipboard-write; encrypted-media 'none'";
+      if (iframeEl.getAttribute("allow") !== desiredAllow) {
+        iframeEl.setAttribute("allow", desiredAllow);
+      }
+      if (!iframeEl.dataset.allowApplied) {
+        const rawSrc = iframeEl.getAttribute("src");
+        if (rawSrc) {
+          iframeEl.dataset.allowApplied = "1";
+          try {
+            const nextUrl = new URL(rawSrc);
+            nextUrl.searchParams.set("utm_source", "generator");
+            iframeEl.src = nextUrl.toString();
+          } catch {
+            iframeEl.src = rawSrc;
+          }
+        }
+      }
+    };
+
+    const iframeObserver = new MutationObserver(sanitizeEmbedIframe);
+    iframeObserver.observe(host, { childList: true, subtree: true });
 
     const mountController = (api: SpotifyIframeApi) => {
       if (cancelled || !embedHostRef.current || mountedController) return;
@@ -176,11 +369,7 @@ export function SpotifyTopRadio() {
 
       api.createController(
         slot,
-        {
-          uri: loadedUriRef.current,
-          width: "100%",
-          height: 80,
-        },
+        { uri: loadedUriRef.current, width: "100%", height: 80 },
         (controller) => {
           if (cancelled) {
             controller.destroy?.();
@@ -189,14 +378,7 @@ export function SpotifyTopRadio() {
           mountedController = controller;
           controllerRef.current = controller;
           setEmbedReady(true);
-
-          const iframeEl = embedHostRef.current?.querySelector("iframe");
-          if (iframeEl) {
-            iframeEl.setAttribute(
-              "allow",
-              "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            );
-          }
+          sanitizeEmbedIframe();
 
           controller.addListener("playback_update", (event) => {
             if (typeof event.data?.isPaused === "boolean") {
@@ -205,6 +387,8 @@ export function SpotifyTopRadio() {
           });
         }
       );
+
+      sanitizeEmbedIframe();
     };
 
     if (window.__spotifyIframeApi) {
@@ -228,6 +412,7 @@ export function SpotifyTopRadio() {
 
     return () => {
       cancelled = true;
+      iframeObserver.disconnect();
       window.removeEventListener("message", handleWindowMessage);
       if (unlockCheckTimerRef.current) {
         window.clearTimeout(unlockCheckTimerRef.current);
@@ -240,14 +425,13 @@ export function SpotifyTopRadio() {
     };
   }, []);
 
-  // Keep Embed URI synced when item changes (and auto-play in embed mode when SDK is not active)
+  // Keep Embed or SDK synced when activeItem changes
   useEffect(() => {
     if (loadedUriRef.current === activeItem.uri) return;
     loadedUriRef.current = activeItem.uri;
 
     if (sdkReady) {
       controllerRef.current?.pause();
-      controllerRef.current?.loadUri(activeItem.uri);
       void playUriViaSdk(activeItem.uri);
       return;
     }
@@ -280,6 +464,16 @@ export function SpotifyTopRadio() {
     };
   }, [isPickerOpen, closePicker]);
 
+  const scheduleUnlockHint = () => {
+    if (embedUnlockedRef.current) return;
+    if (unlockCheckTimerRef.current) {
+      window.clearTimeout(unlockCheckTimerRef.current);
+    }
+    unlockCheckTimerRef.current = window.setTimeout(() => {
+      if (!embedUnlockedRef.current) setShowUnlockHint(true);
+    }, 700);
+  };
+
   const isPlaying = sdkReady ? sdkIsPlaying : embedIsPlaying;
   const displayTitle = sdkReady && sdkTrack ? sdkTrack.name : activeItem.title;
   const displaySubtitle =
@@ -298,60 +492,45 @@ export function SpotifyTopRadio() {
       openPicker();
       return;
     }
-
     if (embedIsPlaying) {
       controllerRef.current.pause();
       return;
     }
 
-    // Attempt playback via Embed API (resume/togglePlay works both from paused and initial state);
-    // if browser autoplay blocks cross-origin iframe, open picker and guide user to click Spotify's ▶ once.
     if (embedUnlockedRef.current) {
       controllerRef.current.togglePlay();
     } else {
       controllerRef.current.play();
       openPicker();
-      if (unlockCheckTimerRef.current) {
-        window.clearTimeout(unlockCheckTimerRef.current);
-      }
-      unlockCheckTimerRef.current = window.setTimeout(() => {
-        if (!embedUnlockedRef.current) {
-          setShowUnlockHint(true);
-        }
-      }, 700);
+      scheduleUnlockHint();
     }
   };
 
   const handleStep = (direction: -1 | 1) => {
     if (sdkReady && sdkTrack) {
-      if (direction === -1) void prevSdkTrack();
-      else void nextSdkTrack();
+      void (direction === -1 ? prevSdkTrack() : nextSdkTrack());
       return;
     }
-
     if (queue.length === 0) return;
-    const currentIndex = queue.findIndex(
+    const idx = queue.findIndex(
       (item) => item.id === activeItem.id && item.type === activeItem.type
     );
-    const baseIndex = currentIndex === -1 ? 0 : currentIndex;
-    const nextIndex = (baseIndex + direction + queue.length) % queue.length;
-    const nextItem = queue[nextIndex];
-    if (nextItem) {
-      selectItem(nextItem);
-    }
+    const nextItem = queue[((idx === -1 ? 0 : idx) + direction + queue.length) % queue.length];
+    if (nextItem) selectItem(nextItem, isPickerOpen);
   };
 
   const handlePickItem = (item: SpotifyEmbedItem) => {
     const sameUri = item.uri === activeItem.uri;
-    const keepOpen = !sdkReady && !embedUnlockedRef.current;
-    selectItem(item, keepOpen);
+    selectItem(item, true);
     if (sdkReady) {
-      if (sameUri) {
-        void playUriViaSdk(item.uri);
-      }
-    } else if (!embedUnlockedRef.current) {
-      setShowUnlockHint(true);
+      if (sameUri) void playUriViaSdk(item.uri);
+      return;
     }
+    if (sameUri) {
+      handleTogglePlay();
+      return;
+    }
+    scheduleUnlockHint();
   };
 
   const handleCustomSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -375,24 +554,25 @@ export function SpotifyTopRadio() {
         isCollapsed ? "w-auto" : "left-3 sm:left-auto sm:w-[390px]"
       )}
     >
-      {/* Upward Playlist Picker & Always-Mounted Spotify Engine (never height:0 so audio stays alive) */}
+      {/* Upward Playlist Picker & Background Spotify Engine */}
       <div
         aria-hidden={!(isPickerOpen && !isCollapsed)}
         className={cn(
-          "absolute right-0 bottom-full left-0 mb-2 overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-[#1DB954] bg-f1-surface text-f1-text shadow-2xl transition-all sm:left-auto sm:w-[420px]",
+          "absolute right-0 bottom-full left-0 mb-2 overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-[#1DB954] bg-f1-surface text-f1-text shadow-[0_16px_40px_rgba(15,15,25,0.16)] transition-all sm:left-auto sm:w-[420px] dark:border-f1-carbon-border dark:shadow-2xl",
           isPickerOpen && !isCollapsed
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none -z-10 translate-y-2 opacity-0 shadow-none"
         )}
       >
-        <div className="flex items-center justify-between border-b border-f1-border bg-f1-carbon px-4 py-2.5 text-white">
+        {/* Popup Header */}
+        <div className="flex items-center justify-between border-b border-f1-border bg-f1-bg-alt px-4 py-2.5 text-f1-text transition-colors dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-white">
           <div className="flex items-center gap-2">
             <span className="f1-live-dot h-2 w-2 rounded-full bg-[#1DB954]" />
             <span className="font-display text-xs font-black tracking-wider uppercase">
               {t.spotify.title}
             </span>
             {sdkReady ? (
-              <span className="rounded bg-[#1DB954]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#1DB954]">
+              <span className="rounded bg-[#1DB954]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-700 dark:bg-[#1DB954]/20 dark:text-[#1DB954]">
                 SDK READY
               </span>
             ) : null}
@@ -401,23 +581,15 @@ export function SpotifyTopRadio() {
             type="button"
             onClick={closePicker}
             aria-label={t.spotify.close}
-            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-zinc-400 hover:bg-white/10 hover:text-white"
+            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-f1-text-muted transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
           >
-            <svg
-              className="h-3.5 w-3.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
+            ✕
           </button>
         </div>
 
         <div className="p-4">
           {showUnlockHint && !sdkReady ? (
-            <div className="mb-2.5 flex items-center justify-between gap-2 rounded-md border border-[#1DB954]/50 bg-[#1DB954]/12 px-3 py-2 text-[11px] font-semibold text-[#1DB954]">
+            <div className="mb-2.5 flex items-center justify-between gap-2 rounded-md border border-[#1DB954]/50 bg-[#1DB954]/12 px-3 py-2 text-[11px] font-semibold text-emerald-700 dark:text-[#1DB954]">
               <span>🔊 {t.spotify.audioUnlockHint}</span>
               <button
                 type="button"
@@ -462,14 +634,73 @@ export function SpotifyTopRadio() {
             </div>
           ) : null}
 
-          {/* Live Spotify Embed Controller Host (always mounted) */}
-          <div className="mb-3 overflow-hidden rounded-lg bg-f1-bg-alt">
-            <div ref={embedHostRef} className="min-h-[80px] w-full" />
-            {!embedReady ? (
-              <div className="px-3 py-2 text-center font-mono text-[11px] text-f1-text-muted">
-                Loading Spotify Player...
+          {/* Custom Now Playing Card + Background Embed Engine */}
+          <div className="relative mb-3 overflow-hidden rounded-xl border border-f1-red/35 shadow-sm dark:border-f1-red/50">
+            <div className="relative z-10 flex items-center gap-3 bg-gradient-to-r from-[#fff5f5] via-f1-surface to-[#f8f0f0] p-3 text-f1-text transition-colors dark:from-[#9e0500] dark:via-[#6e0404] dark:to-[#2b0608] dark:text-white">
+              <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-f1-red/40 bg-[#0b0b10] p-2 shadow-md">
+                <F1Logo variant="onDark" className="h-auto w-full" />
+                {isPlaying ? (
+                  <span className="f1-live-dot absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-[#0b0b10] bg-[#1DB954]" />
+                ) : null}
               </div>
-            ) : null}
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate font-display text-sm font-black leading-tight text-f1-text dark:text-white">
+                      {displayTitle}
+                    </div>
+                    {displaySubtitle ? (
+                      <div className="mt-0.5 truncate text-xs text-f1-text-secondary dark:text-red-100/80">
+                        {displaySubtitle}
+                      </div>
+                    ) : null}
+                  </div>
+                  <a
+                    href={`https://open.spotify.com/${activeItem.type}/${activeItem.id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Open in Spotify"
+                    aria-label="Open in Spotify"
+                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#1DB954] transition-opacity hover:opacity-80 dark:text-white"
+                  >
+                    <SpotifyMark className="h-4 w-4" />
+                  </a>
+                </div>
+
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded bg-f1-red/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-f1-red dark:bg-black/35 dark:text-red-100">
+                    {isPlaying
+                      ? "ON AIR"
+                      : sdkReady
+                        ? "SDK"
+                        : embedReady
+                          ? "Preview"
+                          : "Loading"}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <TransportControls
+                      variant="card"
+                      isPlaying={isPlaying}
+                      onPrev={() => handleStep(-1)}
+                      onToggle={handleTogglePlay}
+                      onNext={() => handleStep(1)}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              aria-hidden={!(showUnlockHint && !sdkReady)}
+              className={cn(
+                showUnlockHint && !sdkReady
+                  ? "relative z-10 border-t border-f1-border bg-f1-bg-alt dark:border-f1-carbon-border"
+                  : "pointer-events-none absolute inset-0 z-0 opacity-0"
+              )}
+            >
+              <div ref={embedHostRef} className="min-h-[80px] w-full" />
+            </div>
           </div>
 
           {/* Tabs */}
@@ -497,46 +728,125 @@ export function SpotifyTopRadio() {
             ))}
           </div>
 
-          {/* TAB 1: CURATED F1 RADIO */}
+          {/* TAB 1: DYNAMIC F1 RADIO CATALOG */}
           {tab === "curated" ? (
-            <div className="space-y-2">
-              {F1_CURATED_SPOTIFY_PRESETS.map((preset) => {
-                const isSelected =
-                  activeItem.id === preset.id &&
-                  activeItem.type === preset.type;
-                return (
+            <div className="space-y-2.5">
+              <div className="relative">
+                <input
+                  type="text"
+                  value={catalogQuery}
+                  onChange={(e) => setCatalogQuery(e.target.value)}
+                  placeholder={t.spotify.searchPlaceholder}
+                  className="w-full rounded-md border border-f1-border bg-f1-bg-alt py-1.5 pr-7 pl-2.5 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-[#1DB954] focus:outline-none"
+                />
+                {catalogQuery ? (
                   <button
-                    key={preset.id}
                     type="button"
-                    onClick={() => handlePickItem(preset)}
+                    onClick={() => setCatalogQuery("")}
+                    aria-label={t.spotify.close}
+                    className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer text-[11px] text-f1-text-muted hover:text-f1-text"
+                  >
+                    ✕
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: t.spotify.filterAll },
+                    { id: "track", label: t.spotify.filterTracks },
+                    { id: "playlist", label: t.spotify.filterPlaylists },
+                    { id: "show", label: t.spotify.filterPodcasts },
+                  ] as const
+                ).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setCatalogFilter(chip.id)}
                     className={cn(
-                      "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors",
-                      isSelected
-                        ? "border-[#1DB954] bg-[#1DB954]/10 text-f1-text"
+                      "cursor-pointer rounded-full border px-2.5 py-0.5 font-display text-[11px] font-bold transition-colors",
+                      catalogFilter === chip.id
+                        ? "border-f1-red bg-f1-red text-white"
                         : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-f1-red hover:text-f1-text"
                     )}
                   >
-                    <div className="min-w-0">
-                      <div className="truncate font-display text-sm font-black text-f1-text">
-                        {preset.title}
-                      </div>
-                      <div className="truncate text-[11px] text-f1-text-muted">
-                        {preset.subtitle}
-                      </div>
-                    </div>
-                    <span
-                      className={cn(
-                        "shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase",
-                        isSelected
-                          ? "bg-[#1DB954] text-black"
-                          : "text-[#1DB954]"
-                      )}
-                    >
-                      {isSelected ? "ON AIR" : "PLAY"}
-                    </span>
+                    {chip.label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+
+              <div className="f1-scrollbar-spotify max-h-56 space-y-1.5 overflow-y-auto pr-1.5">
+                {catalogLoading && catalogItems.length === 0 ? (
+                  <p className="py-4 text-center font-mono text-[11px] text-f1-text-muted">
+                    {t.spotify.loadingMore}
+                  </p>
+                ) : catalogItems.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-f1-text-muted">
+                    {t.spotify.noResults}
+                  </p>
+                ) : (
+                  catalogItems.map((preset) => {
+                    const isSelected =
+                      activeItem.id === preset.id &&
+                      activeItem.type === preset.type;
+                    return (
+                      <button
+                        key={`${preset.type}:${preset.id}`}
+                        type="button"
+                        onClick={() => handlePickItem(preset)}
+                        className={cn(
+                          "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors",
+                          isSelected
+                            ? "border-[#1DB954] bg-[#1DB954]/10 text-f1-text"
+                            : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-f1-red hover:text-f1-text"
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="shrink-0 rounded bg-f1-chip px-1 py-0.5 font-mono text-[9px] font-bold text-f1-text-muted uppercase">
+                              {preset.type === "show"
+                                ? "POD"
+                                : preset.type.slice(0, 5)}
+                            </span>
+                            <span className="truncate font-display text-xs font-black text-f1-text">
+                              {preset.title}
+                            </span>
+                          </div>
+                          {preset.subtitle ? (
+                            <div className="mt-0.5 truncate text-[11px] text-f1-text-muted">
+                              {preset.subtitle}
+                            </div>
+                          ) : null}
+                        </div>
+                        <span
+                          className={cn(
+                            "shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase",
+                            isSelected
+                              ? "bg-[#1DB954] text-black"
+                              : "text-emerald-700 dark:text-[#1DB954]"
+                          )}
+                        >
+                          {isSelected ? "ON AIR" : "PLAY"}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+
+                {catalogHasMore ? (
+                  <button
+                    type="button"
+                    disabled={catalogLoadingMore || catalogLoading}
+                    onClick={() => void handleLoadMoreCatalog()}
+                    className="w-full cursor-pointer rounded-lg border border-f1-border bg-f1-surface py-1.5 font-display text-xs font-bold text-f1-text-secondary transition-colors hover:border-f1-red hover:text-f1-text disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {catalogLoadingMore
+                      ? t.spotify.loadingMore
+                      : `+ ${t.spotify.loadMore}`}
+                  </button>
+                ) : null}
+              </div>
             </div>
           ) : null}
 
@@ -564,7 +874,7 @@ export function SpotifyTopRadio() {
                   <div className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
                     {t.spotify.recentLinks}
                   </div>
-                  <div className="max-h-36 space-y-1.5 overflow-y-auto">
+                  <div className="f1-scrollbar-spotify max-h-36 space-y-1.5 overflow-y-auto pr-1.5">
                     {recentCustom.map((item) => (
                       <button
                         key={`${item.type}:${item.id}`}
@@ -575,7 +885,7 @@ export function SpotifyTopRadio() {
                         <span className="truncate font-mono text-[11px] text-f1-text">
                           {item.type}/{item.id}
                         </span>
-                        <span className="font-mono text-[10px] text-[#1DB954]">
+                        <span className="font-mono text-[10px] text-emerald-700 dark:text-[#1DB954]">
                           ▶
                         </span>
                       </button>
@@ -586,117 +896,142 @@ export function SpotifyTopRadio() {
             </div>
           ) : null}
 
-          {/* TAB 3: MY SPOTIFY (OAUTH + PERSISTENT SDK) */}
+          {/* TAB 3: MY SPOTIFY (SITE SIGN-IN GATED + AUTO-CONNECTED) */}
           {tab === "account" ? (
             <div className="space-y-3">
-              {oauthNotice ? (
-                <p className="rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-2 text-[11px] font-medium text-f1-red">
-                  {oauthNotice}
-                </p>
-              ) : null}
-
-              {loadingSession ? (
-                <p className="py-3 text-center text-xs text-f1-text-muted">
-                  Loading...
-                </p>
-              ) : session?.connected && session.profile ? (
-                <>
-                  <div className="flex items-center justify-between rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs">
-                    <div className="min-w-0">
-                      <span className="text-[10px] text-f1-text-muted">
-                        {t.spotify.connectedAs}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate font-display font-bold text-f1-text">
-                          {session.profile.displayName}
-                        </span>
-                        {session.profile.isPremium ? (
-                          <span className="rounded bg-[#1DB954]/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#1DB954]">
-                            PREMIUM
-                          </span>
-                        ) : null}
-                      </div>
+              {!isAuthenticated ? (
+                <div className="space-y-3 rounded-lg border border-f1-border bg-f1-bg-alt p-4 text-center">
+                  <div className="space-y-1">
+                    <div className="font-display text-xs font-black text-f1-text">
+                      {t.spotify.signInRequiredTitle}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void disconnect()}
-                      className="cursor-pointer rounded border border-f1-border px-2 py-1 text-[11px] font-semibold text-f1-text-secondary hover:border-f1-red hover:text-f1-red"
-                    >
-                      {t.spotify.disconnectButton}
-                    </button>
-                  </div>
-
-                  {!session.profile.isPremium ? (
-                    <p className="rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-[11px] text-f1-text-secondary">
-                      {t.spotify.sdkPremiumOnly}
+                    <p className="text-[11px] leading-relaxed text-f1-text-muted">
+                      {t.spotify.signInRequiredBody}
                     </p>
-                  ) : (
-                    <div className="flex items-center justify-between rounded-md border border-[#1DB954]/40 bg-[#1DB954]/10 px-3 py-2 text-[11px]">
-                      <span className="font-display font-bold text-[#1DB954]">
-                        {t.spotify.sdkTitle}:{" "}
-                        {sdkReady ? t.spotify.sdkReady : t.spotify.sdkConnecting}
-                      </span>
-                      {sdkReady ? (
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closePicker();
+                      openAuthModal("login");
+                    }}
+                    className="inline-flex w-full cursor-pointer items-center justify-center rounded-md bg-f1-red px-4 py-2 font-display text-xs font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+                  >
+                    {t.spotify.signInButton}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {oauthNotice ? (
+                    <p className="rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-2 text-[11px] font-medium text-f1-red">
+                      {oauthNotice}
+                    </p>
+                  ) : null}
+
+                  {loadingSession ? (
+                    <p className="py-3 text-center text-xs text-f1-text-muted">
+                      Loading...
+                    </p>
+                  ) : session?.connected && session.profile ? (
+                    <>
+                      <div className="flex items-center justify-between rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-f1-text-muted">
+                            {t.spotify.connectedAs}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-display font-bold text-f1-text">
+                              {session.profile.displayName}
+                            </span>
+                            {session.profile.isPremium ? (
+                              <span className="rounded bg-[#1DB954]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-700 dark:bg-[#1DB954]/20 dark:text-[#1DB954]">
+                                PREMIUM
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => void playUriViaSdk(activeItem.uri)}
-                          className="cursor-pointer rounded bg-[#1DB954] px-2 py-0.5 font-display text-[10px] font-black text-black uppercase"
+                          onClick={() => void disconnect()}
+                          className="cursor-pointer rounded border border-f1-border px-2 py-1 text-[11px] font-semibold text-f1-text-secondary hover:border-f1-red hover:text-f1-red"
                         >
-                          {t.spotify.sdkPlaySelected}
+                          {t.spotify.disconnectButton}
                         </button>
-                      ) : null}
-                    </div>
-                  )}
-
-                  <div>
-                    <div className="mb-1.5 font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
-                      {t.spotify.myPlaylists}
-                    </div>
-                    {playlists.length === 0 ? (
-                      <p className="text-xs text-f1-text-muted">
-                        {t.spotify.noPlaylists}
-                      </p>
-                    ) : (
-                      <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
-                        {playlists.map((pl) => (
-                          <button
-                            key={pl.id}
-                            type="button"
-                            onClick={() => handlePickItem(pl)}
-                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-2 text-left text-xs hover:border-[#1DB954]"
-                          >
-                            <div className="min-w-0">
-                              <div className="truncate font-display font-bold text-f1-text">
-                                {pl.title}
-                              </div>
-                              <div className="truncate text-[10px] text-f1-text-muted">
-                                {pl.subtitle}
-                              </div>
-                            </div>
-                            <span className="font-mono text-[10px] text-[#1DB954]">
-                              ▶
-                            </span>
-                          </button>
-                        ))}
                       </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="rounded-lg border border-f1-border bg-f1-bg-alt p-3 text-xs">
-                  {session && !session.configured ? (
-                    <p className="leading-relaxed text-f1-text-secondary">
-                      {t.spotify.unconfiguredNotice}
-                    </p>
+
+                      {!session.profile.isPremium ? (
+                        <p className="rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-[11px] text-f1-text-secondary">
+                          {t.spotify.sdkPremiumOnly}
+                        </p>
+                      ) : (
+                        <div className="flex items-center justify-between rounded-md border border-[#1DB954]/40 bg-[#1DB954]/10 px-3 py-2 text-[11px]">
+                          <span className="font-display font-bold text-emerald-700 dark:text-[#1DB954]">
+                            {t.spotify.sdkTitle}:{" "}
+                            {sdkReady ? t.spotify.sdkReady : t.spotify.sdkConnecting}
+                          </span>
+                          {sdkReady ? (
+                            <button
+                              type="button"
+                              onClick={() => void playUriViaSdk(activeItem.uri)}
+                              className="cursor-pointer rounded bg-[#1DB954] px-2 py-0.5 font-display text-[10px] font-black text-black uppercase"
+                            >
+                              {t.spotify.sdkPlaySelected}
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="mb-1.5 font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                          {t.spotify.myPlaylists}
+                        </div>
+                        {playlists.length === 0 ? (
+                          <p className="text-xs text-f1-text-muted">
+                            {t.spotify.noPlaylists}
+                          </p>
+                        ) : (
+                          <div className="f1-scrollbar-spotify max-h-44 space-y-1.5 overflow-y-auto pr-1.5">
+                            {playlists.map((pl) => (
+                              <button
+                                key={pl.id}
+                                type="button"
+                                onClick={() => handlePickItem(pl)}
+                                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-2 text-left text-xs hover:border-[#1DB954]"
+                              >
+                                <div className="min-w-0">
+                                  <div className="truncate font-display font-bold text-f1-text">
+                                    {pl.title}
+                                  </div>
+                                  <div className="truncate text-[10px] text-f1-text-muted">
+                                    {pl.subtitle}
+                                  </div>
+                                </div>
+                                <span className="font-mono text-[10px] text-emerald-700 dark:text-[#1DB954]">
+                                  ▶
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </>
                   ) : (
-                    <a
-                      href="/api/spotify/login"
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#1DB954] px-4 py-2 font-display text-xs font-black tracking-wider text-black uppercase transition-opacity hover:opacity-90"
-                    >
-                      {t.spotify.connectButton}
-                    </a>
+                    <div className="rounded-lg border border-f1-border bg-f1-bg-alt p-3 text-xs">
+                      {session && !session.configured ? (
+                        <p className="leading-relaxed text-f1-text-secondary">
+                          {t.spotify.unconfiguredNotice}
+                        </p>
+                      ) : (
+                        <a
+                          href="/api/spotify/login"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#1DB954] px-4 py-2 font-display text-xs font-black tracking-wider text-black uppercase transition-opacity hover:opacity-90"
+                        >
+                          {t.spotify.connectButton}
+                        </a>
+                      )}
+                    </div>
                   )}
-                </div>
+                </>
               )}
             </div>
           ) : null}
@@ -710,16 +1045,9 @@ export function SpotifyTopRadio() {
           onClick={expand}
           title={t.spotify.expand}
           aria-label={t.spotify.expand}
-          className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#1DB954]/80 bg-f1-carbon text-[#1DB954] shadow-2xl transition-transform hover:scale-105"
+          className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#1DB954]/80 bg-f1-surface text-[#1DB954] shadow-[0_8px_24px_rgba(15,15,25,0.16)] transition-all hover:scale-105 dark:bg-f1-carbon dark:shadow-2xl"
         >
-          <svg
-            className="h-5 w-5"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.58 14.42c-.18.3-.56.39-.86.21-2.36-1.44-5.33-1.77-8.83-.97-.34.08-.68-.13-.76-.47-.08-.34.13-.68.47-.76 3.83-.88 7.11-.5 9.77 1.13.3.18.39.56.21.86zm1.22-2.72c-.23.37-.71.49-1.08.26-2.7-1.66-6.82-2.14-10.01-1.17-.42.13-.86-.11-.99-.53-.13-.42.11-.86.53-.99 3.65-1.11 8.19-.57 11.29 1.34.37.23.49.72.26 1.09zm.11-2.83C14.67 8.95 9.33 8.77 6.24 9.71c-.5.15-1.02-.13-1.17-.63-.15-.5.13-1.02.63-1.17 3.55-1.08 9.45-.87 13.19 1.35.45.27.6.85.33 1.3-.27.44-.86.59-1.31.31z" />
-          </svg>
+          <SpotifyMark className="h-5 w-5" />
           {isPlaying ? (
             <span className="f1-live-dot absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#1DB954]" />
           ) : null}
@@ -727,29 +1055,21 @@ export function SpotifyTopRadio() {
       ) : (
         <div
           className={cn(
-            "flex h-11 items-center justify-between gap-2 rounded-tr-2xl rounded-b-xl rounded-tl-md border bg-f1-carbon/95 px-2.5 text-white shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors",
+            "flex h-11 items-center justify-between gap-2 rounded-tr-2xl rounded-b-xl rounded-tl-md border bg-f1-surface/95 px-2.5 text-f1-text shadow-[0_10px_28px_rgba(15,15,25,0.14)] backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]",
             isPickerOpen || isPlaying
               ? "border-[#1DB954]/85"
-              : "border-f1-carbon-border hover:border-[#1DB954]/60"
+              : "border-f1-border hover:border-[#1DB954]/60 dark:border-f1-carbon-border"
           )}
         >
-          {/* Left: Unified Playlist Selector + Live Playing Item */}
           <button
             type="button"
             onClick={togglePicker}
             aria-expanded={isPickerOpen}
             title={t.spotify.chooseList}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-1 py-1 text-left transition-colors hover:bg-white/5"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-1 py-1 text-left transition-colors hover:bg-f1-bg-alt dark:hover:bg-white/5"
           >
             <span className="relative flex h-5 w-5 shrink-0 items-center justify-center text-[#1DB954]">
-              <svg
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.58 14.42c-.18.3-.56.39-.86.21-2.36-1.44-5.33-1.77-8.83-.97-.34.08-.68-.13-.76-.47-.08-.34.13-.68.47-.76 3.83-.88 7.11-.5 9.77 1.13.3.18.39.56.21.86zm1.22-2.72c-.23.37-.71.49-1.08.26-2.7-1.66-6.82-2.14-10.01-1.17-.42.13-.86-.11-.99-.53-.13-.42.11-.86.53-.99 3.65-1.11 8.19-.57 11.29 1.34.37.23.49.72.26 1.09zm.11-2.83C14.67 8.95 9.33 8.77 6.24 9.71c-.5.15-1.02-.13-1.17-.63-.15-.5.13-1.02.63-1.17 3.55-1.08 9.45-.87 13.19 1.35.45.27.6.85.33 1.3-.27.44-.86.59-1.31.31z" />
-              </svg>
+              <SpotifyMark className="h-4 w-4" />
               {isPlaying ? (
                 <span className="f1-live-dot absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-[#1DB954]" />
               ) : null}
@@ -757,101 +1077,43 @@ export function SpotifyTopRadio() {
 
             <div className="min-w-0 flex-1 leading-tight">
               <div className="flex items-center gap-1.5">
-                <span className="truncate font-display text-xs font-bold text-white">
+                <span className="truncate font-display text-xs font-bold text-f1-text dark:text-white">
                   {displayTitle}
                 </span>
                 {sdkReady ? (
-                  <span className="shrink-0 rounded bg-[#1DB954]/20 px-1 py-0.2 font-mono text-[8px] font-bold text-[#1DB954]">
+                  <span className="shrink-0 rounded bg-[#1DB954]/15 px-1 py-0.2 font-mono text-[8px] font-bold text-emerald-700 dark:bg-[#1DB954]/20 dark:text-[#1DB954]">
                     SDK
                   </span>
                 ) : null}
               </div>
               {displaySubtitle ? (
-                <div className="truncate text-[10px] text-zinc-400">
+                <div className="truncate text-[10px] text-f1-text-muted dark:text-zinc-400">
                   {displaySubtitle}
                 </div>
               ) : null}
             </div>
 
-            <span className="shrink-0 font-mono text-[10px] text-zinc-400">
+            <span className="shrink-0 font-mono text-[10px] text-f1-text-muted dark:text-zinc-400">
               {isPickerOpen ? "▼" : "▲"}
             </span>
           </button>
 
-          {/* Divider */}
-          <span className="h-5 w-px shrink-0 bg-f1-carbon-border" />
+          <span className="h-5 w-px shrink-0 bg-f1-border dark:bg-f1-carbon-border" />
 
-          {/* Center-Right: Prev · Play/Pause (center) · Next */}
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => handleStep(-1)}
-              title="Previous"
-              aria-label="Previous"
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
-              </svg>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleTogglePlay}
-              title={isPlaying ? "Pause" : "Play"}
-              aria-label={isPlaying ? "Pause" : "Play"}
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#1DB954] text-black transition-transform hover:scale-105 active:scale-95"
-            >
-              {isPlaying ? (
-                <svg
-                  className="h-3.5 w-3.5"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
-                </svg>
-              ) : (
-                <svg
-                  className="ml-0.5 h-3.5 w-3.5"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleStep(1)}
-              title="Next"
-              aria-label="Next"
-              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" />
-              </svg>
-            </button>
-
-            {/* Collapse to single floating icon */}
+            <TransportControls
+              variant="bar"
+              isPlaying={isPlaying}
+              onPrev={() => handleStep(-1)}
+              onToggle={handleTogglePlay}
+              onNext={() => handleStep(1)}
+            />
             <button
               type="button"
               onClick={toggleCollapse}
               title={t.spotify.minimize}
               aria-label={t.spotify.minimize}
-              className="ml-0.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+              className="ml-0.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-f1-text-muted transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <span className="font-mono text-sm leading-none">−</span>
             </button>

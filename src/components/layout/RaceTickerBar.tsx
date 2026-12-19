@@ -44,7 +44,7 @@ export function RaceTickerBar() {
     n === null ? "--" : String(n).padStart(2, "0");
 
   return (
-    <div className="border-b border-f1-carbon-border bg-f1-carbon-deep text-zinc-200">
+    <div className="border-b border-f1-border bg-f1-bg-alt text-f1-text-secondary transition-colors dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200">
       <div className="flex w-full items-center justify-between gap-3 px-4 py-1.5 text-xs sm:px-6 lg:px-10">
         <Link
           href={`${ROUTES.races}/${NEXT_SEASON_OPENER.id}`}
@@ -55,19 +55,19 @@ export function RaceTickerBar() {
             {t.ticker.nextGp} · {t.ticker.roundShort}
             {NEXT_SEASON_OPENER.round}
           </span>
-          <span className="truncate font-display font-bold tracking-wide text-white uppercase">
+          <span className="truncate font-display font-bold tracking-wide text-f1-text uppercase dark:text-white">
             {NEXT_SEASON_OPENER.name}
           </span>
-          <span className="hidden font-mono text-[11px] tabular-nums text-zinc-400 md:inline">
+          <span className="hidden font-mono text-[11px] tabular-nums text-f1-text-muted md:inline dark:text-zinc-400">
             {t.ticker.lightsOut}{" "}
-            <span className="rounded bg-f1-carbon px-1.5 py-0.5 font-semibold text-zinc-100">
+            <span className="rounded border border-f1-border bg-f1-surface px-1.5 py-0.5 font-semibold text-f1-text dark:border-transparent dark:bg-f1-carbon dark:text-zinc-100">
               {pad(days)}D : {pad(hours)}H : {pad(minutes)}M : {pad(seconds)}S
             </span>
           </span>
         </Link>
 
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden font-mono text-[11px] font-semibold tracking-wider text-zinc-400 xl:inline">
+          <span className="hidden font-mono text-[11px] font-semibold tracking-wider text-f1-text-muted xl:inline dark:text-zinc-400">
             {CURRENT_F1_SEASON} {t.ticker.season} &rarr; {NEXT_F1_SEASON}
           </span>
           <PwaInstallButton />

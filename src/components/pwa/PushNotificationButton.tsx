@@ -35,10 +35,10 @@ export function PushNotificationButton() {
       title={label}
       aria-label={label}
       className={cn(
-        "relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-f1-carbon-border bg-f1-carbon transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-surface transition-colors disabled:cursor-not-allowed disabled:opacity-50 dark:border-f1-carbon-border dark:bg-f1-carbon",
         isPushSubscribed
-          ? "text-white hover:border-f1-red"
-          : "text-zinc-400 hover:text-white"
+          ? "text-f1-text hover:border-f1-red dark:text-white"
+          : "text-f1-text-muted hover:text-f1-text dark:text-zinc-400 dark:hover:text-white"
       )}
     >
       <svg

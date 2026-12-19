@@ -58,13 +58,13 @@ export interface SdkTrackInfo {
  * Manages Spotify OAuth session, user playlists, and persistent Web Playback SDK
  * across dropdown toggles and route navigations.
  */
-export function useSpotifySdk() {
+export function useSpotifySdk(enabled = true) {
   const playerRef = useRef<SpotifySdkPlayer | null>(null);
   const accessTokenRef = useRef<string | null>(null);
 
   const [session, setSession] = useState<SpotifySessionData | null>(null);
   const [playlists, setPlaylists] = useState<SpotifyEmbedItem[]>([]);
-  const [loadingSession, setLoadingSession] = useState(true);
+  const [hasLoadedSession, setHasLoadedSession] = useState(false);
 
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [sdkIsPlaying, setSdkIsPlaying] = useState(false);
@@ -96,7 +96,8 @@ export function useSpotifySdk() {
   }, []);
 
   const refreshSession = useCallback(async () => {
-    setLoadingSession(true);
+    if (!enabled) return;
+    setHasLoadedSession(false);
     setSdkError(null);
     const result = await fetchSessionPayload();
     if (result) {
@@ -104,10 +105,15 @@ export function useSpotifySdk() {
       accessTokenRef.current = result.data.accessToken;
       setPlaylists(result.nextPlaylists);
     }
-    setLoadingSession(false);
-  }, [fetchSessionPayload]);
+    setHasLoadedSession(true);
+  }, [enabled, fetchSessionPayload]);
 
   useEffect(() => {
+    if (!enabled) {
+      accessTokenRef.current = null;
+      return;
+    }
+
     let active = true;
     void fetchSessionPayload().then((result) => {
       if (!active) return;
@@ -116,19 +122,23 @@ export function useSpotifySdk() {
         accessTokenRef.current = result.data.accessToken;
         setPlaylists(result.nextPlaylists);
       }
-      setLoadingSession(false);
+      setHasLoadedSession(true);
     });
     return () => {
       active = false;
     };
-  }, [fetchSessionPayload]);
+  }, [enabled, fetchSessionPayload]);
 
   // Connect persistent Web Playback SDK for Premium accounts
-  const isPremium = Boolean(session?.connected && session.profile?.isPremium);
-  const accessToken = session?.accessToken ?? null;
+  // Depend on boolean `hasAccessToken` (not the rotating token string) so 1-hour token refreshes
+  // never disconnect an active playback session; `getOAuthToken` always fetches fresh tokens.
+  const isPremium = Boolean(
+    enabled && session?.connected && session.profile?.isPremium
+  );
+  const hasAccessToken = Boolean(enabled && session?.accessToken);
 
   useEffect(() => {
-    if (!isPremium || !accessToken) {
+    if (!enabled || !isPremium || !hasAccessToken) {
       playerRef.current?.disconnect();
       playerRef.current = null;
       return;
@@ -229,7 +239,7 @@ export function useSpotifySdk() {
       playerRef.current = null;
       setDeviceId(null);
     };
-  }, [isPremium, accessToken]);
+  }, [enabled, isPremium, hasAccessToken]);
 
   const setSdkVolume = useCallback(async (nextVolume: number) => {
     const clamped = Math.max(0, Math.min(1, nextVolume));
@@ -254,12 +264,18 @@ export function useSpotifySdk() {
         // Continue to API call
       }
 
-      const isTrack = uri.startsWith("spotify:track:");
-      const body = isTrack ? { uris: [uri] } : { context_uri: uri };
+      const isSingleItem =
+        uri.startsWith("spotify:track:") || uri.startsWith("spotify:episode:");
+      const body = isSingleItem ? { uris: [uri] } : { context_uri: uri };
 
-      const sendPlay = () =>
+      const wait = (ms: number) =>
+        new Promise<void>((resolve) => {
+          window.setTimeout(resolve, ms);
+        });
+
+      const sendPlay = (targetDeviceId: string) =>
         fetch(
-          `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(deviceId)}`,
+          `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(targetDeviceId)}`,
           {
             method: "PUT",
             headers: {
@@ -270,25 +286,82 @@ export function useSpotifySdk() {
           }
         );
 
-      let res = await sendPlay();
-
-      // If device is not yet active in Spotify Connect, transfer playback first and retry
-      if (res.status === 404 || res.status === 403) {
-        await fetch("https://api.spotify.com/v1/me/player", {
+      const transferToDevice = (targetDeviceId: string) =>
+        fetch("https://api.spotify.com/v1/me/player", {
           method: "PUT",
           headers: {
             Authorization: `Bearer ${accessTokenRef.current}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ device_ids: [deviceId], play: false }),
+          body: JSON.stringify({ device_ids: [targetDeviceId], play: false }),
         });
-        res = await sendPlay();
+
+      let targetDeviceId = deviceId;
+      let res = await sendPlay(targetDeviceId);
+
+      // Spotify Connect often needs a transfer + short propagation delay before
+      // a newly registered Web Playback SDK device accepts /me/player/play.
+      if (res.status === 404 || res.status === 403) {
+        await transferToDevice(targetDeviceId);
+        await wait(500);
+        res = await sendPlay(targetDeviceId);
+      }
+
+      // If still 404, query /me/player/devices to find our registered browser device
+      // (or retry once more after propagation delay).
+      if (res.status === 404) {
+        try {
+          const devicesRes = await fetch(
+            "https://api.spotify.com/v1/me/player/devices",
+            {
+              headers: {
+                Authorization: `Bearer ${accessTokenRef.current}`,
+              },
+            }
+          );
+          if (devicesRes.ok) {
+            const devicesData = (await devicesRes.json()) as {
+              devices?: Array<{
+                id?: string;
+                name?: string;
+                is_active?: boolean;
+              }>;
+            };
+            const matched =
+              devicesData.devices?.find(
+                (d) => d.id === targetDeviceId || d.name === "F1 Community Pit-Wall Radio"
+              ) ?? devicesData.devices?.find((d) => d.is_active && d.id);
+            if (matched?.id) {
+              targetDeviceId = matched.id;
+              if (matched.id !== deviceId) {
+                setDeviceId(matched.id);
+              }
+              await transferToDevice(targetDeviceId);
+              await wait(600);
+              res = await sendPlay(targetDeviceId);
+            }
+          }
+        } catch {
+          // Fall through to error handling
+        }
       }
 
       if (res.ok) {
         setSdkIsPlaying(true);
         setSdkError(null);
         return true;
+      }
+
+      // If device is still missing (stale WebSocket after tab sleep/HMR), reconnect SDK
+      if (res.status === 404 && playerRef.current) {
+        setDeviceId(null);
+        playerRef.current.disconnect();
+        void playerRef.current.connect();
+        setSdkError(
+          "Spotify 기기 연결이 만료되어 재연결 중입니다. 잠시 후 재생 버튼을 다시 눌러주세요."
+        );
+        setSdkIsPlaying(false);
+        return false;
       }
 
       try {
@@ -368,13 +441,13 @@ export function useSpotifySdk() {
   }, []);
 
   return {
-    session,
-    playlists,
-    loadingSession,
-    sdkReady: Boolean(isPremium && deviceId),
-    sdkIsPlaying,
-    sdkTrack,
-    sdkError,
+    session: enabled ? session : null,
+    playlists: enabled ? playlists : [],
+    loadingSession: enabled && !hasLoadedSession,
+    sdkReady: Boolean(enabled && isPremium && deviceId),
+    sdkIsPlaying: enabled ? sdkIsPlaying : false,
+    sdkTrack: enabled ? sdkTrack : null,
+    sdkError: enabled ? sdkError : null,
     volume,
     setSdkVolume,
     playUriViaSdk,

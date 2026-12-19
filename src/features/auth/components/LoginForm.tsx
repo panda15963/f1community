@@ -19,6 +19,7 @@ import {
   getRememberedEmail,
   saveRememberedEmail,
 } from "../utils/formatAuthError";
+import { SocialLoginButtons } from "./SocialLoginButtons";
 
 export function LoginForm() {
   const router = useRouter();
@@ -177,6 +178,12 @@ export function LoginForm() {
       <Button type="submit" disabled={submitting} className="w-full uppercase">
         {t.auth.submitLogin}
       </Button>
+
+      <SocialLoginButtons
+        disabled={submitting}
+        nextPath={ROUTES.home}
+        onError={(msg) => setFeedback({ type: "error", text: msg })}
+      />
 
       <p className="text-center text-xs text-f1-text-secondary">
         {t.auth.noAccount}{" "}

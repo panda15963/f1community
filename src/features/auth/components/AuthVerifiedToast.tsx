@@ -11,16 +11,26 @@ import {
   AUTH_VERIFIED_STORAGE_KEY,
 } from "../utils/formatAuthError";
 
+type ToastKind = "verified" | "linked";
+
+const LINKED_NOTICE_PREFIX = "f1-linked-notice-seen:";
+
 export function AuthVerifiedToast() {
   const router = useRouter();
   const { t } = useI18n();
   const { closeAuthModal } = useUiStore();
-  const [visible, setVisible] = useState(false);
+  const [toastKind, setToastKind] = useState<ToastKind | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     let hideTimer: number | null = null;
+
+    const showToast = (kind: ToastKind, durationMs = 5000) => {
+      setToastKind(kind);
+      if (hideTimer) window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => setToastKind(null), durationMs);
+    };
 
     const triggerVerified = () => {
       void getCurrentAuthUser().then((user) => {
@@ -31,17 +41,37 @@ export function AuthVerifiedToast() {
         router.refresh();
       });
 
-      setVisible(true);
-      if (hideTimer) window.clearTimeout(hideTimer);
-      hideTimer = window.setTimeout(() => setVisible(false), 5000);
+      showToast("verified", 5000);
     };
 
-    // 1. Query-string fallback (?auth=verified)
+    const triggerLinkedOnce = () => {
+      void getCurrentAuthUser().then((user) => {
+        if (!user) return;
+        setAuthUser(user);
+        closeAuthModal();
+        router.refresh();
+
+        const providerSig = [...(user.providers ?? [])].sort().join(",");
+        const seenKey = `${LINKED_NOTICE_PREFIX}${user.id}:${providerSig}`;
+        try {
+          if (window.localStorage.getItem(seenKey)) return;
+          window.localStorage.setItem(seenKey, "1");
+        } catch {
+          // Proceed even if localStorage is unavailable
+        }
+        showToast("linked", 5500);
+      });
+    };
+
+    // 1. Query-string triggers (?auth=verified | ?auth=linked)
     const url = new URL(window.location.href);
-    if (url.searchParams.get("auth") === "verified") {
+    const authParam = url.searchParams.get("auth");
+    if (authParam === "verified" || authParam === "linked") {
       url.searchParams.delete("auth");
       window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-      queueMicrotask(triggerVerified);
+      queueMicrotask(
+        authParam === "verified" ? triggerVerified : triggerLinkedOnce
+      );
     }
 
     // 2. BroadcastChannel listener from /auth/verified tab
@@ -74,20 +104,27 @@ export function AuthVerifiedToast() {
     };
   }, [closeAuthModal, router]);
 
-  if (!visible) return null;
+  if (!toastKind) return null;
 
   return (
-    <div className="fixed top-20 right-4 left-4 z-50 mx-auto max-w-md sm:left-auto sm:right-6">
-      <div className="flex items-center justify-between gap-3 rounded-tr-xl rounded-b-lg rounded-tl-sm border border-emerald-500/40 bg-f1-carbon px-4 py-3 text-xs font-semibold text-white shadow-2xl">
+    <div
+      role="status"
+      className="fixed top-20 right-4 left-4 z-50 mx-auto max-w-md sm:left-auto sm:right-6"
+    >
+      <div className="flex items-center justify-between gap-3 rounded-tr-xl rounded-b-lg rounded-tl-sm border border-emerald-500/40 bg-f1-surface px-4 py-3 text-xs font-semibold text-f1-text shadow-xl transition-colors dark:bg-f1-carbon dark:text-white dark:shadow-2xl">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
-          <span>{t.auth.verifiedBanner}</span>
+          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+          <span>
+            {toastKind === "linked"
+              ? t.auth.accountLinkedBanner
+              : t.auth.verifiedBanner}
+          </span>
         </div>
         <button
           type="button"
-          onClick={() => setVisible(false)}
+          onClick={() => setToastKind(null)}
           aria-label={t.auth.closeModal}
-          className="cursor-pointer text-zinc-400 hover:text-white"
+          className="cursor-pointer text-f1-text-muted hover:text-f1-text dark:text-zinc-400 dark:hover:text-white"
         >
           ✕
         </button>

@@ -146,6 +146,11 @@ export async function signOutAuth() {
   if (!result.error) {
     clearSessionActivity();
     setAuthSnapshot({ user: null, isLoading: false });
+    if (typeof window !== "undefined") {
+      void fetch("/api/spotify/session", { method: "DELETE" }).catch(() => {
+        // Ignore Spotify disconnect errors during sign-out
+      });
+    }
   }
   return result;
 }

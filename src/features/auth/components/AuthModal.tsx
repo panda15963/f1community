@@ -39,6 +39,7 @@ import {
   getRememberedEmail,
   saveRememberedEmail,
 } from "../utils/formatAuthError";
+import { SocialLoginButtons } from "./SocialLoginButtons";
 
 type NicknameStatus = "idle" | "checking" | "available" | "taken";
 
@@ -312,7 +313,8 @@ export function AuthModal() {
       setIsSubmitting(false);
 
       if (result.error) {
-        setFeedback({ type: "error", text: result.error });
+        const formatted = formatAuthError(result.error, t.auth);
+        setFeedback({ type: "error", text: formatted.text });
         return;
       }
 
@@ -368,19 +370,19 @@ export function AuthModal() {
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Carbon Black F1 Modal Header */}
-        <div className="border-b-2 border-f1-red bg-f1-carbon px-5 py-4 text-white">
+        {/* Adaptive F1 Modal Header */}
+        <div className="border-b-2 border-f1-red bg-f1-bg-alt px-5 py-4 text-f1-text transition-colors dark:bg-f1-carbon dark:text-white">
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5">
-                <F1Logo variant="onDark" className="h-4.5" />
-                <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-zinc-400 uppercase">
+                <F1Logo variant="adaptive" className="h-4.5" />
+                <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-f1-text-muted uppercase dark:text-zinc-400">
                   {t.auth.eyebrow}
                 </span>
               </div>
               <h2
                 id="auth-modal-title"
-                className="mt-1.5 font-display text-lg font-black tracking-tight text-white"
+                className="mt-1.5 font-display text-lg font-black tracking-tight text-f1-text dark:text-white"
               >
                 {pendingVerifyEmail
                   ? t.auth.verifyTitle
@@ -390,7 +392,7 @@ export function AuthModal() {
                       ? t.auth.signupTab
                       : t.auth.forgotTitle}
               </h2>
-              <p className="mt-0.5 text-xs text-zinc-400">
+              <p className="mt-0.5 text-xs text-f1-text-secondary dark:text-zinc-400">
                 {pendingVerifyEmail
                   ? t.auth.verifySubtitle
                   : authModalMode === "login"
@@ -405,7 +407,7 @@ export function AuthModal() {
               type="button"
               onClick={closeAuthModal}
               aria-label={t.auth.closeModal}
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-f1-carbon-border text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-f1-border text-f1-text-muted transition-colors hover:bg-f1-chip hover:text-f1-text dark:border-f1-carbon-border dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <svg
                 className="h-4 w-4"
@@ -421,7 +423,7 @@ export function AuthModal() {
 
           {/* Login / Signup Mode Switcher */}
           {!pendingVerifyEmail && authModalMode !== "forgot" ? (
-            <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-f1-carbon-border bg-f1-carbon-deep p-1 font-display text-xs font-bold uppercase">
+            <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-f1-border bg-f1-surface p-1 font-display text-xs font-bold uppercase dark:border-f1-carbon-border dark:bg-f1-carbon-deep">
               <button
                 type="button"
                 onClick={() => switchMode("login")}
@@ -429,7 +431,7 @@ export function AuthModal() {
                   "cursor-pointer rounded-md py-1.5 tracking-wider transition-colors",
                   authModalMode === "login"
                     ? "bg-f1-red text-white"
-                    : "text-zinc-400 hover:text-white"
+                    : "text-f1-text-muted hover:text-f1-text dark:text-zinc-400 dark:hover:text-white"
                 )}
               >
                 {t.auth.loginTab}
@@ -441,7 +443,7 @@ export function AuthModal() {
                   "cursor-pointer rounded-md py-1.5 tracking-wider transition-colors",
                   authModalMode === "signup"
                     ? "bg-f1-red text-white"
-                    : "text-zinc-400 hover:text-white"
+                    : "text-f1-text-muted hover:text-f1-text dark:text-zinc-400 dark:hover:text-white"
                 )}
               >
                 {t.auth.signupTab}
@@ -866,6 +868,13 @@ export function AuthModal() {
                   ? t.auth.submitSignup
                   : t.auth.submitForgot}
             </Button>
+
+            {authModalMode !== "forgot" ? (
+              <SocialLoginButtons
+                disabled={isSubmitting}
+                onError={(msg) => setFeedback({ type: "error", text: msg })}
+              />
+            ) : null}
 
             <div className="border-t border-f1-border pt-3 text-center text-xs text-f1-text-secondary">
               {authModalMode === "login" ? (

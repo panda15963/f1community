@@ -11,13 +11,21 @@ interface F1LogoProps {
  * All diagonal cuts follow an exact 45-degree angle with uniform negative-space gaps.
  */
 export function F1Logo({ className, variant = "onDark" }: F1LogoProps) {
+  const hasHeight = Boolean(className && /\bh-/.test(className));
+  const hasWidth = Boolean(className && /\bw-/.test(className));
+
   return (
     <svg
       viewBox="0 0 120 30"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className={cn("h-6 w-auto shrink-0", className)}
+      className={cn(
+        "shrink-0",
+        !hasHeight && "h-6",
+        !hasWidth && "w-auto",
+        className
+      )}
     >
       {/* Upper sweeping F ribbon */}
       <path

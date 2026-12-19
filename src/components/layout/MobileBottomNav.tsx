@@ -69,7 +69,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={t.nav.mainMenuLabel}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-f1-carbon-border bg-f1-carbon/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-f1-border bg-f1-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors md:hidden dark:border-f1-carbon-border dark:bg-f1-carbon/95"
     >
       <div className="grid h-16 grid-cols-5">
         {items.map((item) => {
@@ -83,7 +83,9 @@ export function MobileBottomNav() {
               href={item.href}
               className={cn(
                 "relative flex flex-col items-center justify-center gap-1 transition-colors",
-                isActive ? "text-white" : "text-zinc-400 active:text-white"
+                isActive
+                  ? "text-f1-text dark:text-white"
+                  : "text-f1-text-muted active:text-f1-text dark:text-zinc-400 dark:active:text-white"
               )}
             >
               <span
@@ -92,7 +94,11 @@ export function MobileBottomNav() {
                   isActive ? "bg-f1-red opacity-100" : "opacity-0"
                 )}
               />
-              <span className={cn(isActive ? "text-f1-red" : "text-zinc-400")}>
+              <span
+                className={cn(
+                  isActive ? "text-f1-red" : "text-f1-text-muted dark:text-zinc-400"
+                )}
+              >
                 {item.icon}
               </span>
               <span className="font-display text-[10px] font-bold tracking-wide uppercase">

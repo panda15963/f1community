@@ -205,7 +205,7 @@ export function SessionIdleGuard() {
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
       >
         <div className="w-full max-w-sm overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border bg-f1-surface shadow-2xl">
-          <div className="border-b-2 border-f1-red bg-f1-carbon px-5 py-3.5 text-white">
+          <div className="border-b-2 border-f1-red bg-f1-bg-alt px-5 py-3.5 text-f1-text transition-colors dark:bg-f1-carbon dark:text-white">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="f1-live-dot h-2 w-2 rounded-full bg-f1-red" />
@@ -261,14 +261,14 @@ export function SessionIdleGuard() {
         role="status"
         className="fixed top-20 right-4 left-4 z-50 mx-auto max-w-md sm:left-auto sm:right-6"
       >
-        <div className="rounded-tr-xl rounded-b-lg rounded-tl-sm border border-f1-red/50 bg-f1-carbon p-4 text-white shadow-2xl">
+        <div className="rounded-tr-xl rounded-b-lg rounded-tl-sm border border-f1-red/50 bg-f1-surface p-4 text-f1-text shadow-xl transition-colors dark:bg-f1-carbon dark:text-white dark:shadow-2xl">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2 font-display text-xs font-black tracking-wide text-f1-red uppercase">
                 <span className="h-2 w-2 rounded-full bg-f1-red" />
                 {t.auth.idleExpiredTitle}
               </div>
-              <p className="text-xs leading-relaxed text-zinc-300">
+              <p className="text-xs leading-relaxed text-f1-text-secondary dark:text-zinc-300">
                 {t.auth.idleExpiredBody}
               </p>
             </div>
@@ -276,7 +276,7 @@ export function SessionIdleGuard() {
               type="button"
               onClick={() => setExpiredNotice(false)}
               aria-label={t.auth.closeModal}
-              className="cursor-pointer text-zinc-400 hover:text-white"
+              className="cursor-pointer text-f1-text-muted hover:text-f1-text dark:text-zinc-400 dark:hover:text-white"
             >
               ✕
             </button>

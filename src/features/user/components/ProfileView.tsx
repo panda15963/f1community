@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils/cn";
 import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
+import { AccountSecurityCard } from "./AccountSecurityCard";
 
 interface ProfileViewProps {
   teams: Team[];
@@ -223,8 +224,8 @@ export function ProfileView({ teams }: ProfileViewProps) {
           </Card>
         </div>
 
-        {/* Team Flair Selector Grid */}
-        <div className="lg:col-span-8">
+        {/* Team Flair Selector Grid + Connected Login Methods */}
+        <div className="space-y-6 lg:col-span-8">
           <Card variant="default" className="p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-f1-border pb-4">
               <div>
@@ -296,6 +297,10 @@ export function ProfileView({ teams }: ProfileViewProps) {
               })}
             </div>
           </Card>
+
+          {isAuthenticated && user ? (
+            <AccountSecurityCard user={user} onUserUpdated={setUser} />
+          ) : null}
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
+  const flow = searchParams.get("flow");
   const next = searchParams.get("next") ?? "/";
   const safeNext = next.startsWith("/") ? next : "/";
 
@@ -15,12 +16,21 @@ export async function GET(request: Request) {
     const supabase = await createSupabaseServerClient();
 
     if (code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
       if (!error) {
-        // For standard email confirmation (next === "/"), route to /auth/verified
-        // so it notifies the original tab and attempts to close the extra tab.
-        const destPath = safeNext === "/" ? "/auth/verified" : safeNext;
-        return NextResponse.redirect(new URL(destPath, origin));
+        // OAuth logins return straight to the target page; email confirmation routes to /auth/verified
+        const destPath =
+          flow === "oauth"
+            ? safeNext
+            : safeNext === "/"
+              ? "/auth/verified"
+              : safeNext;
+        const destUrl = new URL(destPath, origin);
+        const linkedCount = data.user?.identities?.length ?? 0;
+        if (flow === "oauth" && linkedCount >= 2) {
+          destUrl.searchParams.set("auth", "linked");
+        }
+        return NextResponse.redirect(destUrl);
       }
     }
 

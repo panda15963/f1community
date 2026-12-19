@@ -28,6 +28,8 @@ import {
 } from "../services/authService";
 import { uploadAvatarFile } from "../services/avatarService";
 import { checkLeakedPassword } from "../services/passwordLeakCheck";
+import { formatAuthError } from "../utils/formatAuthError";
+import { SocialLoginButtons } from "./SocialLoginButtons";
 
 type NicknameStatus = "idle" | "checking" | "available" | "taken";
 
@@ -165,7 +167,8 @@ export function SignupForm() {
     setSubmitting(false);
 
     if (result.error) {
-      setFeedback({ type: "error", text: result.error });
+      const formatted = formatAuthError(result.error, t.auth);
+      setFeedback({ type: "error", text: formatted.text });
       return;
     }
 
@@ -447,6 +450,12 @@ export function SignupForm() {
       <Button type="submit" disabled={submitting} className="w-full uppercase">
         {t.auth.submitSignup}
       </Button>
+
+      <SocialLoginButtons
+        disabled={submitting}
+        nextPath={ROUTES.home}
+        onError={(msg) => setFeedback({ type: "error", text: msg })}
+      />
 
       <p className="text-center text-xs text-f1-text-secondary">
         {t.auth.hasAccount}{" "}

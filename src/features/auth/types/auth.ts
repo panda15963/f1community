@@ -10,6 +10,7 @@ export interface AuthUser {
   role: "user" | "admin";
   plan?: MembershipPlanId;
   billingCycle?: BillingCycle;
+  providers?: string[];
 }
 
 export interface LoginInput {

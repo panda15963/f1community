@@ -16,11 +16,18 @@ import type {
 const MISSING_ENV_ERROR =
   "Supabase environment variables are not configured yet. Copy .env.example to .env.local and add your Supabase URL and key.";
 
+export type SocialOAuthProvider = "google" | "kakao";
+
 export function mapSupabaseUser(user: User): AuthUser {
   const metadata = user.user_metadata as
     | {
         nickname?: string;
+        full_name?: string;
+        name?: string;
+        preferred_username?: string;
+        user_name?: string;
         avatar_url?: string;
+        picture?: string;
         favorite_team_id?: string;
         role?: AuthUser["role"];
         plan?: MembershipPlanId;
@@ -28,17 +35,85 @@ export function mapSupabaseUser(user: User): AuthUser {
       }
     | undefined;
   const fallbackName = user.email?.split("@")[0] ?? "Driver";
+  const resolvedNickname =
+    metadata?.nickname?.trim() ||
+    metadata?.full_name?.trim() ||
+    metadata?.name?.trim() ||
+    metadata?.preferred_username?.trim() ||
+    metadata?.user_name?.trim() ||
+    fallbackName;
+  const resolvedAvatar =
+    metadata?.avatar_url?.trim() ||
+    metadata?.picture?.trim() ||
+    DEFAULT_AVATAR_URL;
+
+  const identityProviders = Array.isArray(user.identities)
+    ? user.identities
+        .map((identity) => identity.provider)
+        .filter((p): p is string => Boolean(p))
+    : [];
+  const metaProviders = Array.isArray(
+    (user.app_metadata as { providers?: unknown } | undefined)?.providers
+  )
+    ? (
+        (user.app_metadata as { providers?: string[] }).providers ?? []
+      ).filter(Boolean)
+    : [];
+  const providers = Array.from(
+    new Set([...identityProviders, ...metaProviders])
+  );
 
   return {
     id: user.id,
     email: user.email ?? "",
-    nickname: metadata?.nickname?.trim() || fallbackName,
-    avatarUrl: metadata?.avatar_url?.trim() || DEFAULT_AVATAR_URL,
+    nickname: resolvedNickname,
+    avatarUrl: resolvedAvatar,
     favoriteTeamId: metadata?.favorite_team_id,
     role: metadata?.role ?? "user",
     plan: metadata?.plan ?? "free",
     billingCycle: metadata?.plan_billing_cycle ?? "monthly",
+    providers,
   };
+}
+
+function buildOAuthOptions(provider: SocialOAuthProvider, nextPath: string) {
+  const safeNext = nextPath.startsWith("/") ? nextPath : "/";
+  const redirectTo =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/auth/callback?flow=oauth&next=${encodeURIComponent(safeNext)}`
+      : undefined;
+  return {
+    redirectTo,
+    ...(provider === "google"
+      ? { queryParams: { prompt: "select_account" } }
+      : {}),
+  };
+}
+
+export async function linkOAuthProvider(
+  provider: SocialOAuthProvider,
+  nextPath = "/profile"
+): Promise<ActionResult<null>> {
+  if (!hasSupabaseEnv()) return { error: MISSING_ENV_ERROR };
+  const supabase = createSupabaseBrowserClient();
+  const { error } = await supabase.auth.linkIdentity({
+    provider,
+    options: buildOAuthOptions(provider, nextPath),
+  });
+  return error ? { error: error.message } : { data: null };
+}
+
+export async function signInWithOAuthProvider(
+  provider: SocialOAuthProvider,
+  nextPath = "/"
+): Promise<ActionResult<null>> {
+  if (!hasSupabaseEnv()) return { error: MISSING_ENV_ERROR };
+  const supabase = createSupabaseBrowserClient();
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: buildOAuthOptions(provider, nextPath),
+  });
+  return error ? { error: error.message } : { data: null };
 }
 
 export async function checkNicknameAvailable(
@@ -196,7 +271,7 @@ export async function signUpWithEmail(
     data.user.identities.length === 0
   ) {
     return {
-      error: "This email is already registered. Please sign in or reset your password.",
+      error: "already_registered",
     };
   }
 

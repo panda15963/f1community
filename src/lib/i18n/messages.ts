@@ -91,10 +91,15 @@ export interface Messages {
     submitReset: string;
     resetSuccess: string;
     rememberEmail: string;
+    orContinueWith: string;
+    continueWithGoogle: string;
+    continueWithKakao: string;
     errorInvalidCredentials: string;
     errorEmailNotConfirmed: string;
+    errorAlreadyRegistered: string;
     errorRateLimit: string;
     verifiedBanner: string;
+    accountLinkedBanner: string;
     signedInAs: string;
     otpLabel: string;
     otpPlaceholder: string;
@@ -306,6 +311,15 @@ export interface Messages {
     saved: string;
     signInPrompt: string;
     guestNotice: string;
+    linkedAccountsTitle: string;
+    linkedAccountsSubtitle: string;
+    connectedBadge: string;
+    notConnectedBadge: string;
+    linkAccountButton: string;
+    passwordSectionTitle: string;
+    passwordSectionHint: string;
+    setPasswordButton: string;
+    passwordSaved: string;
   };
   predictions: {
     eyebrow: string;
@@ -407,6 +421,17 @@ export interface Messages {
     chooseList: string;
     audioUnlockHint: string;
     volumeLabel: string;
+    filterAll: string;
+    filterTracks: string;
+    filterPlaylists: string;
+    filterPodcasts: string;
+    searchPlaceholder: string;
+    loadMore: string;
+    loadingMore: string;
+    noResults: string;
+    signInRequiredTitle: string;
+    signInRequiredBody: string;
+    signInButton: string;
   };
   pricing: {
     eyebrow: string;
@@ -528,11 +553,18 @@ export const messages: Record<Locale, Messages> = {
       newPasswordLabel: "New Password",
       submitReset: "Update Password",
       resetSuccess: "Password updated! You can now sign in with your new password.",
-      rememberEmail: "Remember my email",
+      rememberEmail: "Remember my email (30 days)",
+      orContinueWith: "OR CONTINUE WITH",
+      continueWithGoogle: "Continue with Google",
+      continueWithKakao: "Continue with Kakao",
       errorInvalidCredentials: "Incorrect email or password. Please try again.",
       errorEmailNotConfirmed: "Your email is not verified yet. Check your inbox or resend the link below.",
+      errorAlreadyRegistered:
+        "This email is already registered. Sign in with Google/social login, or use 'Forgot password' to set an email password for the same account.",
       errorRateLimit: "Too many attempts. Please wait a moment and try again.",
       verifiedBanner: "Email verified! Welcome to the F1 Community Paddock.",
+      accountLinkedBanner:
+        "Your existing account and social login have been linked into one account.",
       signedInAs: "Signed in as",
       otpLabel: "6-Digit Verification Code",
       otpPlaceholder: "Enter 6-digit code from email",
@@ -758,6 +790,17 @@ export const messages: Record<Locale, Messages> = {
       saved: "Profile & Team Flair saved!",
       signInPrompt: "Sign in to sync your flair across devices",
       guestNotice: "Guest preview mode — your Team Flair is saved locally on this device.",
+      linkedAccountsTitle: "Connected Login Methods",
+      linkedAccountsSubtitle:
+        "Link social accounts or set an email password so you can sign in to this same account using any method.",
+      connectedBadge: "CONNECTED",
+      notConnectedBadge: "NOT LINKED",
+      linkAccountButton: "Link",
+      passwordSectionTitle: "Set / Update Email Password",
+      passwordSectionHint:
+        "If you signed up via Google/Kakao, setting a password here lets you sign in with email & password too.",
+      setPasswordButton: "Save Password",
+      passwordSaved: "Email password updated! You can now sign in with email & password as well.",
     },
     predictions: {
       eyebrow: "RACE WEEKEND GAME",
@@ -865,6 +908,18 @@ export const messages: Record<Locale, Messages> = {
       audioUnlockHint:
         "Click ▶ inside the Spotify player once to unlock browser audio.",
       volumeLabel: "Volume",
+      filterAll: "All",
+      filterTracks: "Tracks",
+      filterPlaylists: "Playlists",
+      filterPodcasts: "Podcasts",
+      searchPlaceholder: "Search F1 tracks, playlists, podcasts...",
+      loadMore: "Load More",
+      loadingMore: "Loading...",
+      noResults: "No matching F1 audio found.",
+      signInRequiredTitle: "Sign in to enable My Spotify",
+      signInRequiredBody:
+        "Sign in to your F1 Community account to automatically sync your Spotify playlists and Web Playback SDK.",
+      signInButton: "Sign In",
     },
     pricing: {
       eyebrow: "PADDOCK PASS MEMBERSHIP",
@@ -992,11 +1047,18 @@ export const messages: Record<Locale, Messages> = {
       newPasswordLabel: "새 비밀번호",
       submitReset: "비밀번호 변경",
       resetSuccess: "비밀번호가 변경되었습니다! 새 비밀번호로 로그인해 주세요.",
-      rememberEmail: "이메일 기억하기",
+      rememberEmail: "이메일 기억하기 (30일)",
+      orContinueWith: "또는 소셜 계정으로 계속하기",
+      continueWithGoogle: "Google로 계속하기",
+      continueWithKakao: "카카오로 계속하기",
       errorInvalidCredentials: "이메일 또는 비밀번호가 올바르지 않습니다.",
       errorEmailNotConfirmed: "이메일 인증이 아직 완료되지 않았습니다. 메일함을 확인하거나 아래에서 재발송해 주세요.",
+      errorAlreadyRegistered:
+        "이미 가입된 이메일입니다. Google/카카오 소셜 로그인을 이용하거나, 이메일 비밀번호 로그인을 원하시면 '비밀번호 찾기'에서 비밀번호를 설정해 같은 계정으로 통합해 주세요.",
       errorRateLimit: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
       verifiedBanner: "이메일 인증이 완료되었습니다! F1 Community 패독에 오신 것을 환영합니다.",
+      accountLinkedBanner:
+        "기존 계정과 소셜 로그인이 하나의 계정으로 안전하게 연결되었습니다.",
       signedInAs: "로그인 계정",
       otpLabel: "6자리 이메일 인증 코드",
       otpPlaceholder: "메일에 적힌 6자리 숫자 입력",
@@ -1222,6 +1284,17 @@ export const messages: Record<Locale, Messages> = {
       saved: "프로필과 팀 플레어가 저장되었습니다!",
       signInPrompt: "로그인하면 모든 기기에서 팀 플레어가 동기화됩니다",
       guestNotice: "게스트 미리보기 모드 — 선택한 팀 플레어가 현재 기기에 저장됩니다.",
+      linkedAccountsTitle: "연결된 로그인 수단",
+      linkedAccountsSubtitle:
+        "소셜 계정을 연결하거나 이메일 비밀번호를 설정하면 하나의 계정으로 여러 로그인 방식을 함께 쓸 수 있습니다.",
+      connectedBadge: "연결됨",
+      notConnectedBadge: "미연결",
+      linkAccountButton: "연결하기",
+      passwordSectionTitle: "이메일 비밀번호 설정 / 변경",
+      passwordSectionHint:
+        "Google·카카오로 가입했더라도 여기서 비밀번호를 설정하면 같은 계정으로 이메일 로그인도 가능합니다.",
+      setPasswordButton: "비밀번호 저장",
+      passwordSaved: "비밀번호가 저장되었습니다! 이제 이메일 로그인도 함께 이용할 수 있습니다.",
     },
     predictions: {
       eyebrow: "레이스 위켄드 미니게임",
@@ -1329,6 +1402,18 @@ export const messages: Record<Locale, Messages> = {
       audioUnlockHint:
         "브라우저 소리 정책상 최초 1회 아래 Spotify ▶ 버튼을 직접 눌러주세요.",
       volumeLabel: "볼륨",
+      filterAll: "전체",
+      filterTracks: "트랙",
+      filterPlaylists: "플레이리스트",
+      filterPodcasts: "팟캐스트",
+      searchPlaceholder: "F1 곡, 플레이리스트, 팟캐스트 검색...",
+      loadMore: "더 불러오기",
+      loadingMore: "불러오는 중...",
+      noResults: "검색된 F1 오디오가 없습니다.",
+      signInRequiredTitle: "로그인 후 내 Spotify 이용 가능",
+      signInRequiredBody:
+        "F1 Community에 로그인하면 내 Spotify 플레이리스트와 Web Playback SDK가 자동으로 연결됩니다.",
+      signInButton: "로그인하기",
     },
     pricing: {
       eyebrow: "패독 패스 멤버십",

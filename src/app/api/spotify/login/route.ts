@@ -1,6 +1,9 @@
-import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { env, hasSpotifyEnv } from "@/config/env";
+import {
+  createSignedSpotifyState,
+  getRequestOrigin,
+} from "@/lib/spotify/oauthState";
 
 const SPOTIFY_SCOPES = [
   "user-read-private",
@@ -13,15 +16,19 @@ const SPOTIFY_SCOPES = [
 ].join(" ");
 
 export async function GET(request: Request) {
-  const { origin } = new URL(request.url);
+  const origin = getRequestOrigin(request);
 
   if (!hasSpotifyEnv()) {
     return NextResponse.redirect(`${origin}/?spotify=unconfigured`);
   }
 
-  const state = randomBytes(16).toString("hex");
   const redirectUri =
     env.spotifyRedirectUri || `${origin}/api/spotify/callback`;
+
+  const { state, nonce } = createSignedSpotifyState(
+    origin,
+    env.spotifyClientSecret
+  );
 
   const params = new URLSearchParams({
     response_type: "code",
@@ -36,7 +43,7 @@ export async function GET(request: Request) {
     `https://accounts.spotify.com/authorize?${params.toString()}`
   );
 
-  response.cookies.set("f1_spotify_oauth_state", state, {
+  response.cookies.set("f1_spotify_oauth_state", nonce, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
