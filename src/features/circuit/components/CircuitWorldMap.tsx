@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { getCircuitTrackPath } from "../constants/trackPaths";
 import type { Circuit } from "../types/circuit";
+import { InteractiveCircuitMap } from "./InteractiveCircuitMap";
 
 interface CircuitWorldMapProps {
   circuits: Circuit[];
@@ -145,7 +146,6 @@ export function CircuitWorldMap({
   const labelSize = isEuropeZoom ? 4.4 : 11;
 
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${activeCircuit.latitude},${activeCircuit.longitude}`;
-  const googleEmbedUrl = `https://maps.google.com/maps?q=${activeCircuit.latitude},${activeCircuit.longitude}&hl=${locale}&z=15&t=${googleMapType}&output=embed`;
   const raceDistance = (activeCircuit.lengthKm * activeCircuit.laps).toFixed(1);
 
   return (
@@ -239,14 +239,12 @@ export function CircuitWorldMap({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="relative min-h-[360px] overflow-hidden rounded-xl border border-f1-border bg-f1-carbon-deep sm:min-h-[440px] lg:col-span-8">
           {viewMode === "google" ? (
-            <iframe
-              key={`${activeCircuit.id}-${googleMapType}-${locale}`}
-              src={googleEmbedUrl}
-              title={`${activeCircuit.name} — Google Maps`}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              allowFullScreen
-              className="h-full min-h-[360px] w-full border-0 sm:min-h-[440px]"
+            <InteractiveCircuitMap
+              circuits={mappedCircuits}
+              activeCircuit={activeCircuit}
+              mapType={googleMapType}
+              locale={locale}
+              onSelectCircuit={onSelectCircuit}
             />
           ) : (
             <svg

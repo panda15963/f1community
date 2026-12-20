@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isOwnerAdminEmail } from "@/config/admin";
 import { hasSupabaseEnv } from "@/config/env";
 import type { MembershipPlanId } from "@/features/auth/types/auth";
+import type { PaymentOrderRow } from "@/features/payments/constants/plans";
 import type { RaceStatus } from "@/features/race/types/race";
+import { writeAuditLog, type AuditLogRow } from "@/lib/audit/writeAuditLog";
 import {
   SEED_DRIVERS,
   SEED_POSTS,
@@ -17,6 +19,8 @@ import type { Database } from "@/types/database";
 export interface AdminDashboardStats {
   totalUsers: number;
   paidUsers: number;
+  totalRevenueKrw: number;
+  completedPayments: number;
   totalPosts: number;
   totalComments: number;
   totalChatMessages: number;
@@ -81,12 +85,16 @@ export interface AdminConsoleBundle {
   comments: AdminCommentRow[];
   chatMessages: AdminChatRow[];
   predictions: AdminPredictionRow[];
+  payments: PaymentOrderRow[];
+  auditLogs: AuditLogRow[];
 }
 
 export const EMPTY_ADMIN_BUNDLE: AdminConsoleBundle = {
   stats: {
     totalUsers: 0,
     paidUsers: 0,
+    totalRevenueKrw: 0,
+    completedPayments: 0,
     totalPosts: 0,
     totalComments: 0,
     totalChatMessages: 0,
@@ -100,6 +108,8 @@ export const EMPTY_ADMIN_BUNDLE: AdminConsoleBundle = {
   comments: [],
   chatMessages: [],
   predictions: [],
+  payments: [],
+  auditLogs: [],
 };
 
 export function calculatePredictionPoints(
@@ -131,6 +141,8 @@ export async function getAdminConsoleBundle(
       stats: {
         totalUsers: 0,
         paidUsers: 0,
+        totalRevenueKrw: 0,
+        completedPayments: 0,
         totalPosts: SEED_POSTS.length,
         totalComments: 0,
         totalChatMessages: 0,
@@ -144,6 +156,8 @@ export async function getAdminConsoleBundle(
       comments: [],
       chatMessages: [],
       predictions: [],
+      payments: [],
+      auditLogs: [],
     };
   }
 
@@ -153,6 +167,8 @@ export async function getAdminConsoleBundle(
     commentsRes,
     chatRes,
     predictionsRes,
+    paymentsRes,
+    auditLogsRes,
     pushCount,
     racesCount,
     driversCount,
@@ -183,6 +199,16 @@ export async function getAdminConsoleBundle(
       )
       .order("points_awarded", { ascending: false })
       .limit(200),
+    supabase
+      .from("payment_orders")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(80),
+    supabase
+      .from("audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100),
     supabase
       .from("push_subscriptions")
       .select("*", { count: "exact", head: true }),
@@ -233,10 +259,50 @@ export async function getAdminConsoleBundle(
     })
   );
 
+  const payments: PaymentOrderRow[] = (paymentsRes.data ?? []).map((row) => ({
+    id: row.id,
+    orderId: row.order_id,
+    userId: row.user_id,
+    userEmail: row.user_email,
+    userNickname: row.user_nickname,
+    plan: row.plan,
+    billingCycle: row.billing_cycle,
+    orderName: row.order_name,
+    amount: row.amount,
+    currency: row.currency,
+    status: row.status,
+    paymentKey: row.payment_key,
+    method: row.method,
+    receiptUrl: row.receipt_url,
+    cancelReason: row.cancel_reason,
+    approvedAt: row.approved_at,
+    canceledAt: row.canceled_at,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+  }));
+
+  const auditLogs: AuditLogRow[] = (auditLogsRes.data ?? []).map((row) => ({
+    id: row.id,
+    category: row.category,
+    level: row.level,
+    action: row.action,
+    actorId: row.actor_id,
+    actorEmail: row.actor_email,
+    targetId: row.target_id,
+    summary: row.summary,
+    metadata: row.metadata,
+    createdAt: row.created_at,
+  }));
+
+  const donePayments = payments.filter((p) => p.status === "DONE");
+  const totalRevenueKrw = donePayments.reduce((acc, p) => acc + p.amount, 0);
+
   return {
     stats: {
       totalUsers: members.length,
       paidUsers: members.filter((m) => m.plan !== "free").length,
+      totalRevenueKrw,
+      completedPayments: donePayments.length,
       totalPosts: postsCount.count ?? SEED_POSTS.length,
       totalComments: comments.length,
       totalChatMessages: chatMessages.length,
@@ -250,6 +316,8 @@ export async function getAdminConsoleBundle(
     comments,
     chatMessages,
     predictions,
+    payments,
+    auditLogs,
   };
 }
 
@@ -273,23 +341,44 @@ export async function togglePostPin(
   nextPinned: boolean
 ): Promise<ActionResult> {
   if (!hasSupabaseEnv()) return {};
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const { error } = await supabase
     .from("posts")
     .update({ is_pinned: nextPinned })
     .eq("id", postId);
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  await writeAuditLog(supabase, {
+    category: "moderation",
+    action: nextPinned ? "post.pinned" : "post.unpinned",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: postId,
+    summary: nextPinned ? `게시글 공지 고정 (${postId})` : `게시글 고정 해제 (${postId})`,
+  });
+  return {};
 }
 
 export async function adminDeletePost(postId: string): Promise<ActionResult> {
   if (!hasSupabaseEnv()) return {};
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const { error } = await supabase.from("posts").delete().eq("id", postId);
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  await writeAuditLog(supabase, {
+    category: "moderation",
+    level: "warn",
+    action: "post.deleted",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: postId,
+    summary: `관리자 게시글 삭제 (${postId})`,
+  });
+  return {};
 }
 
 export async function adminCreateNoticePost(
@@ -321,6 +410,15 @@ export async function adminCreateNoticePost(
     .single();
 
   if (error || !data) return { error: error?.message ?? "Failed to post notice." };
+
+  await writeAuditLog(supabase, {
+    category: "moderation",
+    action: "post.notice_created",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: data.id,
+    summary: `고정 공지 등록: ${cleanTitle}`,
+  });
   return { data: { id: data.id } };
 }
 
@@ -328,25 +426,47 @@ export async function adminDeleteComment(
   commentId: string
 ): Promise<ActionResult> {
   if (!hasSupabaseEnv()) return {};
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const { error } = await supabase.from("comments").delete().eq("id", commentId);
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  await writeAuditLog(supabase, {
+    category: "moderation",
+    level: "warn",
+    action: "comment.deleted",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: commentId,
+    summary: `관리자 댓글 삭제 (${commentId})`,
+  });
+  return {};
 }
 
 export async function adminDeleteChatMessage(
   messageId: string
 ): Promise<ActionResult> {
   if (!hasSupabaseEnv()) return {};
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const { error } = await supabase
     .from("live_chat_messages")
     .delete()
     .eq("id", messageId);
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  await writeAuditLog(supabase, {
+    category: "moderation",
+    level: "warn",
+    action: "chat.deleted",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: messageId,
+    summary: `관리자 라이브 채팅 메시지 삭제 (${messageId})`,
+  });
+  return {};
 }
 
 export async function adminUpdateMemberPlan(
@@ -354,14 +474,25 @@ export async function adminUpdateMemberPlan(
   plan: MembershipPlanId
 ): Promise<ActionResult> {
   if (!hasSupabaseEnv()) return {};
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const { error } = await supabase
     .from("profiles")
     .update({ plan, plan_updated_at: new Date().toISOString() })
     .eq("id", userId);
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  await writeAuditLog(supabase, {
+    category: "member",
+    action: "member.plan_updated",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: userId,
+    summary: `회원 등급 변경 → ${plan.toUpperCase()} (${userId.slice(0, 8)})`,
+    metadata: { plan },
+  });
+  return {};
 }
 
 export async function adminScoreRacePredictions(
@@ -378,8 +509,8 @@ export async function adminScoreRacePredictions(
     return { data: { scoredCount: targets.length, updated } };
   }
 
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const results = await Promise.all(
     targets.map((item) =>
@@ -392,6 +523,16 @@ export async function adminScoreRacePredictions(
 
   const firstErr = results.find((r) => r.error)?.error;
   if (firstErr) return { error: firstErr.message };
+
+  await writeAuditLog(supabase, {
+    category: "f1_data",
+    action: "prediction.scored",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: raceId,
+    summary: `승부 예측 일괄 채점 완료 (${raceId}, ${targets.length}건)`,
+    metadata: { scoredCount: targets.length, result },
+  });
   return { data: { scoredCount: targets.length, updated } };
 }
 
@@ -400,14 +541,25 @@ export async function updateRaceStatus(
   status: RaceStatus
 ): Promise<ActionResult> {
   if (!hasSupabaseEnv()) return {};
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const { error } = await supabase
     .from("races")
     .update({ status })
     .eq("id", raceId);
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  await writeAuditLog(supabase, {
+    category: "f1_data",
+    action: "race.status_updated",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: raceId,
+    summary: `그랑프리 상태 변경: ${raceId} → ${status}`,
+    metadata: { status },
+  });
+  return {};
 }
 
 export async function updateDriverPoints(
@@ -415,14 +567,25 @@ export async function updateDriverPoints(
   points: number
 ): Promise<ActionResult> {
   if (!hasSupabaseEnv()) return {};
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const { error } = await supabase
     .from("drivers")
     .update({ points })
     .eq("id", driverId);
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  await writeAuditLog(supabase, {
+    category: "f1_data",
+    action: "driver.points_updated",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: driverId,
+    summary: `드라이버 포인트 수정: ${driverId} → ${points} PTS`,
+    metadata: { points },
+  });
+  return {};
 }
 
 export async function updateTeamPoints(
@@ -430,12 +593,23 @@ export async function updateTeamPoints(
   points: number
 ): Promise<ActionResult> {
   if (!hasSupabaseEnv()) return {};
-  const { supabase, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || authError) return { error: authError ?? "Forbidden" };
+  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
 
   const { error } = await supabase
     .from("teams")
     .update({ points })
     .eq("id", teamId);
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  await writeAuditLog(supabase, {
+    category: "f1_data",
+    action: "team.points_updated",
+    actorId: user.id,
+    actorEmail: user.email,
+    targetId: teamId,
+    summary: `컨스트럭터 팀 포인트 수정: ${teamId} → ${points} PTS`,
+    metadata: { points },
+  });
+  return {};
 }

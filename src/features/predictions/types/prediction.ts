@@ -1,3 +1,5 @@
+import type { MembershipPlanId } from "@/features/auth/types/auth";
+
 export interface RacePredictionInput {
   raceId: string;
   poleDriverId: string;
@@ -11,6 +13,8 @@ export interface PredictionLeaderboardEntry {
   userId: string;
   nickname: string;
   favoriteTeamId?: string;
+  plan?: MembershipPlanId;
   points: number;
   exactPodiums: number;
+  roundsPlayed?: number;
 }

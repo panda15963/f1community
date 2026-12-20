@@ -10,6 +10,9 @@ export const env = {
   spotifyClientId: process.env.SPOTIFY_CLIENT_ID ?? "",
   spotifyClientSecret: process.env.SPOTIFY_CLIENT_SECRET ?? "",
   spotifyRedirectUri: process.env.SPOTIFY_REDIRECT_URI ?? "",
+  tossClientKey: process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "",
+  tossSecretKey: process.env.TOSS_SECRET_KEY ?? "",
+  googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "",
 } as const;
 
 export function hasSupabaseEnv(): boolean {
@@ -18,6 +21,14 @@ export function hasSupabaseEnv(): boolean {
 
 export function hasSpotifyEnv(): boolean {
   return Boolean(env.spotifyClientId && env.spotifyClientSecret);
+}
+
+export function hasTossClientEnv(): boolean {
+  return Boolean(env.tossClientKey);
+}
+
+export function hasTossServerEnv(): boolean {
+  return Boolean(env.tossClientKey && env.tossSecretKey);
 }
 
 export function assertSupabaseEnv(): { url: string; key: string } {

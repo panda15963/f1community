@@ -12,36 +12,46 @@ const SEED_LEADERBOARD: PredictionLeaderboardEntry[] = [
     userId: "lb-1",
     nickname: "ApexStrategist",
     favoriteTeamId: "mclaren",
+    plan: "vip",
     points: 648,
     exactPodiums: 5,
+    roundsPlayed: 14,
   },
   {
     userId: "lb-2",
     nickname: "TifosiTelemetry",
     favoriteTeamId: "ferrari",
+    plan: "pro",
     points: 622,
     exactPodiums: 4,
+    roundsPlayed: 14,
   },
   {
     userId: "lb-3",
     nickname: "PitWallKR",
     favoriteTeamId: "red-bull",
+    plan: "pro",
     points: 598,
     exactPodiums: 4,
+    roundsPlayed: 13,
   },
   {
     userId: "lb-4",
     nickname: "SilverArrows63",
     favoriteTeamId: "mercedes",
+    plan: "free",
     points: 564,
     exactPodiums: 3,
+    roundsPlayed: 13,
   },
   {
     userId: "lb-5",
     nickname: "SuzukaRunner",
     favoriteTeamId: "aston-martin",
+    plan: "free",
     points: 521,
     exactPodiums: 2,
+    roundsPlayed: 12,
   },
 ];
 
@@ -55,18 +65,33 @@ export async function getPredictionLeaderboard(): Promise<
       .select("user_id, user_nickname, favorite_team_id, points_awarded");
 
     if (!error && data && data.length > 0) {
+      const userIds = Array.from(new Set(data.map((row) => row.user_id)));
+      const { data: profileRows } = await supabase
+        .from("profiles")
+        .select("id, plan")
+        .in("id", userIds);
+
+      const planMap = new Map(
+        (profileRows ?? []).map((p) => [p.id, p.plan ?? "free"])
+      );
+
       const grouped = new Map<string, PredictionLeaderboardEntry>();
       data.forEach((row) => {
         const existing = grouped.get(row.user_id);
+        const isExact = row.points_awarded >= 58 ? 1 : 0;
         if (existing) {
           existing.points += row.points_awarded;
+          existing.exactPodiums += isExact;
+          existing.roundsPlayed = (existing.roundsPlayed ?? 1) + 1;
         } else {
           grouped.set(row.user_id, {
             userId: row.user_id,
             nickname: row.user_nickname,
             favoriteTeamId: row.favorite_team_id ?? undefined,
+            plan: planMap.get(row.user_id) ?? "free",
             points: row.points_awarded,
-            exactPodiums: row.points_awarded >= 58 ? 1 : 0,
+            exactPodiums: isExact,
+            roundsPlayed: 1,
           });
         }
       });

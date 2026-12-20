@@ -13,6 +13,7 @@ import { getPosts } from "@/features/community/services/postService";
 import { getDrivers } from "@/features/driver/services/driverService";
 import { getRacesBySeason } from "@/features/race/services/raceService";
 import { getTeams } from "@/features/team/services/teamService";
+import { writeAuditLog } from "@/lib/audit/writeAuditLog";
 import { NEXT_F1_SEASON } from "@/lib/constants/f1";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -31,6 +32,17 @@ async function AdminContent() {
     } = await supabase.auth.getUser();
 
     if (!user || !isOwnerAdminEmail(user.email)) {
+      if (user) {
+        await writeAuditLog(supabase, {
+          category: "security",
+          level: "warn",
+          action: "admin.access_denied",
+          actorId: user.id,
+          actorEmail: user.email,
+          targetId: "/admin",
+          summary: `비인가 계정의 관리자 페이지 접근 차단 (${user.email ?? user.id})`,
+        });
+      }
       return (
         <AdminDashboard
           key="guest"

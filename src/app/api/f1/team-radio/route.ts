@@ -5,6 +5,7 @@ import type {
   TeamRadioClip,
   TeamRadioPayload,
 } from "@/features/radio/types/teamRadio";
+import { logger } from "@/lib/logger";
 
 const OPENF1_BASE = "https://api.openf1.org/v1";
 const AVAILABLE_YEARS = [2026, 2025, 2024, 2023];
@@ -154,6 +155,10 @@ export async function GET(request: NextRequest) {
   }
 
   if (!sessionsRes.data && sessions.length === 0) {
+    logger.warn("openf1", "team_radio.sessions_unavailable", {
+      year: targetYear,
+      status: sessionsRes.status,
+    });
     const unavailablePayload: TeamRadioPayload = {
       year: targetYear,
       availableYears: AVAILABLE_YEARS,

@@ -11,6 +11,11 @@ import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { updateUserProfile } from "@/features/auth/services/authService";
 import { uploadAvatarFile } from "@/features/auth/services/avatarService";
+import type { PredictionLeaderboardEntry } from "@/features/predictions/types/prediction";
+import {
+  getPredictionTier,
+  getRankBadge,
+} from "@/features/predictions/utils/predictionTiers";
 import type { Team } from "@/features/team/types/team";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
@@ -19,13 +24,16 @@ import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
 import { AccountSecurityCard } from "./AccountSecurityCard";
+import { BillingHistoryCard } from "@/features/payments/components/BillingHistoryCard";
 
 interface ProfileViewProps {
   teams: Team[];
+  leaderboard?: PredictionLeaderboardEntry[];
 }
 
-export function ProfileView({ teams }: ProfileViewProps) {
-  const { t } = useI18n();
+export function ProfileView({ teams, leaderboard = [] }: ProfileViewProps) {
+  const { locale, t } = useI18n();
+  const isKo = locale === "ko";
   const { user, isAuthenticated, setUser } = useAuth();
   const { openAuthModal } = useUiStore();
   const { favoriteTeamId, setFavoriteTeamId } = useTeamFlair();
@@ -40,6 +48,16 @@ export function ProfileView({ teams }: ProfileViewProps) {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const myLeaderboardIndex = user
+    ? leaderboard.findIndex((entry) => entry.userId === user.id)
+    : -1;
+  const myPredictionStats =
+    myLeaderboardIndex >= 0 ? leaderboard[myLeaderboardIndex] : null;
+  const myPoints = myPredictionStats?.points ?? 0;
+  const myTier = getPredictionTier(myPoints);
+  const myRankBadge =
+    myLeaderboardIndex >= 0 ? getRankBadge(myLeaderboardIndex) : null;
 
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -162,6 +180,73 @@ export function ProfileView({ teams }: ProfileViewProps) {
                 </Button>
               </div>
             ) : null}
+          </Card>
+
+          {/* Prediction Tier & Record Card */}
+          <Card variant="bracket" className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-xs font-black tracking-wider text-f1-text uppercase">
+                {isKo ? "승부 예측 티어 · 전적" : "Prediction Tier & Stats"}
+              </span>
+              {myRankBadge ? (
+                <span className={myRankBadge.className}>
+                  {myRankBadge.label}
+                </span>
+              ) : (
+                <span className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
+                  {isKo ? "순위권 외" : "UNRANKED"}
+                </span>
+              )}
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span
+                className={cn(
+                  "inline-flex rounded border px-2 py-0.5 font-mono text-[11px] font-bold uppercase",
+                  myTier.badgeClass
+                )}
+              >
+                {isKo ? myTier.labelKo : myTier.labelEn}
+              </span>
+              <span className="font-mono text-lg font-black text-f1-text tabular-nums">
+                {myPoints}{" "}
+                <span className="text-xs font-normal text-f1-text-muted">
+                  PTS
+                </span>
+              </span>
+            </div>
+
+            <div className="mt-3 space-y-1">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-f1-bg-alt">
+                <div
+                  className="h-full rounded-full bg-f1-red transition-all"
+                  style={{ width: `${myTier.progressPct}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between font-mono text-[10px] text-f1-text-muted">
+                <span>
+                  {isKo
+                    ? `포디움 적중 ${myPredictionStats?.exactPodiums ?? 0}회`
+                    : `Exact Podiums: ${myPredictionStats?.exactPodiums ?? 0}`}
+                </span>
+                <span>
+                  {myTier.nextTierPoints !== null
+                    ? isKo
+                      ? `다음 티어까지 ${Math.max(0, myTier.nextTierPoints - myPoints)} PTS`
+                      : `${Math.max(0, myTier.nextTierPoints - myPoints)} PTS to next tier`
+                    : isKo
+                      ? "최고 티어 달성 (VIP 보상 대상)"
+                      : "Max Tier · VIP Eligible"}
+                </span>
+              </div>
+            </div>
+
+            <Link
+              href={ROUTES.predictions}
+              className="mt-4 inline-flex w-full items-center justify-center rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 font-display text-xs font-bold tracking-wider text-f1-text uppercase transition-colors hover:border-f1-red hover:text-f1-red"
+            >
+              {isKo ? "다음 그랑프리 예측하러 가기 →" : "Submit Next GP Picks →"}
+            </Link>
           </Card>
 
           <Card variant="default" className="space-y-3 p-5">
@@ -299,7 +384,10 @@ export function ProfileView({ teams }: ProfileViewProps) {
           </Card>
 
           {isAuthenticated && user ? (
-            <AccountSecurityCard user={user} onUserUpdated={setUser} />
+            <>
+              <BillingHistoryCard />
+              <AccountSecurityCard user={user} onUserUpdated={setUser} />
+            </>
           ) : null}
         </div>
       </div>

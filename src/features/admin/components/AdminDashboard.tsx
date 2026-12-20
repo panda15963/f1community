@@ -17,9 +17,14 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import type { MembershipPlanId } from "@/features/auth/types/auth";
 import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
+import {
+  formatKrw,
+  type PaymentOrderRow,
+} from "@/features/payments/constants/plans";
 import type { Race, RaceStatus } from "@/features/race/types/race";
 import type { Team } from "@/features/team/types/team";
 import type { LiveF1Snapshot } from "@/lib/api/f1ExternalApi";
+import type { AuditLogRow } from "@/lib/audit/writeAuditLog";
 import type { PostCategory } from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
@@ -41,6 +46,7 @@ import {
   type AdminMemberRow,
   type AdminPredictionRow,
 } from "../services/adminService";
+import { AdminAuditLogsTab } from "./AdminAuditLogsTab";
 import { AdminF1Controls } from "./AdminF1Controls";
 import { AdminSidebar, type AdminTabId } from "./AdminSidebar";
 
@@ -88,6 +94,11 @@ export function AdminDashboard({
   const [predictions, setPredictions] = useState<AdminPredictionRow[]>(
     bundle.predictions
   );
+  const [payments, setPayments] = useState<PaymentOrderRow[]>(bundle.payments);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>(bundle.auditLogs);
+  const [refreshingLogs, setRefreshingLogs] = useState(false);
+  const [auditTableMissing, setAuditTableMissing] = useState(false);
+  const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null);
   const [races, setRaces] = useState<Race[]>(initialRaces);
   const [drivers, setDrivers] = useState<Driver[]>(initialDrivers);
   const [teams, setTeams] = useState<Team[]>(initialTeams);
@@ -156,6 +167,16 @@ export function AdminDashboard({
   const paidMembersCount = useMemo(
     () => members.filter((m) => m.plan !== "free").length,
     [members]
+  );
+
+  const completedPayments = useMemo(
+    () => payments.filter((p) => p.status === "DONE"),
+    [payments]
+  );
+
+  const totalRevenueKrw = useMemo(
+    () => completedPayments.reduce((sum, p) => sum + p.amount, 0),
+    [completedPayments]
   );
 
   // Full-screen loading check (prevents flicker during auth hydration or owner refresh)
@@ -377,6 +398,71 @@ export function AdminDashboard({
     );
   };
 
+  const handleRefreshAuditLogs = async () => {
+    setRefreshingLogs(true);
+    try {
+      const res = await fetch("/api/admin/logs");
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        logs?: AuditLogRow[];
+        tableMissing?: boolean;
+      };
+      if (Array.isArray(data.logs)) {
+        setAuditLogs(data.logs);
+      }
+      setAuditTableMissing(Boolean(data.tableMissing));
+    } finally {
+      setRefreshingLogs(false);
+    }
+  };
+
+  const handleSelectAdminTab = (tab: AdminTabId) => {
+    setActiveTab(tab);
+    if (tab === "logs") {
+      void handleRefreshAuditLogs();
+    }
+  };
+
+  const handleCancelPaymentOrder = async (order: PaymentOrderRow) => {
+    setCancelingOrderId(order.orderId);
+    try {
+      const res = await fetch("/api/payments/toss/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: order.orderId,
+          cancelReason: isKo ? "관리자 환불/취소 처리" : "Admin refund",
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        canceledAt?: string;
+      };
+      if (!res.ok) {
+        setNotice(data.error ?? "Failed to cancel payment.");
+        return;
+      }
+      const canceledAt = data.canceledAt ?? new Date().toISOString();
+      setPayments((prev) =>
+        prev.map((p) =>
+          p.orderId === order.orderId
+            ? { ...p, status: "CANCELED", canceledAt }
+            : p
+        )
+      );
+      setMembers((prev) =>
+        prev.map((m) => (m.id === order.userId ? { ...m, plan: "free" } : m))
+      );
+      setNotice(
+        isKo
+          ? `주문(${order.orderId}) 환불 취소 및 FREE 등급 전환을 완료했습니다.`
+          : `Order ${order.orderId} refunded and member downgraded to FREE.`
+      );
+    } finally {
+      setCancelingOrderId(null);
+    }
+  };
+
   const handleRaceStatus = async (raceId: string, status: RaceStatus) => {
     const res = await updateRaceStatus(raceId, status);
     if (res.error) {
@@ -476,6 +562,13 @@ export function AdminDashboard({
       sub: isKo ? "제출된 예측" : "Submitted Entries",
     },
     {
+      label: isKo ? "누적 결제 매출" : "Total Revenue",
+      value: formatKrw(totalRevenueKrw),
+      sub: isKo
+        ? `승인 ${completedPayments.length}건`
+        : `${completedPayments.length} Paid Orders`,
+    },
+    {
       label: isKo ? "푸시 구독" : "Push Subscribers",
       value: bundle.stats.totalPushSubscribers,
       sub: "Web Push",
@@ -497,20 +590,24 @@ export function AdminDashboard({
   const activeTabLabelMap: Record<AdminTabId, string> = {
     overview: t.admin.tabOverview,
     members: t.admin.tabMembers,
+    payments: t.admin.tabPayments,
     moderation: t.admin.tabModeration,
     predictions: t.admin.tabPredictions,
     standings: t.admin.tabStandings,
+    logs: t.admin.tabLogs,
   };
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] w-full sm:min-h-[calc(100dvh-4rem)]">
       <AdminSidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectAdminTab}
         counts={{
           members: members.length,
+          payments: payments.length,
           moderation: posts.length + comments.length + chatMessages.length,
           predictions: predictions.length,
+          logs: auditLogs.length,
         }}
         ownerEmail={user?.email}
         mobileOpen={mobileMenuOpen}
@@ -552,7 +649,9 @@ export function AdminDashboard({
               {(
                 [
                   "overview",
+                  "logs",
                   "members",
+                  "payments",
                   "moderation",
                   "predictions",
                   "standings",
@@ -561,7 +660,7 @@ export function AdminDashboard({
                 <button
                   key={tabId}
                   type="button"
-                  onClick={() => setActiveTab(tabId)}
+                  onClick={() => handleSelectAdminTab(tabId)}
                   className={cn(
                     "shrink-0 cursor-pointer rounded-md px-3 py-1.5 font-display text-[11px] font-bold tracking-wide uppercase transition-colors",
                     activeTab === tabId
@@ -750,6 +849,55 @@ export function AdminDashboard({
                   </div>
                 </Card>
               </div>
+
+              {/* Recent Audit Logs Preview directly on Overview */}
+              <Card variant="default" className="overflow-hidden p-0">
+                <div className="flex items-center justify-between gap-2 border-b border-f1-border px-4 py-3 sm:px-5">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-sm font-black tracking-wider text-f1-text uppercase">
+                      {isKo ? "최근 활동 · 감사 로그" : "Recent Audit Logs"}
+                    </h2>
+                    <span className="font-mono text-xs text-f1-text-muted">
+                      ({auditLogs.length})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectAdminTab("logs")}
+                    className="cursor-pointer font-display text-xs font-bold text-f1-red uppercase hover:underline"
+                  >
+                    {isKo ? "전체 로그 보기 →" : "View All Logs →"}
+                  </button>
+                </div>
+                {auditLogs.length === 0 ? (
+                  <div className="p-5 text-center text-xs text-f1-text-muted">
+                    {isKo
+                      ? "아직 기록된 로그가 없습니다. 결제·회원 등급 변경·관리 작업 시 자동으로 표시됩니다."
+                      : "No audit logs recorded yet."}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-f1-border">
+                    {auditLogs.slice(0, 5).map((log) => (
+                      <div
+                        key={log.id}
+                        className="flex flex-col justify-between gap-1.5 px-4 py-3 text-xs sm:flex-row sm:items-center sm:px-5"
+                      >
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span className="rounded bg-f1-bg-alt px-1.5 py-0.5 font-mono text-[10px] font-bold text-f1-red uppercase">
+                            {log.category}
+                          </span>
+                          <span className="truncate font-display font-bold text-f1-text">
+                            {log.summary}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-mono text-[11px] text-f1-text-muted">
+                          {formatShortDate(log.createdAt)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
             </div>
           ) : null}
 
@@ -936,6 +1084,220 @@ export function AdminDashboard({
                 </>
               )}
             </Card>
+          ) : null}
+
+          {/* TAB: PAYMENTS & REVENUE */}
+          {activeTab === "payments" ? (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Card variant="bracket" className="p-4">
+                  <p className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                    {isKo ? "총 승인 매출 (KRW)" : "Total Revenue (KRW)"}
+                  </p>
+                  <p className="mt-1.5 font-mono text-2xl font-black text-f1-text tabular-nums">
+                    {formatKrw(totalRevenueKrw)}
+                  </p>
+                </Card>
+                <Card variant="bracket" className="p-4">
+                  <p className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                    {isKo ? "승인 완료 건수" : "Completed Orders"}
+                  </p>
+                  <p className="mt-1.5 font-mono text-2xl font-black text-emerald-600 tabular-nums dark:text-emerald-400">
+                    {completedPayments.length}
+                  </p>
+                </Card>
+                <Card variant="bracket" className="p-4">
+                  <p className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                    {isKo ? "취소 / 환불 건수" : "Canceled / Refunded"}
+                  </p>
+                  <p className="mt-1.5 font-mono text-2xl font-black text-f1-red tabular-nums">
+                    {payments.filter((p) => p.status === "CANCELED").length}
+                  </p>
+                </Card>
+              </div>
+
+              <Card variant="default" className="overflow-hidden p-0">
+                <div className="flex items-center justify-between border-b border-f1-border px-4 py-3 sm:px-5">
+                  <h2 className="font-display text-sm font-black tracking-wider text-f1-text uppercase">
+                    {isKo
+                      ? "토스페이먼츠 결제 내역"
+                      : "Toss Payments Order History"}
+                  </h2>
+                  <span className="font-mono text-xs text-f1-text-muted">
+                    {payments.length}
+                  </span>
+                </div>
+
+                {payments.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-f1-text-muted">
+                    {isKo
+                      ? "아직 기록된 결제 주문이 없습니다."
+                      : "No payment orders recorded yet."}
+                  </div>
+                ) : (
+                  <>
+                    {/* Mobile payment cards */}
+                    <div className="divide-y divide-f1-border md:hidden">
+                      {payments.map((order) => (
+                        <div key={order.id} className="space-y-2.5 p-4 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-display font-bold text-f1-text">
+                                  {order.userNickname}
+                                </span>
+                                <PlanBadge plan={order.plan} compact />
+                                <span className="rounded border border-f1-border bg-f1-bg-alt px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase">
+                                  {order.status}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 break-all font-mono text-[10px] text-f1-text-muted">
+                                {order.orderName} · {order.orderId}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-mono text-sm font-black text-f1-text tabular-nums">
+                              {formatKrw(order.amount)}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] text-f1-text-muted">
+                              {formatShortDate(order.approvedAt ?? order.createdAt)}
+                              {order.method ? ` · ${order.method}` : ""}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {order.receiptUrl ? (
+                                <a
+                                  href={order.receiptUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded border border-f1-border bg-f1-bg-alt px-2 py-1 font-mono text-[10px] font-bold text-f1-text-secondary hover:border-f1-red hover:text-f1-red"
+                                >
+                                  {isKo ? "영수증 ↗" : "Receipt ↗"}
+                                </a>
+                              ) : null}
+                              {order.status === "DONE" ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={cancelingOrderId === order.orderId}
+                                  className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
+                                  onClick={() =>
+                                    void handleCancelPaymentOrder(order)
+                                  }
+                                >
+                                  {cancelingOrderId === order.orderId
+                                    ? isKo
+                                      ? "취소 중..."
+                                      : "Refunding..."
+                                    : isKo
+                                      ? "환불 취소"
+                                      : "Refund"}
+                                </Button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop payment table */}
+                    <div className="hidden overflow-x-auto md:block">
+                      <table className="w-full min-w-[780px] text-left text-xs">
+                        <thead className="border-b border-f1-border bg-f1-bg-alt font-mono text-[10px] tracking-wider text-f1-text-muted uppercase">
+                          <tr>
+                            <th className="px-4 py-2.5">{isKo ? "회원" : "Member"}</th>
+                            <th className="px-4 py-2.5">{isKo ? "상품 / 주문번호" : "Order"}</th>
+                            <th className="px-4 py-2.5">{isKo ? "수단" : "Method"}</th>
+                            <th className="px-4 py-2.5">{isKo ? "상태" : "Status"}</th>
+                            <th className="px-4 py-2.5 text-right">{isKo ? "금액" : "Amount"}</th>
+                            <th className="px-4 py-2.5 text-right">{isKo ? "관리" : "Actions"}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-f1-border">
+                          {payments.map((order) => (
+                            <tr key={order.id} className="hover:bg-f1-bg-alt/60">
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-display font-bold text-f1-text">
+                                    {order.userNickname}
+                                  </span>
+                                  <PlanBadge plan={order.plan} compact />
+                                </div>
+                                <div className="mt-0.5 font-mono text-[10px] text-f1-text-muted">
+                                  {order.userEmail}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="font-display font-semibold text-f1-text">
+                                  {order.orderName}
+                                </div>
+                                <div className="mt-0.5 font-mono text-[10px] text-f1-text-muted">
+                                  {order.orderId} ·{" "}
+                                  {formatShortDate(order.approvedAt ?? order.createdAt)}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 font-mono text-f1-text-secondary">
+                                {order.method ?? "-"}
+                              </td>
+                              <td className="px-4 py-3">
+                                <span
+                                  className={cn(
+                                    "rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase",
+                                    order.status === "DONE"
+                                      ? "border-emerald-500/50 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                                      : order.status === "CANCELED"
+                                        ? "border-amber-500/50 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                                        : "border-f1-border bg-f1-bg-alt text-f1-text-muted"
+                                  )}
+                                >
+                                  {order.status}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono font-black text-f1-text tabular-nums">
+                                {formatKrw(order.amount)}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <div className="inline-flex items-center gap-2">
+                                  {order.receiptUrl ? (
+                                    <a
+                                      href={order.receiptUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="rounded border border-f1-border bg-f1-bg-alt px-2 py-1 font-mono text-[10px] font-bold text-f1-text-secondary hover:border-f1-red hover:text-f1-red"
+                                    >
+                                      {isKo ? "영수증 ↗" : "Receipt ↗"}
+                                    </a>
+                                  ) : null}
+                                  {order.status === "DONE" ? (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={cancelingOrderId === order.orderId}
+                                      className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
+                                      onClick={() =>
+                                        void handleCancelPaymentOrder(order)
+                                      }
+                                    >
+                                      {cancelingOrderId === order.orderId
+                                        ? isKo
+                                          ? "취소 중..."
+                                          : "Refunding..."
+                                        : isKo
+                                          ? "환불 취소"
+                                          : "Refund"}
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </Card>
+            </div>
           ) : null}
 
           {/* TAB 3: COMMUNITY & LIVE CHAT MODERATION */}
@@ -1140,6 +1502,16 @@ export function AdminDashboard({
             </div>
           ) : null}
 
+          {/* TAB: AUDIT LOGS */}
+          {activeTab === "logs" ? (
+            <AdminAuditLogsTab
+              logs={auditLogs}
+              onRefresh={handleRefreshAuditLogs}
+              refreshing={refreshingLogs}
+              tableMissing={auditTableMissing}
+            />
+          ) : null}
+
           {/* TABS 4 & 5: PREDICTIONS SCORING & F1 DATA STANDINGS */}
           {activeTab === "predictions" || activeTab === "standings" ? (
             <AdminF1Controls
@@ -1147,10 +1519,12 @@ export function AdminDashboard({
               races={races}
               drivers={drivers}
               teams={teams}
+              members={members}
               predictions={predictions}
               onUpdateRaceStatus={handleRaceStatus}
               onUpdateDriverPoints={handleUpdateDriverPoints}
               onUpdateTeamPoints={handleUpdateTeamPoints}
+              onUpdateMemberPlan={handleUpdateMemberPlan}
               onPredictionsScored={handlePredictionsScored}
               onNotice={setNotice}
             />

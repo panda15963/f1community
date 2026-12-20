@@ -4,17 +4,20 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { PageHeader } from "@/components/common/PageHeader";
+import { PlanBadge } from "@/components/common/PlanBadge";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { hasSupabaseEnv } from "@/config/env";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import type { Driver } from "@/features/driver/types/driver";
 import type { Race } from "@/features/race/types/race";
 import { TEAM_COLOR_MAP } from "@/lib/data/f1SeedData";
+import { cn } from "@/lib/utils/cn";
 import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
 import { submitRacePrediction } from "../services/predictionService";
 import type { PredictionLeaderboardEntry } from "../types/prediction";
+import { getPredictionTier, getRankBadge } from "../utils/predictionTiers";
 
 interface PredictionHubViewProps {
   drivers: Driver[];
@@ -27,7 +30,8 @@ export function PredictionHubView({
   nextRace,
   initialLeaderboard,
 }: PredictionHubViewProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isKo = locale === "ko";
   const { user, isAuthenticated } = useAuth();
   const { favoriteTeamId } = useTeamFlair();
   const { openAuthModal } = useUiStore();
@@ -46,6 +50,44 @@ export function PredictionHubView({
     text: string;
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const driverLabel = (id: string) => {
+    const d = drivers.find((item) => item.id === id);
+    return d ? `#${d.number} ${d.code} (${d.name})` : id;
+  };
+
+  const handleSharePicks = async () => {
+    const shareText = isKo
+      ? [
+          `🏎️ [R${String(nextRace.round).padStart(2, "0")} ${nextRace.name}] 내 승부 예측`,
+          `• Pole: ${driverLabel(poleDriverId)}`,
+          `• P1 우승: ${driverLabel(p1DriverId)}`,
+          `• P2: ${driverLabel(p2DriverId)}`,
+          `• P3: ${driverLabel(p3DriverId)}`,
+          `• Fastest Lap: ${driverLabel(fastestLapDriverId)}`,
+          `#F1Community #F1승부예측`,
+        ].join("\n")
+      : [
+          `🏎️ [R${String(nextRace.round).padStart(2, "0")} ${nextRace.name}] My F1 Picks`,
+          `• Pole: ${driverLabel(poleDriverId)}`,
+          `• P1: ${driverLabel(p1DriverId)}`,
+          `• P2: ${driverLabel(p2DriverId)}`,
+          `• P3: ${driverLabel(p3DriverId)}`,
+          `• Fastest Lap: ${driverLabel(fastestLapDriverId)}`,
+          `#F1Community #F1Predictions`,
+        ].join("\n");
+
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareText);
+        setCopiedShare(true);
+        window.setTimeout(() => setCopiedShare(false), 2500);
+      }
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -91,8 +133,10 @@ export function PredictionHubView({
           userId: id,
           nickname,
           favoriteTeamId: activeFlair ?? undefined,
-          points: 78,
-          exactPodiums: 1,
+          plan: user?.plan ?? "free",
+          points: 0,
+          exactPodiums: 0,
+          roundsPlayed: 1,
         },
       ].sort((a, b) => b.points - a.points);
     });
@@ -209,18 +253,34 @@ export function PredictionHubView({
                 </p>
               ) : null}
 
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 uppercase"
-              >
-                {t.predictions.submitPrediction}
-              </Button>
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                <Button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex-1 py-2.5 uppercase"
+                >
+                  {t.predictions.submitPrediction}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void handleSharePicks()}
+                  className="py-2.5 uppercase sm:shrink-0"
+                >
+                  {copiedShare
+                    ? isKo
+                      ? "✓ 예측 복사됨"
+                      : "✓ Picks Copied"
+                    : isKo
+                      ? "내 예측 공유"
+                      : "Share Picks"}
+                </Button>
+              </div>
             </form>
           </Card>
         </div>
 
-        {/* Season Leaderboard & Scoring */}
+        {/* Season Leaderboard, Rewards & Scoring */}
         <div className="space-y-4 lg:col-span-5">
           <Card variant="default" className="p-5 sm:p-6">
             <h2 className="border-b-2 border-f1-red pb-2 font-display text-base font-black tracking-wider text-f1-text uppercase">
@@ -228,37 +288,113 @@ export function PredictionHubView({
             </h2>
 
             <div className="mt-4 divide-y divide-f1-border">
-              {leaderboard.map((entry, idx) => (
-                <div
-                  key={entry.userId}
-                  className="flex items-center justify-between gap-3 py-3 text-sm"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className={
-                        idx === 0
-                          ? "w-6 font-display text-base font-black text-f1-red"
-                          : "w-6 font-mono text-xs font-bold text-f1-text-muted"
-                      }
-                    >
-                      P{idx + 1}
-                    </span>
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className="truncate font-display font-bold text-f1-text">
-                        {entry.nickname}
+              {leaderboard.map((entry, idx) => {
+                const rankBadge = getRankBadge(idx);
+                const tier = getPredictionTier(entry.points);
+                const isVip = entry.plan === "vip";
+
+                return (
+                  <div
+                    key={entry.userId}
+                    className={cn(
+                      "flex items-center justify-between gap-3 py-3 text-sm",
+                      isVip &&
+                        "-mx-2 rounded-md border border-amber-400/40 bg-amber-500/8 px-2"
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className={cn("shrink-0", rankBadge.className)}>
+                        {rankBadge.label}
                       </span>
-                      <TeamFlairBadge teamId={entry.favoriteTeamId} compact />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate font-display font-bold text-f1-text">
+                            {entry.nickname}
+                          </span>
+                          <PlanBadge plan={entry.plan} compact />
+                          <TeamFlairBadge teamId={entry.favoriteTeamId} compact />
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "inline-flex rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase",
+                              tier.badgeClass
+                            )}
+                          >
+                            {isKo ? tier.labelKo : tier.labelEn}
+                          </span>
+                          {entry.exactPodiums > 0 ? (
+                            <span className="font-mono text-[10px] text-f1-text-muted">
+                              {isKo
+                                ? `포디움 적중 ${entry.exactPodiums}회`
+                                : `${entry.exactPodiums}× Podium`}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  <span className="shrink-0 font-mono font-black text-f1-text tabular-nums">
-                    {entry.points}{" "}
-                    <span className="text-[11px] font-normal text-f1-text-muted">
-                      {t.predictions.points}
+                    <span className="shrink-0 font-mono font-black text-f1-text tabular-nums">
+                      {entry.points}{" "}
+                      <span className="text-[11px] font-normal text-f1-text-muted">
+                        {t.predictions.points}
+                      </span>
                     </span>
-                  </span>
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
+          </Card>
+
+          {/* Season Rewards Ladder (PRO & VIP) */}
+          <Card variant="bracket" className="p-5">
+            <h3 className="font-display text-xs font-black tracking-wider text-f1-text uppercase">
+              {isKo ? "시즌 예측 보상 & 멤버십 혜택" : "Season Rewards & Perks"}
+            </h3>
+            <ul className="mt-3 space-y-2.5 text-xs">
+              <li className="flex items-start justify-between gap-2 border-b border-f1-border pb-2">
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-f1-text">
+                    {isKo ? "라운드 1위 · 월간 TOP 3" : "Round Winner / Monthly Top 3"}
+                  </p>
+                  <p className="text-[11px] text-f1-text-secondary">
+                    {isKo
+                      ? "가장 높은 적중 점수를 기록한 팬에게 Pit Wall PRO 승급"
+                      : "Free Pit Wall PRO upgrade for top round predictors"}
+                  </p>
+                </div>
+                <PlanBadge plan="pro" compact />
+              </li>
+              <li className="flex items-start justify-between gap-2 border-b border-f1-border pb-2">
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-f1-text">
+                    {isKo
+                      ? "시즌 챔피언 (600+ PTS) · 퍼펙트 78점"
+                      : "Season Champion (600+ PTS) / Perfect 78"}
+                  </p>
+                  <p className="text-[11px] text-f1-text-secondary">
+                    {isKo
+                      ? "시즌 최종 우승자 또는 만점 적중 시 Paddock Club VIP 명예 승급"
+                      : "Honorary Paddock Club VIP status for season champions & perfect slips"}
+                  </p>
+                </div>
+                <PlanBadge plan="vip" compact />
+              </li>
+              <li className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-f1-text">
+                    {isKo ? "VIP 서포터 리더보드 특전" : "VIP Leaderboard Highlight"}
+                  </p>
+                  <p className="text-[11px] text-f1-text-secondary">
+                    {isKo
+                      ? "VIP 회원은 예측 순위표에서 골드 VIP 배지와 전용 강조로 표시됩니다"
+                      : "VIP members receive gold badge & highlighted rows on the leaderboard"}
+                  </p>
+                </div>
+                <span className="shrink-0 font-mono text-[10px] font-bold text-amber-500">
+                  GOLD
+                </span>
+              </li>
+            </ul>
           </Card>
 
           <Card variant="default" className="p-5">

@@ -387,9 +387,11 @@ export interface Messages {
     devPreviewNote: string;
     tabOverview: string;
     tabMembers: string;
+    tabPayments: string;
     tabModeration: string;
     tabPredictions: string;
     tabStandings: string;
+    tabLogs: string;
     pinPost: string;
     unpinPost: string;
     deletePost: string;
@@ -908,9 +910,11 @@ export const messages: Record<Locale, Messages> = {
         "Supabase env vars are not configured yet — showing local preview mode.",
       tabOverview: "Overview",
       tabMembers: "Members & Plans",
+      tabPayments: "Payments & Revenue",
       tabModeration: "Community & Chat",
       tabPredictions: "Prediction Scoring",
       tabStandings: "F1 Data & Standings",
+      tabLogs: "Audit Logs",
       pinPost: "Pin",
       unpinPost: "Unpin",
       deletePost: "Delete",
@@ -1441,9 +1445,11 @@ export const messages: Record<Locale, Messages> = {
         "Supabase 환경 변수가 아직 설정되지 않아 로컬 미리보기 모드로 표시됩니다.",
       tabOverview: "개요",
       tabMembers: "회원 · 멤버십",
+      tabPayments: "결제 · 매출",
       tabModeration: "커뮤니티 · 채팅",
       tabPredictions: "예측 채점",
       tabStandings: "F1 데이터 · 순위",
+      tabLogs: "감사 로그",
       pinPost: "공지 고정",
       unpinPost: "고정 해제",
       deletePost: "삭제",

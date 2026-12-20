@@ -51,7 +51,8 @@ export function Header() {
   }, [isAccountMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-f1-red bg-f1-surface/95 text-f1-text shadow-sm backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-md">
+    <>
+      <header className="sticky top-0 z-40 border-b-2 border-f1-red bg-f1-surface/95 text-f1-text shadow-sm backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-md">
       <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <Link
           href={ROUTES.home}
@@ -276,9 +277,11 @@ export function Header() {
         </div>
       </div>
 
+      </header>
+
       <Suspense fallback={null}>
         <MobileNavigation />
       </Suspense>
-    </header>
+    </>
   );
 }

@@ -372,6 +372,92 @@ export interface Database {
         };
         Relationships: [];
       };
+      payment_orders: {
+        Row: {
+          id: string;
+          order_id: string;
+          user_id: string;
+          user_email: string;
+          user_nickname: string;
+          plan: "pro" | "vip";
+          billing_cycle: "monthly" | "yearly";
+          order_name: string;
+          amount: number;
+          currency: string;
+          status: "READY" | "DONE" | "CANCELED" | "FAILED";
+          payment_key: string | null;
+          method: string | null;
+          receipt_url: string | null;
+          cancel_reason: string | null;
+          approved_at: string | null;
+          canceled_at: string | null;
+          expires_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          order_id: string;
+          user_id: string;
+          user_email: string;
+          user_nickname: string;
+          plan: "pro" | "vip";
+          billing_cycle: "monthly" | "yearly";
+          order_name: string;
+          amount: number;
+          currency?: string;
+          status?: "READY" | "DONE" | "CANCELED" | "FAILED";
+          payment_key?: string | null;
+          method?: string | null;
+          receipt_url?: string | null;
+          cancel_reason?: string | null;
+          approved_at?: string | null;
+          canceled_at?: string | null;
+          expires_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          status?: "READY" | "DONE" | "CANCELED" | "FAILED";
+          payment_key?: string | null;
+          method?: string | null;
+          receipt_url?: string | null;
+          cancel_reason?: string | null;
+          approved_at?: string | null;
+          canceled_at?: string | null;
+          expires_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      audit_logs: {
+        Row: {
+          id: string;
+          category: "payment" | "member" | "moderation" | "f1_data" | "security";
+          level: "info" | "warn" | "error";
+          action: string;
+          actor_id: string | null;
+          actor_email: string | null;
+          target_id: string | null;
+          summary: string;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          category: "payment" | "member" | "moderation" | "f1_data" | "security";
+          level?: "info" | "warn" | "error";
+          action: string;
+          actor_id?: string | null;
+          actor_email?: string | null;
+          target_id?: string | null;
+          summary: string;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

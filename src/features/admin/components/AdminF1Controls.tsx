@@ -3,12 +3,15 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
+import { PlanBadge } from "@/components/common/PlanBadge";
+import type { MembershipPlanId } from "@/features/auth/types/auth";
 import type { Driver } from "@/features/driver/types/driver";
 import type { Race, RaceStatus } from "@/features/race/types/race";
 import type { Team } from "@/features/team/types/team";
 import { useI18n } from "@/stores/localeStore";
 import {
   adminScoreRacePredictions,
+  type AdminMemberRow,
   type AdminPredictionRow,
   type OfficialRaceResult,
 } from "../services/adminService";
@@ -18,10 +21,12 @@ interface AdminF1ControlsProps {
   races: Race[];
   drivers: Driver[];
   teams: Team[];
+  members: AdminMemberRow[];
   predictions: AdminPredictionRow[];
   onUpdateRaceStatus: (raceId: string, status: RaceStatus) => Promise<void>;
   onUpdateDriverPoints: (driverId: string, points: number) => Promise<void>;
   onUpdateTeamPoints: (teamId: string, points: number) => Promise<void>;
+  onUpdateMemberPlan: (userId: string, plan: MembershipPlanId) => Promise<void>;
   onPredictionsScored: (updated: Record<string, number>) => void;
   onNotice: (message: string) => void;
 }
@@ -31,10 +36,12 @@ export function AdminF1Controls({
   races,
   drivers,
   teams,
+  members,
   predictions,
   onUpdateRaceStatus,
   onUpdateDriverPoints,
   onUpdateTeamPoints,
+  onUpdateMemberPlan,
   onPredictionsScored,
   onNotice,
 }: AdminF1ControlsProps) {
@@ -64,6 +71,11 @@ export function AdminF1Controls({
   const driverNameMap = useMemo(
     () => Object.fromEntries(drivers.map((d) => [d.id, `${d.code} · ${d.name}`])),
     [drivers]
+  );
+
+  const memberPlanMap = useMemo(
+    () => new Map(members.map((m) => [m.id, m.plan])),
+    [members]
   );
 
   const racePredictions = useMemo(
@@ -217,66 +229,90 @@ export function AdminF1Controls({
             <>
               {/* Mobile stacked prediction cards */}
               <div className="divide-y divide-f1-border md:hidden">
-                {racePredictions.map((item) => (
-                  <div key={item.id} className="space-y-2.5 p-4 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-display text-sm font-bold text-f1-text">
-                        {item.userNickname}
-                      </span>
-                      <span className="shrink-0 font-mono font-black text-f1-red tabular-nums">
-                        {item.pointsAwarded} pts
-                      </span>
+                {racePredictions.map((item) => {
+                  const currentPlan = memberPlanMap.get(item.userId) ?? "free";
+                  return (
+                    <div key={item.id} className="space-y-2.5 p-4 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate font-display text-sm font-bold text-f1-text">
+                            {item.userNickname}
+                          </span>
+                          <PlanBadge plan={currentPlan} showFree compact />
+                        </div>
+                        <span className="shrink-0 font-mono font-black text-f1-red tabular-nums">
+                          {item.pointsAwarded} pts
+                        </span>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                        <div>
+                          <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
+                            Pole
+                          </dt>
+                          <dd className="truncate font-mono text-f1-text-secondary">
+                            {driverNameMap[item.poleDriverId] ?? item.poleDriverId}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
+                            P1
+                          </dt>
+                          <dd className="truncate font-mono text-f1-text-secondary">
+                            {driverNameMap[item.p1DriverId] ?? item.p1DriverId}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
+                            P2
+                          </dt>
+                          <dd className="truncate font-mono text-f1-text-secondary">
+                            {driverNameMap[item.p2DriverId] ?? item.p2DriverId}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
+                            P3
+                          </dt>
+                          <dd className="truncate font-mono text-f1-text-secondary">
+                            {driverNameMap[item.p3DriverId] ?? item.p3DriverId}
+                          </dd>
+                        </div>
+                        <div className="col-span-2">
+                          <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
+                            Fastest Lap
+                          </dt>
+                          <dd className="truncate font-mono text-f1-text-secondary">
+                            {driverNameMap[item.fastestLapDriverId] ??
+                              item.fastestLapDriverId}
+                          </dd>
+                        </div>
+                      </dl>
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={currentPlan === "pro" || currentPlan === "vip"}
+                          onClick={() => void onUpdateMemberPlan(item.userId, "pro")}
+                          className="flex-1 cursor-pointer rounded border border-f1-red/50 bg-f1-red/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-f1-red uppercase transition-colors hover:bg-f1-red hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {isKo ? "PRO 보상" : "Grant PRO"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={currentPlan === "vip"}
+                          onClick={() => void onUpdateMemberPlan(item.userId, "vip")}
+                          className="flex-1 cursor-pointer rounded border border-amber-500/60 bg-amber-500/12 px-2.5 py-1.5 font-mono text-[11px] font-bold text-amber-600 uppercase transition-colors hover:bg-amber-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 dark:text-amber-300"
+                        >
+                          {isKo ? "VIP 보상" : "Grant VIP"}
+                        </button>
+                      </div>
                     </div>
-                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
-                      <div>
-                        <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
-                          Pole
-                        </dt>
-                        <dd className="truncate font-mono text-f1-text-secondary">
-                          {driverNameMap[item.poleDriverId] ?? item.poleDriverId}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
-                          P1
-                        </dt>
-                        <dd className="truncate font-mono text-f1-text-secondary">
-                          {driverNameMap[item.p1DriverId] ?? item.p1DriverId}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
-                          P2
-                        </dt>
-                        <dd className="truncate font-mono text-f1-text-secondary">
-                          {driverNameMap[item.p2DriverId] ?? item.p2DriverId}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
-                          P3
-                        </dt>
-                        <dd className="truncate font-mono text-f1-text-secondary">
-                          {driverNameMap[item.p3DriverId] ?? item.p3DriverId}
-                        </dd>
-                      </div>
-                      <div className="col-span-2">
-                        <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
-                          Fastest Lap
-                        </dt>
-                        <dd className="truncate font-mono text-f1-text-secondary">
-                          {driverNameMap[item.fastestLapDriverId] ??
-                            item.fastestLapDriverId}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Tablet & Desktop full table */}
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[640px] text-left text-xs">
+                <table className="w-full min-w-[780px] text-left text-xs">
                   <thead className="border-b border-f1-border bg-f1-bg-alt font-mono text-[10px] tracking-wider text-f1-text-muted uppercase">
                     <tr>
                       <th className="px-4 py-2.5">{isKo ? "회원" : "Member"}</th>
@@ -286,35 +322,70 @@ export function AdminF1Controls({
                       <th className="px-4 py-2.5">P3</th>
                       <th className="px-4 py-2.5">FL</th>
                       <th className="px-4 py-2.5 text-right">{isKo ? "획득 점수" : "Points"}</th>
+                      <th className="px-4 py-2.5 text-right">{isKo ? "보상 지급" : "Reward"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-f1-border">
-                    {racePredictions.map((item) => (
-                      <tr key={item.id} className="hover:bg-f1-bg-alt/60">
-                        <td className="px-4 py-2.5 font-display font-bold text-f1-text">
-                          {item.userNickname}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
-                          {driverNameMap[item.poleDriverId] ?? item.poleDriverId}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
-                          {driverNameMap[item.p1DriverId] ?? item.p1DriverId}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
-                          {driverNameMap[item.p2DriverId] ?? item.p2DriverId}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
-                          {driverNameMap[item.p3DriverId] ?? item.p3DriverId}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
-                          {driverNameMap[item.fastestLapDriverId] ??
-                            item.fastestLapDriverId}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono font-black text-f1-red tabular-nums">
-                          {item.pointsAwarded} pts
-                        </td>
-                      </tr>
-                    ))}
+                    {racePredictions.map((item) => {
+                      const currentPlan = memberPlanMap.get(item.userId) ?? "free";
+                      return (
+                        <tr key={item.id} className="hover:bg-f1-bg-alt/60">
+                          <td className="px-4 py-2.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-display font-bold text-f1-text">
+                                {item.userNickname}
+                              </span>
+                              <PlanBadge plan={currentPlan} compact />
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
+                            {driverNameMap[item.poleDriverId] ?? item.poleDriverId}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
+                            {driverNameMap[item.p1DriverId] ?? item.p1DriverId}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
+                            {driverNameMap[item.p2DriverId] ?? item.p2DriverId}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
+                            {driverNameMap[item.p3DriverId] ?? item.p3DriverId}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-f1-text-secondary">
+                            {driverNameMap[item.fastestLapDriverId] ??
+                              item.fastestLapDriverId}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono font-black text-f1-red tabular-nums">
+                            {item.pointsAwarded} pts
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={
+                                  currentPlan === "pro" || currentPlan === "vip"
+                                }
+                                onClick={() =>
+                                  void onUpdateMemberPlan(item.userId, "pro")
+                                }
+                                className="cursor-pointer rounded border border-f1-red/50 bg-f1-red/10 px-2 py-1 font-mono text-[10px] font-bold text-f1-red uppercase transition-colors hover:bg-f1-red hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+                              >
+                                PRO
+                              </button>
+                              <button
+                                type="button"
+                                disabled={currentPlan === "vip"}
+                                onClick={() =>
+                                  void onUpdateMemberPlan(item.userId, "vip")
+                                }
+                                className="cursor-pointer rounded border border-amber-500/60 bg-amber-500/12 px-2 py-1 font-mono text-[10px] font-bold text-amber-600 uppercase transition-colors hover:bg-amber-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-35 dark:text-amber-300"
+                              >
+                                VIP
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

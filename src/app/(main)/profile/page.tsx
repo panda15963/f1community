@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoadingSkeleton } from "@/components/common/PageLoadingSkeleton";
+import { getPredictionLeaderboard } from "@/features/predictions/services/predictionService";
 import { getTeams } from "@/features/team/services/teamService";
 import { ProfileView } from "@/features/user/components/ProfileView";
 
@@ -9,8 +10,11 @@ export const metadata: Metadata = {
 };
 
 async function ProfileContent() {
-  const teams = await getTeams();
-  return <ProfileView teams={teams} />;
+  const [teams, leaderboard] = await Promise.all([
+    getTeams(),
+    getPredictionLeaderboard(),
+  ]);
+  return <ProfileView teams={teams} leaderboard={leaderboard} />;
 }
 
 export default function ProfilePage() {

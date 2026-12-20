@@ -5,6 +5,7 @@ import {
   type LiveRadioStation,
   type RadioGenreFilter,
 } from "@/features/radio/types/liveRadio";
+import { logger } from "@/lib/logger";
 
 const RADIO_BROWSER_MIRRORS = [
   "https://de1.api.radio-browser.info",
@@ -186,6 +187,10 @@ export async function GET(request: NextRequest) {
   const rawList = await fetchFromRadioBrowser(params.toString());
 
   if (!rawList) {
+    logger.warn("radio-browser", "stations.fallback_curated", {
+      genre,
+      hasQuery: Boolean(query),
+    });
     const fallback = filterCuratedFallback(genre, query);
     const payload: LiveRadioPayload = {
       genre,

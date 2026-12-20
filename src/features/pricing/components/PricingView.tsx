@@ -6,13 +6,22 @@ import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PlanBadge } from "@/components/common/PlanBadge";
-import { hasSupabaseEnv } from "@/config/env";
+import { hasSupabaseEnv, hasTossClientEnv } from "@/config/env";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { updateUserPlan } from "@/features/auth/services/authService";
 import type {
   BillingCycle,
   MembershipPlanId,
 } from "@/features/auth/types/auth";
+import {
+  formatKrw,
+  getPlanCheckoutSpec,
+  isPaidPlan,
+} from "@/features/payments/constants/plans";
+import {
+  launchTossCheckout,
+  type TossPaymentMethod,
+} from "@/lib/payments/tossSdk";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -197,10 +206,10 @@ const FAQ_ITEMS = [
     aKo: "네, Supabase 계정에 연동되므로 PC 웹, 설치형 PWA, Android/iOS 앱 어디서 로그인해도 동일한 멤버십이 유지됩니다.",
   },
   {
-    qEn: "Will my card be charged right now?",
-    qKo: "지금 플랜을 선택하면 바로 결제가 되나요?",
-    aEn: "No. Payment gateway checkout (Stripe / Toss Payments) is not connected yet, so you can preview and switch tiers freely without charge.",
-    aKo: "아니요. 현재는 결제 모듈(Stripe / 토스페이먼츠) 연동 전 체험 모드이므로 비용 청구 없이 플랜 전환과 배지를 바로 테스트하실 수 있습니다.",
+    qEn: "Which payment methods are supported?",
+    qKo: "어떤 결제 수단을 지원하나요?",
+    aEn: "Paid PRO and VIP passes are processed securely via Toss Payments, supporting Korean credit/debit cards, KakaoPay, TossPay, NaverPay, and bank transfer.",
+    aKo: "유료 PRO · VIP 멤버십은 토스페이먼츠를 통해 신용·체크카드, 카카오페이, 토스페이, 네이버페이, 계좌이체 결제를 안전하게 지원합니다.",
   },
 ];
 
@@ -214,6 +223,7 @@ export function PricingView() {
     user?.billingCycle ?? "yearly"
   );
   const [pendingPlan, setPendingPlan] = useState<PlanDefinition | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<TossPaymentMethod>("CARD");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -243,6 +253,8 @@ export function PricingView() {
     setPendingPlan(plan);
   };
 
+  const tossReady = hasTossClientEnv();
+
   const handleConfirmPlan = async () => {
     if (!pendingPlan) return;
     setSubmitting(true);
@@ -255,6 +267,78 @@ export function PricingView() {
       return;
     }
 
+    // Paid PRO / VIP plans go through Toss Payments Checkout when Toss keys are configured
+    if (isPaidPlan(pendingPlan.id) && tossReady) {
+      try {
+        const prepareRes = await fetch("/api/payments/toss/prepare", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            plan: pendingPlan.id,
+            billingCycle,
+          }),
+        });
+
+        const prepareData = (await prepareRes.json().catch(() => ({}))) as {
+          clientKey?: string;
+          orderId?: string;
+          orderName?: string;
+          amount?: number;
+          customerKey?: string;
+          customerEmail?: string;
+          customerName?: string;
+          error?: string;
+        };
+
+        if (
+          !prepareRes.ok ||
+          !prepareData.clientKey ||
+          !prepareData.orderId ||
+          !prepareData.orderName ||
+          !prepareData.amount ||
+          !prepareData.customerKey
+        ) {
+          setSubmitting(false);
+          setFeedback({
+            type: "error",
+            text:
+              prepareData.error ??
+              (locale === "ko"
+                ? "결제 준비 요청에 실패했습니다."
+                : "Failed to prepare Toss Payments checkout."),
+          });
+          return;
+        }
+
+        const origin = window.location.origin;
+        await launchTossCheckout({
+          clientKey: prepareData.clientKey,
+          customerKey: prepareData.customerKey,
+          method: paymentMethod,
+          amount: prepareData.amount,
+          orderId: prepareData.orderId,
+          orderName: prepareData.orderName,
+          customerEmail: prepareData.customerEmail,
+          customerName: prepareData.customerName,
+          successUrl: `${origin}/pricing/success`,
+          failUrl: `${origin}/pricing/fail`,
+        });
+        setSubmitting(false);
+        return;
+      } catch (err) {
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : locale === "ko"
+              ? "토스페이먼츠 결제창을 열지 못했습니다."
+              : "Could not open Toss Payments checkout.";
+        setSubmitting(false);
+        setFeedback({ type: "error", text: message });
+        return;
+      }
+    }
+
+    // Free downgrade OR preview mode when Toss keys are not configured yet
     const result = await updateUserPlan({
       plan: pendingPlan.id,
       billingCycle,
@@ -580,17 +664,81 @@ export function PricingView() {
                       : t.pricing.monthly}
                   </div>
                 </div>
-                <div className="font-mono text-base font-black text-f1-text">
-                  {formatPrice(pendingPlan)}
-                  <span className="text-[11px] font-normal text-f1-text-muted">
-                    {t.pricing.perMonth}
-                  </span>
+                <div className="text-right font-mono">
+                  <div className="text-base font-black text-f1-text">
+                    {isPaidPlan(pendingPlan.id)
+                      ? formatKrw(
+                          getPlanCheckoutSpec(pendingPlan.id, billingCycle).amount
+                        )
+                      : formatPrice(pendingPlan)}
+                  </div>
+                  <div className="text-[10px] text-f1-text-muted">
+                    {isPaidPlan(pendingPlan.id)
+                      ? billingCycle === "yearly"
+                        ? locale === "ko"
+                          ? "연 1회 결제"
+                          : "Billed yearly"
+                        : locale === "ko"
+                          ? "월 1회 결제"
+                          : "Billed monthly"
+                      : locale === "ko"
+                        ? "무료 플랜"
+                        : "Free tier"}
+                  </div>
                 </div>
               </div>
 
-              <p className="text-xs leading-relaxed text-f1-text-secondary">
-                {t.pricing.confirmBody}
-              </p>
+              {isPaidPlan(pendingPlan.id) ? (
+                <div className="space-y-2">
+                  <p className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                    {locale === "ko" ? "토스페이먼츠 결제 수단" : "Toss Payment Method"}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        {
+                          id: "CARD",
+                          label:
+                            locale === "ko"
+                              ? "카드 · 간편결제"
+                              : "Card / EasyPay",
+                        },
+                        {
+                          id: "TRANSFER",
+                          label: locale === "ko" ? "계좌이체" : "Bank Transfer",
+                        },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPaymentMethod(opt.id)}
+                        className={cn(
+                          "cursor-pointer rounded-md border px-3 py-2 font-display text-xs font-bold transition-colors",
+                          paymentMethod === opt.id
+                            ? "border-f1-red bg-f1-red/10 text-f1-red"
+                            : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:text-f1-text"
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {!tossReady ? (
+                    <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                      {locale === "ko"
+                        ? ".env.local에 NEXT_PUBLIC_TOSS_CLIENT_KEY와 TOSS_SECRET_KEY를 추가하면 실제 토스페이먼츠 결제창이 열립니다. 현재는 체험 모드로 플랜만 전환됩니다."
+                        : "Add NEXT_PUBLIC_TOSS_CLIENT_KEY and TOSS_SECRET_KEY in .env.local to launch Toss Payments checkout. Running in preview switch mode."}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-xs leading-relaxed text-f1-text-secondary">
+                  {locale === "ko"
+                    ? "무료 그랜드스탠드 플랜으로 즉시 전환됩니다. 기존 결제 내역과 영수증은 마이페이지에서 계속 확인하실 수 있습니다."
+                    : "Switch back to the free Grandstand tier immediately. Past receipts remain available in My Paddock."}
+                </p>
+              )}
 
               <div className="flex items-center gap-2.5">
                 <Button
@@ -600,7 +748,13 @@ export function PricingView() {
                   onClick={() => void handleConfirmPlan()}
                   className="flex-1 uppercase"
                 >
-                  {submitting ? t.pricing.updating : t.pricing.confirmButton}
+                  {submitting
+                    ? t.pricing.updating
+                    : isPaidPlan(pendingPlan.id) && tossReady
+                      ? locale === "ko"
+                        ? "토스페이먼츠로 결제하기"
+                        : "Pay with Toss Payments"
+                      : t.pricing.confirmButton}
                 </Button>
                 <Button
                   variant="secondary"
