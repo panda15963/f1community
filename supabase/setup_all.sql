@@ -543,18 +543,28 @@ on conflict (id) do nothing;
 
 insert into public.drivers (id, number, code, name, nationality, team_id, team_name, points)
 values
-  ('norris', 4, 'NOR', 'Lando Norris', 'GBR', 'mclaren', 'McLaren', 398),
+  ('norris', 1, 'NOR', 'Lando Norris', 'GBR', 'mclaren', 'McLaren', 398),
   ('leclerc', 16, 'LEC', 'Charles Leclerc', 'MON', 'ferrari', 'Ferrari', 389),
-  ('verstappen', 1, 'VER', 'Max Verstappen', 'NED', 'red-bull', 'Red Bull Racing', 381),
+  ('verstappen', 3, 'VER', 'Max Verstappen', 'NED', 'red-bull', 'Red Bull Racing', 381),
   ('piastri', 81, 'PIA', 'Oscar Piastri', 'AUS', 'mclaren', 'McLaren', 324),
   ('hamilton', 44, 'HAM', 'Lewis Hamilton', 'GBR', 'ferrari', 'Ferrari', 312),
   ('russell', 63, 'RUS', 'George Russell', 'GBR', 'mercedes', 'Mercedes', 278),
+  ('hadjar', 6, 'HAD', 'Isack Hadjar', 'FRA', 'red-bull', 'Red Bull Racing', 213),
   ('antonelli', 12, 'ANT', 'Kimi Antonelli', 'ITA', 'mercedes', 'Mercedes', 208),
   ('alonso', 14, 'ALO', 'Fernando Alonso', 'ESP', 'aston-martin', 'Aston Martin', 164),
   ('sainz', 55, 'SAI', 'Carlos Sainz', 'ESP', 'williams', 'Williams', 102),
+  ('stroll', 18, 'STR', 'Lance Stroll', 'CAN', 'aston-martin', 'Aston Martin', 78),
   ('gasly', 10, 'GAS', 'Pierre Gasly', 'FRA', 'alpine', 'Alpine', 68),
+  ('lawson', 30, 'LAW', 'Liam Lawson', 'NZL', 'racing-bulls', 'Racing Bulls', 48),
   ('albon', 23, 'ALB', 'Alexander Albon', 'THA', 'williams', 'Williams', 46),
-  ('hulkenberg', 27, 'HUL', 'Nico Hülkenberg', 'GER', 'audi', 'Audi', 34)
+  ('ocon', 31, 'OCO', 'Esteban Ocon', 'FRA', 'haas', 'Haas F1 Team', 38),
+  ('hulkenberg', 27, 'HUL', 'Nico Hülkenberg', 'GER', 'audi', 'Audi', 34),
+  ('lindblad', 41, 'LIN', 'Arvid Lindblad', 'GBR', 'racing-bulls', 'Racing Bulls', 30),
+  ('colapinto', 43, 'COL', 'Franco Colapinto', 'ARG', 'alpine', 'Alpine', 26),
+  ('bearman', 87, 'BEA', 'Oliver Bearman', 'GBR', 'haas', 'Haas F1 Team', 24),
+  ('perez', 11, 'PER', 'Sergio Pérez', 'MEX', 'cadillac', 'Cadillac', 16),
+  ('bortoleto', 5, 'BOR', 'Gabriel Bortoleto', 'BRA', 'audi', 'Audi', 12),
+  ('bottas', 77, 'BOT', 'Valtteri Bottas', 'FIN', 'cadillac', 'Cadillac', 12)
 on conflict (id) do nothing;
 
 insert into public.circuits (id, name, country, city, length_km, laps, lap_record, latitude, longitude)

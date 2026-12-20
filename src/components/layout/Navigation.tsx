@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { F1Logo } from "@/components/common/F1Logo";
 import { PlanBadge } from "@/components/common/PlanBadge";
-import { siteConfig, type NavKey } from "@/config/site";
+import {
+  siteConfig,
+  type NavGroupKey,
+  type NavKey,
+} from "@/config/site";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
@@ -20,38 +24,268 @@ const BOTTOM_NAV_KEYS = new Set<NavKey>([
   "teams",
 ]);
 
+function isRouteActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function getNavIcon(key: Exclude<NavKey, "community">): ReactNode {
+  switch (key) {
+    case "races":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      );
+    case "standings":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+      );
+    case "circuits":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="10" r="3" />
+          <path d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 7 8 11.7Z" />
+        </svg>
+      );
+    case "drivers":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+        </svg>
+      );
+    case "teams":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 2L3 7v6c0 5.5 3.8 8.7 9 10 5.2-1.3 9-4.5 9-10V7l-9-5z" />
+        </svg>
+      );
+    case "predictions":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 20V10" />
+          <path d="M18 20V4" />
+          <path d="M6 20v-4" />
+        </svg>
+      );
+    case "radio":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+          <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+          <circle cx="12" cy="12" r="2" />
+          <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+          <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+        </svg>
+      );
+  }
+}
+
 export function Navigation() {
   const pathname = usePathname();
   const { t } = useI18n();
+  const [openGroup, setOpenGroup] = useState<NavGroupKey | null>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const handleOpenGroup = (groupKey: NavGroupKey) => {
+    clearCloseTimer();
+    setOpenGroup(groupKey);
+  };
+
+  const handleScheduleClose = () => {
+    clearCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setOpenGroup(null);
+    }, 140);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!openGroup) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(event.target as Node)) {
+        setOpenGroup(null);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenGroup(null);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleEsc);
+    };
+  }, [openGroup]);
 
   return (
     <nav
+      ref={navRef}
       aria-label={t.nav.mainMenuLabel}
       className="flex h-full items-center gap-1"
     >
-      {siteConfig.navItems.map((item) => {
-        const isActive =
-          pathname === item.href || pathname.startsWith(`${item.href}/`);
+      {siteConfig.topNav.map((entry) => {
+        if (entry.type === "link") {
+          const isActive = isRouteActive(pathname, entry.href);
+          return (
+            <Link
+              key={entry.href}
+              href={entry.href}
+              onClick={() => setOpenGroup(null)}
+              className={cn(
+                "flex h-16 items-center px-4 font-display text-sm font-bold tracking-wider uppercase transition-colors",
+                isActive
+                  ? "text-f1-text dark:text-white"
+                  : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
+              )}
+            >
+              <span className="relative inline-flex h-full items-center">
+                {t.nav[entry.key]}
+                <span
+                  className={cn(
+                    "absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm transition-opacity",
+                    isActive ? "bg-f1-red opacity-100" : "opacity-0"
+                  )}
+                />
+              </span>
+            </Link>
+          );
+        }
+
+        const isGroupActive = entry.items.some((item) =>
+          isRouteActive(pathname, item.href)
+        );
+        const isOpen = openGroup === entry.groupKey;
 
         return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "relative flex h-16 items-center px-3.5 font-display text-sm font-bold tracking-wider uppercase transition-colors",
-              isActive
-                ? "text-f1-text dark:text-white"
-                : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
-            )}
+          <div
+            key={entry.groupKey}
+            className="relative flex h-full items-center"
+            onMouseEnter={() => handleOpenGroup(entry.groupKey)}
+            onMouseLeave={handleScheduleClose}
           >
-            {t.nav[item.key]}
-            <span
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              aria-haspopup="menu"
+              onClick={() => {
+                clearCloseTimer();
+                setOpenGroup((prev) =>
+                  prev === entry.groupKey ? null : entry.groupKey
+                );
+              }}
               className={cn(
-                "absolute right-2 bottom-0 left-2 h-[3px] rounded-t-sm transition-opacity",
-                isActive ? "bg-f1-red opacity-100" : "opacity-0"
+                "flex h-16 cursor-pointer items-center gap-1.5 px-4 font-display text-sm font-bold tracking-wider uppercase transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f1-red/60",
+                isGroupActive || isOpen
+                  ? "text-f1-text dark:text-white"
+                  : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
               )}
-            />
-          </Link>
+            >
+              <span className="relative inline-flex h-full items-center">
+                {t.nav.groups[entry.groupKey]}
+                <span
+                  className={cn(
+                    "absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm transition-opacity",
+                    isGroupActive || isOpen
+                      ? "bg-f1-red opacity-100"
+                      : "opacity-0"
+                  )}
+                />
+              </span>
+              <svg
+                className={cn(
+                  "h-3.5 w-3.5 text-f1-text-muted transition-transform duration-200 dark:text-zinc-400",
+                  isOpen ? "rotate-180 text-f1-red" : ""
+                )}
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </button>
+
+            {isOpen ? (
+              <div
+                role="menu"
+                className="absolute top-full left-0 z-50 w-72 pt-1.5"
+              >
+                <div className="overflow-hidden rounded-tr-2xl rounded-b-lg rounded-tl-sm border border-f1-border border-t-2 border-t-f1-red bg-f1-surface p-1.5 shadow-xl dark:border-f1-carbon-border dark:bg-f1-carbon dark:shadow-2xl">
+                  {entry.items.map((item) => {
+                    const isChildActive = isRouteActive(pathname, item.href);
+                    const descKey = item.key as Exclude<NavKey, "community">;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        role="menuitem"
+                        onClick={() => setOpenGroup(null)}
+                        className={cn(
+                          "group flex items-start gap-3 rounded-md px-3 py-2.5 transition-colors",
+                          isChildActive
+                            ? "bg-f1-red/10 text-f1-text dark:bg-f1-red/15 dark:text-white"
+                            : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-200 dark:hover:bg-white/10 dark:hover:text-white"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors",
+                            isChildActive
+                              ? "border-f1-red/40 bg-f1-red text-white"
+                              : "border-f1-border bg-f1-bg-alt text-f1-text-muted group-hover:border-f1-red/40 group-hover:text-f1-red dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-300"
+                          )}
+                        >
+                          {getNavIcon(descKey)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-xs font-black tracking-wider uppercase">
+                              {t.nav[item.key]}
+                            </span>
+                            <span className="text-xs text-f1-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-f1-red dark:text-zinc-500">
+                              &rsaquo;
+                            </span>
+                          </div>
+                          <p className="mt-0.5 line-clamp-1 text-[11px] text-f1-text-muted dark:text-zinc-400">
+                            {t.nav.descriptions[descKey]}
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
         );
       })}
     </nav>
@@ -76,9 +310,16 @@ export function MobileNavigation() {
 
   if (!isMobileMenuOpen) return null;
 
-  const drawerNavItems = siteConfig.navItems.filter(
-    (item) => !BOTTOM_NAV_KEYS.has(item.key)
-  );
+  const drawerGroups = siteConfig.topNav
+    .filter(
+      (entry): entry is Extract<(typeof siteConfig.topNav)[number], { type: "dropdown" }> =>
+        entry.type === "dropdown"
+    )
+    .map((group) => ({
+      groupKey: group.groupKey,
+      items: group.items.filter((item) => !BOTTOM_NAV_KEYS.has(item.key)),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <div
@@ -115,54 +356,44 @@ export function MobileNavigation() {
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
-          {/* Secondary sections not present in MobileBottomNav */}
-          <div>
-            <p className="mb-2 px-2 font-mono text-[10px] font-bold tracking-[0.18em] text-f1-text-muted uppercase dark:text-zinc-400">
-              {isKo ? "추가 섹션" : "EXPLORE"}
-            </p>
-            <div className="space-y-1">
-              {drawerNavItems.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={closeMobileMenu}
-                    className={cn(
-                      "flex items-center justify-between rounded-md px-3 py-2.5 font-display text-sm font-bold tracking-wider uppercase transition-colors",
-                      isActive
-                        ? "border-l-4 border-f1-red bg-f1-bg-alt text-f1-text dark:bg-white/10 dark:text-white"
-                        : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
-                    )}
-                  >
-                    <span>{t.nav[item.key]}</span>
-                    <span className="text-xs text-f1-text-muted dark:text-zinc-500">
-                      &rsaquo;
-                    </span>
-                  </Link>
-                );
-              })}
-
-              <Link
-                href={ROUTES.radio}
-                onClick={closeMobileMenu}
-                className={cn(
-                  "flex items-center justify-between rounded-md px-3 py-2.5 font-display text-sm font-bold tracking-wider uppercase transition-colors",
-                  pathname === ROUTES.radio
-                    ? "border-l-4 border-f1-red bg-f1-bg-alt text-f1-text dark:bg-white/10 dark:text-white"
-                    : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
-                )}
-              >
-                <span>{t.nav.radio}</span>
-                <span className="text-xs text-f1-text-muted dark:text-zinc-500">
-                  &rsaquo;
-                </span>
-              </Link>
+          {drawerGroups.map((group) => (
+            <div key={group.groupKey}>
+              <p className="mb-2 px-2 font-mono text-[10px] font-bold tracking-[0.18em] text-f1-text-muted uppercase dark:text-zinc-400">
+                {t.nav.groups[group.groupKey]}
+              </p>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const isActive = isRouteActive(pathname, item.href);
+                  const descKey = item.key as Exclude<NavKey, "community">;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={closeMobileMenu}
+                      className={cn(
+                        "flex items-center justify-between rounded-md px-3 py-2.5 transition-colors",
+                        isActive
+                          ? "border-l-4 border-f1-red bg-f1-bg-alt text-f1-text dark:bg-white/10 dark:text-white"
+                          : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-display text-sm font-bold tracking-wider uppercase">
+                          {t.nav[item.key]}
+                        </div>
+                        <div className="truncate text-[11px] text-f1-text-muted dark:text-zinc-400">
+                          {t.nav.descriptions[descKey]}
+                        </div>
+                      </div>
+                      <span className="ml-2 text-xs text-f1-text-muted dark:text-zinc-500">
+                        &rsaquo;
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ))}
 
           {/* Membership */}
           <div>

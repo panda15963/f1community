@@ -69,6 +69,7 @@ function ensureInitialized() {
       touchSessionActivity();
     } else if (event === "SIGNED_OUT") {
       clearSessionActivity();
+      setFavoriteTeamFlair(null);
     }
 
     if (session?.user) {
@@ -145,6 +146,7 @@ export async function signOutAuth() {
   const result = await signOutService();
   if (!result.error) {
     clearSessionActivity();
+    setFavoriteTeamFlair(null);
     setAuthSnapshot({ user: null, isLoading: false });
     if (typeof window !== "undefined") {
       void fetch("/api/spotify/session", { method: "DELETE" }).catch(() => {

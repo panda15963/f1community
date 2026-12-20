@@ -10,9 +10,12 @@ import {
   type RefObject,
 } from "react";
 import {
+  buildStationStreamCandidates,
   CURATED_LIVE_STATIONS,
+  WORLD_RADIO_COUNTRIES,
   type LiveRadioPayload,
   type LiveRadioStation,
+  type RadioCountryEntry,
   type RadioGenreFilter,
 } from "../types/liveRadio";
 import type {
@@ -93,6 +96,8 @@ export function useFloatingRadio({
   onBeforePlay,
 }: UseFloatingRadioOptions) {
   const activeSourceRef = useRef<RadioSubMode>("team");
+  const playAttemptRef = useRef(0);
+  const isTryingFallbacksRef = useRef(false);
 
   // Shared audio playback state
   const [playingSource, setPlayingSource] = useState<RadioSubMode | null>(null);
@@ -121,6 +126,13 @@ export function useFloatingRadio({
     () => EMPTY_FAVS
   );
   const [liveFilter, setLiveFilter] = useState<LiveStationFilter>("featured");
+  const [liveCountry, setLiveCountry] = useState<string>("ALL");
+  const [liveCountries, setLiveCountries] = useState<RadioCountryEntry[]>(() =>
+    WORLD_RADIO_COUNTRIES.filter((c) => c.code !== "ALL").map((c) => ({
+      code: c.code,
+      stationCount: 0,
+    }))
+  );
   const [liveQuery, setLiveQuery] = useState("");
   const [liveSubmittedQuery, setLiveSubmittedQuery] = useState("");
   const [liveStations, setLiveStations] = useState<LiveRadioStation[]>(
@@ -164,6 +176,34 @@ export function useFloatingRadio({
     return () => controller.abort();
   }, [enabledTeam, teamYear, teamSessionKey, teamReloadTick]);
 
+  // Fetch full worldwide country list once when live tab activates
+  useEffect(() => {
+    if (!enabledLive) return;
+    const controller = new AbortController();
+
+    async function loadCountries() {
+      try {
+        const res = await fetch("/api/radio/countries", {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { countries?: RadioCountryEntry[] };
+        if (
+          !controller.signal.aborted &&
+          Array.isArray(data.countries) &&
+          data.countries.length > 0
+        ) {
+          setLiveCountries(data.countries);
+        }
+      } catch {
+        // Keep default countries on abort/offline
+      }
+    }
+
+    void loadCountries();
+    return () => controller.abort();
+  }, [enabledLive]);
+
   // Fetch Live Radio stations only after user activates live tab
   useEffect(() => {
     if (!enabledLive || liveFilter === "favorites") return;
@@ -173,6 +213,9 @@ export function useFloatingRadio({
       setLiveLoading(true);
       try {
         const params = new URLSearchParams({ genre: liveFilter });
+        if (liveCountry && liveCountry !== "ALL") {
+          params.set("country", liveCountry);
+        }
         if (liveSubmittedQuery.trim()) {
           params.set("q", liveSubmittedQuery.trim());
         }
@@ -183,6 +226,9 @@ export function useFloatingRadio({
         const data = (await res.json()) as LiveRadioPayload;
         if (!controller.signal.aborted) {
           setLiveStations(data.stations);
+          if (data.stations.length > 0 && activeSourceRef.current !== "live") {
+            setActiveLiveStation(data.stations[0]);
+          }
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -197,7 +243,7 @@ export function useFloatingRadio({
 
     void load();
     return () => controller.abort();
-  }, [enabledLive, liveFilter, liveSubmittedQuery, liveReloadTick]);
+  }, [enabledLive, liveFilter, liveCountry, liveSubmittedQuery, liveReloadTick]);
 
   const filteredTeamClips = useMemo(() => {
     const q = teamQuery.trim().toLowerCase();
@@ -244,6 +290,8 @@ export function useFloatingRadio({
   );
 
   const stopAudio = useCallback(() => {
+    playAttemptRef.current += 1;
+    isTryingFallbacksRef.current = false;
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
@@ -292,6 +340,7 @@ export function useFloatingRadio({
       const audio = audioRef.current;
       if (!audio) return;
 
+      const attemptId = ++playAttemptRef.current;
       onBeforePlay?.();
       setAudioError(null);
       activeSourceRef.current = "live";
@@ -299,19 +348,35 @@ export function useFloatingRadio({
       setActiveLiveStation(station);
       setIsBuffering(true);
 
-      audio.pause();
-      audio.src = station.streamUrl;
-      audio.load();
+      const candidates = buildStationStreamCandidates(station);
+      isTryingFallbacksRef.current = true;
 
-      try {
-        await audio.play();
-        setIsPlaying(true);
-        setIsBuffering(false);
-      } catch {
-        setIsPlaying(false);
-        setIsBuffering(false);
-        setAudioError(`Unable to connect to "${station.name}".`);
+      for (const candidateUrl of candidates) {
+        if (playAttemptRef.current !== attemptId) {
+          return;
+        }
+        try {
+          audio.pause();
+          audio.src = candidateUrl;
+          await audio.play();
+          if (playAttemptRef.current !== attemptId) {
+            return;
+          }
+          isTryingFallbacksRef.current = false;
+          setIsPlaying(true);
+          setIsBuffering(false);
+          setAudioError(null);
+          return;
+        } catch {
+          // Try next mirror or same-origin proxy fallback
+        }
       }
+
+      if (playAttemptRef.current !== attemptId) return;
+      isTryingFallbacksRef.current = false;
+      setIsPlaying(false);
+      setIsBuffering(false);
+      setAudioError(`Unable to connect to "${station.name}".`);
     },
     [audioRef, onBeforePlay]
   );
@@ -433,6 +498,7 @@ export function useFloatingRadio({
     setDuration,
     setIsPlaying,
     setIsBuffering,
+    isTryingFallbacksRef,
     handleEnded,
     stopAudio,
     seek,
@@ -465,9 +531,22 @@ export function useFloatingRadio({
     liveFilter,
     setLiveFilter: (filter: LiveStationFilter) => {
       setLiveFilter(filter);
+      if (filter === "kr") {
+        setLiveCountry("KR");
+      } else if (filter === "featured" && liveCountry === "KR") {
+        setLiveCountry("ALL");
+      }
       if (filter !== "favorites") {
         setLiveQuery("");
         setLiveSubmittedQuery("");
+      }
+    },
+    liveCountry,
+    liveCountries,
+    setLiveCountry: (country: string) => {
+      setLiveCountry(country);
+      if (liveFilter === "favorites") {
+        setLiveFilter("featured");
       }
     },
     liveQuery,

@@ -46,6 +46,7 @@ import {
   type AdminMemberRow,
   type AdminPredictionRow,
 } from "../services/adminService";
+import { AdminAnalyticsCharts } from "./AdminAnalyticsCharts";
 import { AdminAuditLogsTab } from "./AdminAuditLogsTab";
 import { AdminF1Controls } from "./AdminF1Controls";
 import { AdminSidebar, type AdminTabId } from "./AdminSidebar";
@@ -56,6 +57,7 @@ interface AdminDashboardProps {
   initialRaces: Race[];
   initialDrivers: Driver[];
   initialTeams: Team[];
+  serverNowIso?: string;
   serverAuthorized?: boolean;
 }
 
@@ -75,6 +77,7 @@ export function AdminDashboard({
   initialRaces,
   initialDrivers,
   initialTeams,
+  serverNowIso = "2026-12-20T00:00:00.000Z",
   serverAuthorized = false,
 }: AdminDashboardProps) {
   const router = useRouter();
@@ -731,6 +734,18 @@ export function AdminDashboard({
                   </Card>
                 ))}
               </div>
+
+              <AdminAnalyticsCharts
+                serverNowIso={serverNowIso}
+                members={members}
+                posts={posts}
+                comments={comments}
+                chatMessages={chatMessages}
+                payments={payments}
+                auditLogs={auditLogs}
+                drivers={drivers}
+                teams={teams}
+              />
 
               <div className="grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-2">
                 {/* Quick Pinned Notice Composer */}

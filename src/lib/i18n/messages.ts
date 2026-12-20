@@ -19,6 +19,7 @@ export interface Messages {
     home: string;
     community: string;
     races: string;
+    standings: string;
     drivers: string;
     teams: string;
     circuits: string;
@@ -33,6 +34,20 @@ export interface Messages {
     openMenu: string;
     closeMenu: string;
     account: string;
+    groups: {
+      racing: string;
+      grid: string;
+      fanZone: string;
+    };
+    descriptions: {
+      races: string;
+      standings: string;
+      circuits: string;
+      drivers: string;
+      teams: string;
+      predictions: string;
+      radio: string;
+    };
   };
   auth: {
     eyebrow: string;
@@ -503,6 +518,49 @@ export interface Messages {
     homeBannerCta: string;
     homeBannerPerks: [string, string, string];
   };
+  standings: {
+    eyebrow: string;
+    title: string;
+    archivePageTitle: string;
+    description: string;
+    seasonLabel: string;
+    decadeSelectorTitle: string;
+    viewAllDecades: string;
+    viewingAllDecades: string;
+    pickYearLabel: string;
+    tabDecadeArchive: string;
+    tabDrivers: string;
+    tabConstructors: string;
+    tabRaceResults: string;
+    sourceLive: string;
+    sourceArchive: string;
+    sourceHistorical: string;
+    colSeason: string;
+    colWdcChampion: string;
+    colWccChampion: string;
+    colSeasonDetail: string;
+    colPos: string;
+    colDriver: string;
+    colTeam: string;
+    colNationality: string;
+    colWins: string;
+    colPoints: string;
+    colRound: string;
+    colGrandPrix: string;
+    colDate: string;
+    colWinner: string;
+    colLaps: string;
+    colTime: string;
+    gapLeader: string;
+    loadingSeason: string;
+    loadError: string;
+    emptyResults: string;
+    viewFullStandings: string;
+    preWccBadge: string;
+    preWccNotice: string;
+    inspectSeason: string;
+    historicalSummaryNote: string;
+  };
 }
 
 export const messages: Record<Locale, Messages> = {
@@ -519,6 +577,7 @@ export const messages: Record<Locale, Messages> = {
       home: "Home",
       community: "Community",
       races: "Schedule",
+      standings: "Standings",
       drivers: "Drivers",
       teams: "Teams",
       circuits: "Circuits",
@@ -533,6 +592,20 @@ export const messages: Record<Locale, Messages> = {
       openMenu: "Open menu",
       closeMenu: "Close menu",
       account: "Sign In",
+      groups: {
+        racing: "Racing",
+        grid: "Grid",
+        fanZone: "Fan Zone",
+      },
+      descriptions: {
+        races: "Season calendar & race schedule",
+        standings: "1950–2026 decade archive & WDC/WCC",
+        circuits: "Global tracks & interactive map",
+        drivers: "Official 2026 22-driver lineup",
+        teams: "2026 constructors & 11 team cars",
+        predictions: "Grand Prix podium predictions",
+        radio: "Live F1 & worldwide radio streams",
+      },
     },
     auth: {
       eyebrow: "PADDOCK ACCESS",
@@ -1040,6 +1113,52 @@ export const messages: Record<Locale, Messages> = {
         "Priority Race Alerts",
       ],
     },
+    standings: {
+      eyebrow: "FIA FORMULA 1 WORLD CHAMPIONSHIP",
+      title: "Standings & Results",
+      archivePageTitle: "F1 Standings & Decade Archive (1950–2026)",
+      description:
+        "Browse every Formula 1 era by decade from 1950 to 2026, plus season-by-season WDC, WCC, and Grand Prix results.",
+      seasonLabel: "Jump to Season",
+      decadeSelectorTitle: "Explore by 10-Year Era (1950s – 2020s)",
+      viewAllDecades: "View All 8 Decades",
+      viewingAllDecades: "Showing All 8 Decades",
+      pickYearLabel: "Season",
+      tabDecadeArchive: "Decade Archive",
+      tabDrivers: "Drivers (WDC)",
+      tabConstructors: "Constructors (WCC)",
+      tabRaceResults: "Race Results",
+      sourceLive: "JOLPICA F1 ARCHIVE",
+      sourceArchive: "2026 OFFICIAL ARCHIVE",
+      sourceHistorical: "OFFICIAL CHAMPION ARCHIVE",
+      colSeason: "Year",
+      colWdcChampion: "Drivers' Champion (WDC)",
+      colWccChampion: "Constructors' Champion (WCC)",
+      colSeasonDetail: "Details",
+      colPos: "Pos",
+      colDriver: "Driver",
+      colTeam: "Team",
+      colNationality: "Nationality",
+      colWins: "Wins",
+      colPoints: "Points",
+      colRound: "Rd",
+      colGrandPrix: "Grand Prix",
+      colDate: "Date",
+      colWinner: "Winner",
+      colLaps: "Laps",
+      colTime: "Time",
+      gapLeader: "LEADER",
+      loadingSeason: "Loading season telemetry...",
+      loadError: "Unable to load standings for the selected season. Please try again.",
+      emptyResults: "No official results recorded for this season yet.",
+      viewFullStandings: "Full Standings",
+      preWccBadge: "Pre-WCC (1950–1957)",
+      preWccNotice:
+        "The FIA World Constructors' Championship (WCC) was officially introduced in 1958. Seasons from 1950 to 1957 awarded the Drivers' Championship only.",
+      inspectSeason: "Season",
+      historicalSummaryNote:
+        "Showing the verified FIA World Champion summary from the built-in 1950–2026 archive (live full-grid external feed is temporarily unavailable for this season).",
+    },
   },
   ko: {
     site: {
@@ -1054,6 +1173,7 @@ export const messages: Record<Locale, Messages> = {
       home: "홈",
       community: "커뮤니티",
       races: "레이스",
+      standings: "순위 · 기록",
       drivers: "드라이버",
       teams: "팀",
       circuits: "서킷",
@@ -1068,6 +1188,20 @@ export const messages: Record<Locale, Messages> = {
       openMenu: "메뉴 열기",
       closeMenu: "메뉴 닫기",
       account: "로그인",
+      groups: {
+        racing: "레이싱",
+        grid: "그리드",
+        fanZone: "팬 존",
+      },
+      descriptions: {
+        races: "그랑프리 일정 · 월간 캘린더",
+        standings: "1950–2026 10년별 기록 · WDC/WCC",
+        circuits: "전세계 F1 서킷 · 구글 지도",
+        drivers: "2026 공식 드라이버 22명 프로필",
+        teams: "2026 컨스트럭터 11개 팀 · 차량",
+        predictions: "그랑프리 포디움 승부 예측",
+        radio: "실시간 F1 · 글로벌 라디오",
+      },
     },
     auth: {
       eyebrow: "패독 액세스",
@@ -1574,6 +1708,52 @@ export const messages: Record<Locale, Messages> = {
         "광고 없는 패독",
         "레이스 우선 푸시 알림",
       ],
+    },
+    standings: {
+      eyebrow: "FIA 포뮬러 1 월드 챔피언십",
+      title: "순위 · 기록",
+      archivePageTitle: "F1 역대 기록 · 10년별 아카이브 (1950–2026)",
+      description:
+        "1950년 F1 출범부터 2026년까지 10년 주기(1950s~2020s)로 정리된 역대 챔피언과 시즌별 WDC·WCC·경기 결과를 확인하세요.",
+      seasonLabel: "시즌 바로가기",
+      decadeSelectorTitle: "10년 주기 연대별 탐색 (1950년대 – 2020년대)",
+      viewAllDecades: "전체 8개 연대 한눈에 보기",
+      viewingAllDecades: "전체 8개 연대 표시 중",
+      pickYearLabel: "연도 선택",
+      tabDecadeArchive: "10년별 역대 기록",
+      tabDrivers: "드라이버 (WDC)",
+      tabConstructors: "컨스트럭터 (WCC)",
+      tabRaceResults: "경기 결과",
+      sourceLive: "JOLPICA F1 아카이브",
+      sourceArchive: "2026 시즌 공식 기록",
+      sourceHistorical: "공식 챔피언 아카이브",
+      colSeason: "시즌",
+      colWdcChampion: "드라이버 챔피언 (WDC)",
+      colWccChampion: "컨스트럭터 챔피언 (WCC)",
+      colSeasonDetail: "시즌 보기",
+      colPos: "순위",
+      colDriver: "드라이버",
+      colTeam: "팀",
+      colNationality: "국적",
+      colWins: "우승",
+      colPoints: "포인트",
+      colRound: "라운드",
+      colGrandPrix: "그랑프리",
+      colDate: "날짜",
+      colWinner: "우승자",
+      colLaps: "랩",
+      colTime: "기록",
+      gapLeader: "선두",
+      loadingSeason: "시즌 기록을 불러오는 중...",
+      loadError: "선택한 시즌의 순위 데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      emptyResults: "아직 이 시즌의 공식 기록이 없습니다.",
+      viewFullStandings: "전체 순위 · 기록",
+      preWccBadge: "WCC 신설 전 (1950–1957)",
+      preWccNotice:
+        "FIA 컨스트럭터 챔피언십(WCC)은 1958 시즌부터 공식 신설되었습니다. 1950~1957 시즌은 드라이버 챔피언십(WDC)만 시상되었습니다.",
+      inspectSeason: "상세",
+      historicalSummaryNote:
+        "외부 전체 순위 피드가 일시적으로 응답하지 않아 내장 1950–2026 공식 챔피언 아카이브 요약 데이터를 표시합니다.",
     },
   },
 };

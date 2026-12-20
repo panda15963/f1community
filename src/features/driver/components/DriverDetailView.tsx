@@ -6,6 +6,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { TEAM_COLOR_MAP } from "@/lib/data/f1SeedData";
 import { useI18n } from "@/stores/localeStore";
 import type { Driver } from "../types/driver";
+import { DriverPortrait } from "./DriverPortrait";
 
 interface DriverDetailViewProps {
   driver: Driver;
@@ -36,8 +37,11 @@ export function DriverDetailView({
     })
     .join(" ");
 
+  const combinedPoints = teammate ? driver.points + teammate.points : driver.points;
   const driverShare = teammate
-    ? Math.round((driver.points / Math.max(driver.points + teammate.points, 1)) * 100)
+    ? combinedPoints > 0
+      ? Math.round((driver.points / combinedPoints) * 100)
+      : 50
     : 100;
   const teammateShare = 100 - driverShare;
 
@@ -58,31 +62,42 @@ export function DriverDetailView({
       >
         <div className="f1-telemetry-grid pointer-events-none absolute inset-0" />
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="rounded px-2.5 py-0.5 font-mono text-xs font-black text-white"
-                style={{ backgroundColor: teamColor }}
-              >
-                P{rank} · #{driver.number}
-              </span>
-              <span className="rounded bg-f1-chip px-2 py-0.5 font-mono text-xs font-bold text-f1-text">
-                {driver.code} · {driver.nationality}
-              </span>
-            </div>
-            <h1 className="mt-3 font-display text-3xl font-black tracking-tight text-f1-text sm:text-4xl">
-              {driver.name}
-            </h1>
-            <Link
-              href={`${ROUTES.teams}/${driver.teamId}`}
-              className="mt-1.5 inline-flex items-center gap-2 text-sm font-bold text-f1-text-secondary hover:text-f1-red"
-            >
-              <span
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: teamColor }}
+          <div className="flex items-end gap-5">
+            <div className="hidden h-32 w-28 shrink-0 overflow-hidden rounded-xl border border-f1-border bg-f1-bg-alt/80 pt-2 sm:block">
+              <DriverPortrait
+                name={driver.name}
+                code={driver.code}
+                number={driver.number}
+                teamColor={teamColor}
+                imageUrl={driver.imageUrl}
               />
-              {driver.teamName} &rsaquo;
-            </Link>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="rounded px-2.5 py-0.5 font-mono text-xs font-black text-white"
+                  style={{ backgroundColor: teamColor }}
+                >
+                  P{rank} · #{driver.number}
+                </span>
+                <span className="rounded bg-f1-chip px-2 py-0.5 font-mono text-xs font-bold text-f1-text">
+                  {driver.code} · {driver.nationality}
+                </span>
+              </div>
+              <h1 className="mt-3 font-display text-3xl font-black tracking-tight text-f1-text sm:text-4xl">
+                {driver.name}
+              </h1>
+              <Link
+                href={`${ROUTES.teams}/${driver.teamId}`}
+                className="mt-1.5 inline-flex items-center gap-2 text-sm font-bold text-f1-text-secondary hover:text-f1-red"
+              >
+                <span
+                  className="h-3 w-3 rounded-full"
+                  style={{ backgroundColor: teamColor }}
+                />
+                {driver.teamName} &rsaquo;
+              </Link>
+            </div>
           </div>
 
           <div className="flex items-end gap-6">

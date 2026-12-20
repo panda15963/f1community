@@ -122,10 +122,67 @@ export const TEAM_COLOR_MAP: Record<string, string> = Object.fromEntries(
   SEED_TEAMS.map((team) => [team.id, team.colorHex])
 );
 
+const F1_2026_MEDIA_BASE =
+  "https://media.formula1.com/image/upload/c_lfill,w_440/q_auto/v1740000000/common/f1/2026";
+
+function build2026PortraitUrl(teamSlug: string, driverSlug: string): string {
+  return `${F1_2026_MEDIA_BASE}/${teamSlug}/${driverSlug}/2026${teamSlug}${driverSlug}right.webp`;
+}
+
+export const OFFICIAL_2026_DRIVER_PORTRAITS_BY_CODE: Record<string, string> = {
+  NOR: build2026PortraitUrl("mclaren", "lannor01"),
+  PIA: build2026PortraitUrl("mclaren", "oscpia01"),
+  LEC: build2026PortraitUrl("ferrari", "chalec01"),
+  HAM: build2026PortraitUrl("ferrari", "lewham01"),
+  VER: build2026PortraitUrl("redbullracing", "maxver01"),
+  HAD: build2026PortraitUrl("redbullracing", "isahad01"),
+  RUS: build2026PortraitUrl("mercedes", "georus01"),
+  ANT: build2026PortraitUrl("mercedes", "andant01"),
+  ALO: build2026PortraitUrl("astonmartin", "feralo01"),
+  STR: build2026PortraitUrl("astonmartin", "lanstr01"),
+  SAI: build2026PortraitUrl("williams", "carsai01"),
+  ALB: build2026PortraitUrl("williams", "alealb01"),
+  GAS: build2026PortraitUrl("alpine", "piegas01"),
+  COL: build2026PortraitUrl("alpine", "fracol01"),
+  LAW: build2026PortraitUrl("racingbulls", "lialaw01"),
+  LIN: build2026PortraitUrl("racingbulls", "arvlin01"),
+  OCO: build2026PortraitUrl("haasf1team", "estoco01"),
+  BEA: build2026PortraitUrl("haasf1team", "olibea01"),
+  HUL: build2026PortraitUrl("audi", "nichul01"),
+  BOR: build2026PortraitUrl("audi", "gabbor01"),
+  PER: build2026PortraitUrl("cadillac", "serper01"),
+  BOT: build2026PortraitUrl("cadillac", "valbot01"),
+};
+
+export const OFFICIAL_2026_DRIVER_NUMBERS_BY_CODE: Record<string, number> = {
+  NOR: 1,
+  VER: 3,
+  BOR: 5,
+  HAD: 6,
+  GAS: 10,
+  PER: 11,
+  ANT: 12,
+  ALO: 14,
+  LEC: 16,
+  STR: 18,
+  ALB: 23,
+  HUL: 27,
+  LAW: 30,
+  OCO: 31,
+  LIN: 41,
+  COL: 43,
+  HAM: 44,
+  SAI: 55,
+  RUS: 63,
+  BOT: 77,
+  PIA: 81,
+  BEA: 87,
+};
+
 export const SEED_DRIVERS: Driver[] = [
   {
     id: "norris",
-    number: 4,
+    number: 1,
     code: "NOR",
     name: "Lando Norris",
     nationality: "GBR",
@@ -145,7 +202,7 @@ export const SEED_DRIVERS: Driver[] = [
   },
   {
     id: "verstappen",
-    number: 1,
+    number: 3,
     code: "VER",
     name: "Max Verstappen",
     nationality: "NED",
@@ -184,6 +241,16 @@ export const SEED_DRIVERS: Driver[] = [
     points: 278,
   },
   {
+    id: "hadjar",
+    number: 6,
+    code: "HAD",
+    name: "Isack Hadjar",
+    nationality: "FRA",
+    teamId: "red-bull",
+    teamName: "Red Bull Racing",
+    points: 213,
+  },
+  {
     id: "antonelli",
     number: 12,
     code: "ANT",
@@ -214,6 +281,16 @@ export const SEED_DRIVERS: Driver[] = [
     points: 102,
   },
   {
+    id: "stroll",
+    number: 18,
+    code: "STR",
+    name: "Lance Stroll",
+    nationality: "CAN",
+    teamId: "aston-martin",
+    teamName: "Aston Martin",
+    points: 78,
+  },
+  {
     id: "gasly",
     number: 10,
     code: "GAS",
@@ -222,6 +299,16 @@ export const SEED_DRIVERS: Driver[] = [
     teamId: "alpine",
     teamName: "Alpine",
     points: 68,
+  },
+  {
+    id: "lawson",
+    number: 30,
+    code: "LAW",
+    name: "Liam Lawson",
+    nationality: "NZL",
+    teamId: "racing-bulls",
+    teamName: "Racing Bulls",
+    points: 48,
   },
   {
     id: "albon",
@@ -234,6 +321,16 @@ export const SEED_DRIVERS: Driver[] = [
     points: 46,
   },
   {
+    id: "ocon",
+    number: 31,
+    code: "OCO",
+    name: "Esteban Ocon",
+    nationality: "FRA",
+    teamId: "haas",
+    teamName: "Haas F1 Team",
+    points: 38,
+  },
+  {
     id: "hulkenberg",
     number: 27,
     code: "HUL",
@@ -242,6 +339,66 @@ export const SEED_DRIVERS: Driver[] = [
     teamId: "audi",
     teamName: "Audi",
     points: 34,
+  },
+  {
+    id: "lindblad",
+    number: 41,
+    code: "LIN",
+    name: "Arvid Lindblad",
+    nationality: "GBR",
+    teamId: "racing-bulls",
+    teamName: "Racing Bulls",
+    points: 30,
+  },
+  {
+    id: "colapinto",
+    number: 43,
+    code: "COL",
+    name: "Franco Colapinto",
+    nationality: "ARG",
+    teamId: "alpine",
+    teamName: "Alpine",
+    points: 26,
+  },
+  {
+    id: "bearman",
+    number: 87,
+    code: "BEA",
+    name: "Oliver Bearman",
+    nationality: "GBR",
+    teamId: "haas",
+    teamName: "Haas F1 Team",
+    points: 24,
+  },
+  {
+    id: "perez",
+    number: 11,
+    code: "PER",
+    name: "Sergio Pérez",
+    nationality: "MEX",
+    teamId: "cadillac",
+    teamName: "Cadillac",
+    points: 16,
+  },
+  {
+    id: "bortoleto",
+    number: 5,
+    code: "BOR",
+    name: "Gabriel Bortoleto",
+    nationality: "BRA",
+    teamId: "audi",
+    teamName: "Audi",
+    points: 12,
+  },
+  {
+    id: "bottas",
+    number: 77,
+    code: "BOT",
+    name: "Valtteri Bottas",
+    nationality: "FIN",
+    teamId: "cadillac",
+    teamName: "Cadillac",
+    points: 12,
   },
 ];
 

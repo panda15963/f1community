@@ -6,12 +6,7 @@ import {
   type RadioGenreFilter,
 } from "@/features/radio/types/liveRadio";
 import { logger } from "@/lib/logger";
-
-const RADIO_BROWSER_MIRRORS = [
-  "https://de1.api.radio-browser.info",
-  "https://fi1.api.radio-browser.info",
-  "https://nl1.api.radio-browser.info",
-];
+import { fetchRadioBrowserJson } from "@/lib/radio/radioBrowser";
 
 const VALID_GENRES: RadioGenreFilter[] = [
   "featured",
@@ -46,40 +41,19 @@ interface RadioBrowserStationRaw {
 }
 
 async function fetchFromRadioBrowser(
-  queryString: string,
-  timeoutMs = 5500
+  queryString: string
 ): Promise<RadioBrowserStationRaw[] | null> {
-  for (const baseUrl of RADIO_BROWSER_MIRRORS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      const response = await fetch(
-        `${baseUrl}/json/stations/search?${queryString}`,
-        {
-          signal: controller.signal,
-          headers: {
-            Accept: "application/json",
-            "User-Agent": "F1CommunityWebRadio/1.0",
-          },
-          next: { revalidate: 300 },
-        }
-      );
-
-      if (!response.ok) continue;
-      const data = (await response.json()) as RadioBrowserStationRaw[];
-      if (Array.isArray(data)) return data;
-    } catch {
-      // Try next Radio Browser mirror
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  return null;
+  const data = await fetchRadioBrowserJson<RadioBrowserStationRaw[]>(
+    `/json/stations/search?${queryString}`,
+    5500,
+    300
+  );
+  return Array.isArray(data) ? data : null;
 }
 
-function normalizeStations(rawList: RadioBrowserStationRaw[]): LiveRadioStation[] {
+function normalizeStations(
+  rawList: RadioBrowserStationRaw[]
+): LiveRadioStation[] {
   const seenUrls = new Set<string>();
   const stations: LiveRadioStation[] = [];
 
@@ -88,7 +62,7 @@ function normalizeStations(rawList: RadioBrowserStationRaw[]): LiveRadioStation[
     const codec = (item.codec || "").toUpperCase().trim();
 
     if (
-      !streamUrl.startsWith("https://") ||
+      (!streamUrl.startsWith("https://") && !streamUrl.startsWith("http://")) ||
       item.hls === 1 ||
       item.lastcheckok === 0 ||
       (codec && !PLAYABLE_CODECS.has(codec))
@@ -133,7 +107,15 @@ function normalizeStations(rawList: RadioBrowserStationRaw[]): LiveRadioStation[
     });
   }
 
-  return stations.slice(0, 40);
+  // Prefer HTTPS streams first for fastest direct browser playback, then HTTP (played via proxy)
+  stations.sort((a, b) => {
+    const aHttps = a.streamUrl.startsWith("https://") ? 1 : 0;
+    const bHttps = b.streamUrl.startsWith("https://") ? 1 : 0;
+    if (aHttps !== bHttps) return bHttps - aHttps;
+    return b.votes - a.votes;
+  });
+
+  return stations.slice(0, 45);
 }
 
 function filterCuratedFallback(
@@ -163,25 +145,35 @@ export async function GET(request: NextRequest) {
     ? (rawGenre as RadioGenreFilter)
     : "featured";
   const query = (searchParams.get("q") || "").trim().slice(0, 60);
+  const rawCountry = (searchParams.get("country") || "ALL")
+    .trim()
+    .toUpperCase();
+  const countryCode = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : "ALL";
 
   const params = new URLSearchParams({
     hidebroken: "true",
-    is_https: "true",
     order: "votes",
     reverse: "true",
-    limit: "60",
+    limit: "80",
   });
 
   if (query) {
     params.set("name", query);
+  }
+  if (countryCode !== "ALL") {
+    params.set("countrycode", countryCode);
   } else if (genre === "kr") {
     params.set("countrycode", "KR");
-  } else if (genre === "kpop") {
-    params.set("tag", "kpop");
-  } else if (genre === "lofi") {
-    params.set("tag", "lofi");
-  } else if (genre !== "featured") {
-    params.set("tag", genre);
+  }
+
+  if (!query) {
+    if (genre === "kpop") {
+      params.set("tag", "kpop");
+    } else if (genre === "lofi") {
+      params.set("tag", "lofi");
+    } else if (genre !== "featured" && genre !== "kr") {
+      params.set("tag", genre);
+    }
   }
 
   const rawList = await fetchFromRadioBrowser(params.toString());
@@ -189,6 +181,7 @@ export async function GET(request: NextRequest) {
   if (!rawList) {
     logger.warn("radio-browser", "stations.fallback_curated", {
       genre,
+      countryCode,
       hasQuery: Boolean(query),
     });
     const fallback = filterCuratedFallback(genre, query);
@@ -204,22 +197,13 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  let stations = normalizeStations(rawList);
-
-  // Merge curated reliable HTTPS channels at the top for "featured" so playback always works smoothly
-  if (genre === "featured" && !query) {
-    const existingUrls = new Set(stations.map((s) => s.streamUrl));
-    const curatedTop = CURATED_LIVE_STATIONS.filter(
-      (s) => !existingUrls.has(s.streamUrl)
-    );
-    stations = [...curatedTop, ...stations].slice(0, 40);
-  }
+  const stations = normalizeStations(rawList);
 
   const payload: LiveRadioPayload = {
     genre,
     query,
-    stations,
-    source: "radio-browser",
+    stations: stations.length > 0 ? stations : CURATED_LIVE_STATIONS,
+    source: stations.length > 0 ? "radio-browser" : "curated",
     fetchedAt: new Date().toISOString(),
   };
 

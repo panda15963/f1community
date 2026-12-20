@@ -5,13 +5,13 @@ import { Card } from "@/components/common/Card";
 import { ROUTES } from "@/lib/constants/routes";
 import { useI18n } from "@/stores/localeStore";
 import type { Team } from "../types/team";
+import { TeamCarPhoto } from "./TeamCarPhoto";
 
 interface TeamCardProps {
   team: Team;
-  rank?: number;
 }
 
-export function TeamCard({ team, rank }: TeamCardProps) {
+export function TeamCard({ team }: TeamCardProps) {
   const { t } = useI18n();
 
   return (
@@ -19,66 +19,85 @@ export function TeamCard({ team, rank }: TeamCardProps) {
       <Card
         variant="team"
         teamColor={team.colorHex}
-        className="flex h-full flex-col justify-between p-5 group-hover:-translate-y-0.5"
+        className="relative flex h-full flex-col justify-between overflow-hidden p-5 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-lg sm:p-6"
       >
-      <div>
-        <div className="flex items-center justify-between border-b border-f1-border pb-3">
-          <div className="flex items-center gap-2.5">
-            {rank !== undefined ? (
-              <span className="font-display text-2xl font-black text-f1-text">
-                {rank}
-              </span>
-            ) : null}
-            <span
-              className="h-6 w-1.5 rounded-full"
-              style={{ backgroundColor: team.colorHex }}
-            />
-            <h2 className="font-display text-xl font-black text-f1-text">
-              {team.name}
-            </h2>
+        {/* Subtle top-right team color radial wash */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-16 h-48 w-48 rounded-full opacity-[0.12] blur-3xl transition-opacity duration-300 group-hover:opacity-[0.22]"
+          style={{ backgroundColor: team.colorHex }}
+        />
+
+        <div>
+          {/* Top Header: Formula1.com-style Constructor Identity (no points clutter) */}
+          <div className="relative z-10 flex items-center justify-between gap-3 border-b border-f1-border pb-3.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className="h-8 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: team.colorHex }}
+              />
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-xl font-black tracking-tight text-f1-text transition-colors group-hover:text-f1-red sm:text-2xl">
+                  {team.name}
+                </h2>
+                <p className="mt-0.5 truncate text-xs font-medium text-f1-text-secondary">
+                  {team.fullName}
+                </p>
+              </div>
+            </div>
+
+            <span className="shrink-0 rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider text-f1-text-secondary uppercase">
+              {team.powerUnit}
+            </span>
           </div>
 
-          <div className="text-right">
-            <div className="font-mono text-xl leading-none font-black text-f1-text tabular-nums">
-              {team.points}
-            </div>
-            <span className="mt-1 inline-block rounded bg-f1-carbon px-1.5 py-0.5 font-display text-[10px] font-bold tracking-wider text-white uppercase">
-              {t.teams.points}
-            </span>
+          {/* Centerpiece: Photorealistic Studio F1 Car Photo */}
+          <div className="relative z-10 mt-4 overflow-hidden rounded-xl border border-f1-border bg-[#15151E]">
+            <TeamCarPhoto
+              teamId={team.id}
+              teamName={team.name}
+              primaryColor={team.colorHex}
+            />
           </div>
         </div>
 
-        <p className="mt-2.5 text-xs font-medium text-f1-text-secondary">
-          {team.fullName}
-        </p>
+        {/* Bottom 3-Column Pit-Wall Specs + Livery Accent Line */}
+        <div className="relative z-10 mt-4">
+          <dl className="grid grid-cols-1 gap-3 border-t border-f1-border pt-3.5 text-xs sm:grid-cols-3">
+            <div className="min-w-0">
+              <dt className="font-mono text-[10px] font-bold tracking-wider text-f1-text-muted uppercase">
+                {t.teams.base}
+              </dt>
+              <dd className="mt-0.5 truncate font-semibold text-f1-text">
+                {team.base}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="font-mono text-[10px] font-bold tracking-wider text-f1-text-muted uppercase">
+                {t.teams.teamPrincipal}
+              </dt>
+              <dd className="mt-0.5 truncate font-semibold text-f1-text">
+                {team.teamPrincipal}
+              </dd>
+            </div>
+            <div className="min-w-0 sm:text-right">
+              <dt className="font-mono text-[10px] font-bold tracking-wider text-f1-text-muted uppercase">
+                {t.teams.powerUnit}
+              </dt>
+              <dd className="mt-0.5 truncate font-mono font-bold text-f1-text">
+                {team.powerUnit}
+              </dd>
+            </div>
+          </dl>
 
-        <dl className="mt-4 space-y-2 border-t border-f1-border pt-3.5 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <dt className="text-f1-text-muted">{t.teams.base}</dt>
-            <dd className="text-right font-semibold text-f1-text">{team.base}</dd>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <dt className="text-f1-text-muted">{t.teams.teamPrincipal}</dt>
-            <dd className="text-right font-semibold text-f1-text">
-              {team.teamPrincipal}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <dt className="text-f1-text-muted">{t.teams.powerUnit}</dt>
-            <dd className="rounded bg-f1-chip px-2 py-0.5 font-mono text-[11px] font-bold text-f1-text">
-              {team.powerUnit}
-            </dd>
-          </div>
-        </dl>
-      </div>
-
-      <div
-        className="mt-5 h-1.5 w-full rounded-full opacity-90"
-        style={{
-          background: `linear-gradient(90deg, ${team.colorHex}, transparent)`,
-        }}
-      />
-    </Card>
+          <div
+            className="mt-4 h-1.5 w-full rounded-full opacity-95"
+            style={{
+              background: `linear-gradient(90deg, ${team.colorHex} 0%, ${team.colorHex}66 55%, transparent 100%)`,
+            }}
+          />
+        </div>
+      </Card>
     </Link>
   );
 }

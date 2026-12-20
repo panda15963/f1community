@@ -8,6 +8,7 @@ import type {
   RadioSubMode,
   useFloatingRadio,
 } from "../hooks/useFloatingRadio";
+import { formatRadioCountryName } from "../types/liveRadio";
 
 type RadioController = ReturnType<typeof useFloatingRadio>;
 
@@ -432,8 +433,23 @@ export function FloatingRadioPanel({ mode, radio }: FloatingRadioPanelProps) {
         </div>
       </div>
 
-      {/* Station Search */}
+      {/* Country Selector + Station Search */}
       <form onSubmit={handleSearch} className="flex items-center gap-1.5">
+        <select
+          aria-label={isKo ? "국가 선택" : "Select country"}
+          value={radio.liveCountry}
+          onChange={(e) => radio.setLiveCountry(e.target.value)}
+          className="max-w-[120px] shrink-0 rounded-md border border-f1-border bg-f1-bg-alt px-2 py-1.5 font-display text-[11px] font-bold text-f1-text focus:border-f1-red focus:outline-none"
+        >
+          <option value="ALL">
+            {formatRadioCountryName("ALL", locale)}
+          </option>
+          {radio.liveCountries.map((c) => (
+            <option key={c.code} value={c.code}>
+              {formatRadioCountryName(c.code, locale, c.stationCount)}
+            </option>
+          ))}
+        </select>
         <input
           type="search"
           value={radio.liveQuery}

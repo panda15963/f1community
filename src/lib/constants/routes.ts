@@ -2,6 +2,7 @@ export const ROUTES = {
   home: "/",
   community: "/community",
   races: "/races",
+  standings: "/standings",
   drivers: "/drivers",
   teams: "/teams",
   circuits: "/circuits",

@@ -66,6 +66,8 @@ async function AdminContent() {
     getTeams(),
   ]);
 
+  const serverNowIso = new Date().toISOString();
+
   return (
     <AdminDashboard
       key="authorized"
@@ -74,6 +76,7 @@ async function AdminContent() {
       initialRaces={races}
       initialDrivers={drivers}
       initialTeams={teams}
+      serverNowIso={serverNowIso}
       serverAuthorized
     />
   );

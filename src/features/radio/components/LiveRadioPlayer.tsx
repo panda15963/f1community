@@ -14,9 +14,13 @@ import { Card } from "@/components/common/Card";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import {
+  buildStationStreamCandidates,
   CURATED_LIVE_STATIONS,
+  formatRadioCountryName,
+  WORLD_RADIO_COUNTRIES,
   type LiveRadioPayload,
   type LiveRadioStation,
+  type RadioCountryEntry,
   type RadioGenreFilter,
 } from "../types/liveRadio";
 
@@ -91,6 +95,13 @@ export function LiveRadioPlayer() {
 
   const [activeFilter, setActiveFilter] =
     useState<StationFilterTab>("featured");
+  const [selectedCountry, setSelectedCountry] = useState<string>("ALL");
+  const [countries, setCountries] = useState<RadioCountryEntry[]>(() =>
+    WORLD_RADIO_COUNTRIES.filter((c) => c.code !== "ALL").map((c) => ({
+      code: c.code,
+      stationCount: 0,
+    }))
+  );
   const [searchDraft, setSearchDraft] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
 
@@ -103,6 +114,8 @@ export function LiveRadioPlayer() {
 
   // Audio playback state
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playAttemptRef = useRef(0);
+  const isTryingFallbacksRef = useRef(false);
   const [activeStation, setActiveStation] = useState<LiveRadioStation | null>(
     CURATED_LIVE_STATIONS[0] ?? null
   );
@@ -110,6 +123,23 @@ export function LiveRadioPlayer() {
     "idle"
   );
   const [audioError, setAudioError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/radio/countries", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { countries?: RadioCountryEntry[] } | null) => {
+        if (
+          !controller.signal.aborted &&
+          data?.countries &&
+          data.countries.length > 0
+        ) {
+          setCountries(data.countries);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (activeFilter === "favorites") return;
@@ -120,6 +150,9 @@ export function LiveRadioPlayer() {
       try {
         const params = new URLSearchParams();
         params.set("genre", activeFilter);
+        if (selectedCountry && selectedCountry !== "ALL") {
+          params.set("country", selectedCountry);
+        }
         if (submittedQuery.trim()) {
           params.set("q", submittedQuery.trim());
         }
@@ -134,6 +167,9 @@ export function LiveRadioPlayer() {
 
         setStations(data.stations);
         setSource(data.source);
+        if (data.stations.length > 0) {
+          setActiveStation((prev) => prev ?? data.stations[0]);
+        }
       } catch {
         if (controller.signal.aborted) return;
         setStations(CURATED_LIVE_STATIONS);
@@ -147,7 +183,7 @@ export function LiveRadioPlayer() {
 
     void loadStations();
     return () => controller.abort();
-  }, [activeFilter, submittedQuery, reloadTick]);
+  }, [activeFilter, selectedCountry, submittedQuery, reloadTick]);
 
   // Stop live stream cleanly on unmount (e.g. when switching back to F1 Team Radio tab)
   useEffect(() => {
@@ -190,6 +226,8 @@ export function LiveRadioPlayer() {
   };
 
   const stopPlayback = useCallback(() => {
+    playAttemptRef.current += 1;
+    isTryingFallbacksRef.current = false;
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
@@ -204,25 +242,38 @@ export function LiveRadioPlayer() {
       const audio = audioRef.current;
       if (!audio) return;
 
+      const attemptId = ++playAttemptRef.current;
       setAudioError(null);
       setActiveStation(station);
       setStatus("buffering");
 
-      audio.pause();
-      audio.src = station.streamUrl;
-      audio.load();
+      const candidates = buildStationStreamCandidates(station);
+      isTryingFallbacksRef.current = true;
 
-      try {
-        await audio.play();
-        setStatus("playing");
-      } catch {
-        setStatus("idle");
-        setAudioError(
-          isKo
-            ? `"${station.name}" 스트림에 연결하지 못했습니다. 다른 방송국을 선택해 보세요.`
-            : `Unable to connect to "${station.name}". Try selecting another station.`
-        );
+      for (const candidateUrl of candidates) {
+        if (playAttemptRef.current !== attemptId) return;
+        try {
+          audio.pause();
+          audio.src = candidateUrl;
+          await audio.play();
+          if (playAttemptRef.current !== attemptId) return;
+          isTryingFallbacksRef.current = false;
+          setStatus("playing");
+          setAudioError(null);
+          return;
+        } catch {
+          // Try next mirror or same-origin stream proxy
+        }
       }
+
+      if (playAttemptRef.current !== attemptId) return;
+      isTryingFallbacksRef.current = false;
+      setStatus("idle");
+      setAudioError(
+        isKo
+          ? `"${station.name}" 스트림에 연결하지 못했습니다. 다른 방송국을 선택해 보세요.`
+          : `Unable to connect to "${station.name}". Try selecting another station.`
+      );
     },
     [isKo]
   );
@@ -291,7 +342,13 @@ export function LiveRadioPlayer() {
         onPlaying={() => setStatus("playing")}
         onWaiting={() => setStatus("buffering")}
         onPause={() => setStatus("idle")}
-        onError={() => {
+        onError={(e) => {
+          if (
+            !e.currentTarget.getAttribute("src") ||
+            isTryingFallbacksRef.current
+          ) {
+            return;
+          }
           setStatus("idle");
           if (activeStation) {
             setAudioError(
@@ -525,6 +582,24 @@ export function LiveRadioPlayer() {
           onSubmit={handleSearchSubmit}
           className="flex flex-col gap-2 sm:flex-row sm:items-center"
         >
+          <select
+            aria-label={isKo ? "국가 선택" : "Select country"}
+            value={selectedCountry}
+            onChange={(e) => {
+              setSelectedCountry(e.target.value);
+              if (activeFilter === "favorites") setActiveFilter("featured");
+            }}
+            className="rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 font-display text-xs font-bold text-f1-text focus:border-f1-red focus:outline-none sm:w-52"
+          >
+            <option value="ALL">
+              {formatRadioCountryName("ALL", locale)}
+            </option>
+            {countries.map((c) => (
+              <option key={c.code} value={c.code}>
+                {formatRadioCountryName(c.code, locale, c.stationCount)}
+              </option>
+            ))}
+          </select>
           <input
             type="search"
             value={searchDraft}

@@ -236,31 +236,39 @@ export function HomeHubView({
               </h2>
             </div>
 
-            <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setStandingTab("wdc")}
-                className={cn(
-                  "cursor-pointer rounded-md px-3.5 py-1.5 transition-colors",
-                  standingTab === "wdc"
-                    ? "bg-f1-red text-white"
-                    : "text-f1-text-secondary hover:text-f1-text"
-                )}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setStandingTab("wdc")}
+                  className={cn(
+                    "cursor-pointer rounded-md px-3.5 py-1.5 transition-colors",
+                    standingTab === "wdc"
+                      ? "bg-f1-red text-white"
+                      : "text-f1-text-secondary hover:text-f1-text"
+                  )}
+                >
+                  {t.home.tabDrivers}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStandingTab("wcc")}
+                  className={cn(
+                    "cursor-pointer rounded-md px-3.5 py-1.5 transition-colors",
+                    standingTab === "wcc"
+                      ? "bg-f1-red text-white"
+                      : "text-f1-text-secondary hover:text-f1-text"
+                  )}
+                >
+                  {t.home.tabConstructors}
+                </button>
+              </div>
+              <Link
+                href={ROUTES.standings}
+                className="font-display text-xs font-bold tracking-wider text-f1-red uppercase hover:underline"
               >
-                {t.home.tabDrivers}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStandingTab("wcc")}
-                className={cn(
-                  "cursor-pointer rounded-md px-3.5 py-1.5 transition-colors",
-                  standingTab === "wcc"
-                    ? "bg-f1-red text-white"
-                    : "text-f1-text-secondary hover:text-f1-text"
-                )}
-              >
-                {t.home.tabConstructors}
-              </button>
+                {t.standings.viewFullStandings} &rsaquo;
+              </Link>
             </div>
           </div>
 

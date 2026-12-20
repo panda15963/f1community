@@ -25,18 +25,9 @@ export function DriverList({ drivers }: DriverListProps) {
     return Array.from(map.entries());
   }, [drivers]);
 
-  const rankedDrivers = useMemo(
-    () =>
-      drivers.map((driver, idx) => ({
-        driver,
-        rank: idx + 1,
-      })),
-    [drivers]
-  );
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rankedDrivers.filter(({ driver }) => {
+    return drivers.filter((driver) => {
       const matchesTeam =
         selectedTeam === "all" || driver.teamId === selectedTeam;
       const matchesQuery =
@@ -46,7 +37,7 @@ export function DriverList({ drivers }: DriverListProps) {
         driver.teamName.toLowerCase().includes(q);
       return matchesTeam && matchesQuery;
     });
-  }, [rankedDrivers, query, selectedTeam]);
+  }, [drivers, query, selectedTeam]);
 
   return (
     <div>
@@ -102,9 +93,9 @@ export function DriverList({ drivers }: DriverListProps) {
           description={t.drivers.emptyDesc}
         />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map(({ driver, rank }) => (
-            <DriverCard key={driver.id} driver={driver} rank={rank} />
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((driver) => (
+            <DriverCard key={driver.id} driver={driver} />
           ))}
         </div>
       )}

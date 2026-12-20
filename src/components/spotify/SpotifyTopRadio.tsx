@@ -658,7 +658,13 @@ export function SpotifyTopRadio() {
           radio.setIsBuffering(false);
         }}
         onEnded={radio.handleEnded}
-        onError={() => {
+        onError={(e) => {
+          if (
+            !e.currentTarget.getAttribute("src") ||
+            radio.isTryingFallbacksRef.current
+          ) {
+            return;
+          }
           radio.setIsPlaying(false);
           radio.setIsBuffering(false);
           radio.setAudioError(

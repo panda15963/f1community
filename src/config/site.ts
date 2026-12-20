@@ -3,16 +3,32 @@ import { ROUTES } from "@/lib/constants/routes";
 export type NavKey =
   | "community"
   | "races"
+  | "standings"
   | "drivers"
   | "teams"
   | "circuits"
-  | "predictions";
+  | "predictions"
+  | "radio";
+
+export type NavGroupKey = "racing" | "grid" | "fanZone";
 
 export interface NavItem {
   key: NavKey;
   label: string;
   href: string;
 }
+
+export type TopNavEntry =
+  | {
+      type: "link";
+      key: NavKey;
+      href: string;
+    }
+  | {
+      type: "dropdown";
+      groupKey: NavGroupKey;
+      items: NavItem[];
+    };
 
 export const siteConfig = {
   name: "F1 Community",
@@ -21,9 +37,43 @@ export const siteConfig = {
   navItems: [
     { key: "community", label: "Community", href: ROUTES.community },
     { key: "races", label: "Schedule", href: ROUTES.races },
+    { key: "standings", label: "Standings", href: ROUTES.standings },
     { key: "predictions", label: "Predictions", href: ROUTES.predictions },
     { key: "drivers", label: "Drivers", href: ROUTES.drivers },
     { key: "teams", label: "Teams", href: ROUTES.teams },
     { key: "circuits", label: "Circuits", href: ROUTES.circuits },
+    { key: "radio", label: "Radio", href: ROUTES.radio },
   ] satisfies NavItem[],
+  topNav: [
+    {
+      type: "link",
+      key: "community",
+      href: ROUTES.community,
+    },
+    {
+      type: "dropdown",
+      groupKey: "racing",
+      items: [
+        { key: "races", label: "Schedule", href: ROUTES.races },
+        { key: "standings", label: "Standings", href: ROUTES.standings },
+        { key: "circuits", label: "Circuits", href: ROUTES.circuits },
+      ],
+    },
+    {
+      type: "dropdown",
+      groupKey: "grid",
+      items: [
+        { key: "drivers", label: "Drivers", href: ROUTES.drivers },
+        { key: "teams", label: "Teams", href: ROUTES.teams },
+      ],
+    },
+    {
+      type: "dropdown",
+      groupKey: "fanZone",
+      items: [
+        { key: "predictions", label: "Predictions", href: ROUTES.predictions },
+        { key: "radio", label: "Radio", href: ROUTES.radio },
+      ],
+    },
+  ] satisfies TopNavEntry[],
 } as const;

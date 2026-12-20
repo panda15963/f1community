@@ -6,6 +6,7 @@ import type { Driver } from "@/features/driver/types/driver";
 import { ROUTES } from "@/lib/constants/routes";
 import { useI18n } from "@/stores/localeStore";
 import type { Team } from "../types/team";
+import { TeamCarPhoto } from "./TeamCarPhoto";
 
 interface TeamDetailViewProps {
   team: Team;
@@ -66,6 +67,16 @@ export function TeamDetailView({
               </span>
             </div>
           </div>
+        </div>
+
+        <div className="relative mt-6 overflow-hidden rounded-xl border border-f1-border bg-[#15151E]">
+          <TeamCarPhoto
+            teamId={team.id}
+            teamName={team.name}
+            primaryColor={team.colorHex}
+            className="aspect-[16/6.5]"
+            priority
+          />
         </div>
 
         <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-f1-border pt-5 text-sm sm:grid-cols-3">

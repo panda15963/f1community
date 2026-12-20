@@ -206,43 +206,26 @@ export function Header() {
               ) : null}
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <Link
-                href={ROUTES.profile}
-                title={t.nav.profile}
-                className="hidden items-center gap-1.5 rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-1.5 font-display text-xs font-bold text-f1-text-secondary transition-colors hover:border-f1-red hover:text-f1-text sm:inline-flex dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-300 dark:hover:text-white"
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-f1-red px-3.5 py-1.5 font-display text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+            >
+              <svg
+                className="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                {activeFlair ? (
-                  <TeamFlairBadge
-                    teamId={activeFlair}
-                    compact
-                    className="border-none bg-transparent p-0 text-f1-text dark:text-zinc-100"
-                  />
-                ) : (
-                  <span>{t.nav.profile}</span>
-                )}
-              </Link>
-              <button
-                type="button"
-                onClick={() => openAuthModal("login")}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-f1-red px-3.5 py-1.5 font-display text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
-              >
-                <svg
-                  className="h-3.5 w-3.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-                </svg>
-                <span>{t.nav.account}</span>
-              </button>
-            </div>
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+              </svg>
+              <span>{t.nav.account}</span>
+            </button>
           )}
 
           <button
