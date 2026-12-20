@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { isOwnerAdminEmail } from "@/config/admin";
 import { hasSupabaseEnv } from "@/config/env";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -63,13 +64,15 @@ export function mapSupabaseUser(user: User): AuthUser {
     new Set([...identityProviders, ...metaProviders])
   );
 
+  const isOwner = isOwnerAdminEmail(user.email);
+
   return {
     id: user.id,
     email: user.email ?? "",
     nickname: resolvedNickname,
     avatarUrl: resolvedAvatar,
     favoriteTeamId: metadata?.favorite_team_id,
-    role: metadata?.role ?? "user",
+    role: isOwner ? "admin" : "user",
     plan: metadata?.plan ?? "free",
     billingCycle: metadata?.plan_billing_cycle ?? "monthly",
     providers,
@@ -181,7 +184,7 @@ export async function fetchEnrichedAuthUser(user: User): Promise<AuthUser> {
         avatarUrl:
           legacy.data.avatar_url?.trim() || base.avatarUrl || DEFAULT_AVATAR_URL,
         favoriteTeamId: legacy.data.favorite_team_id ?? base.favoriteTeamId,
-        role: legacy.data.role ?? base.role,
+        role: isOwnerAdminEmail(user.email) ? "admin" : "user",
       };
     }
 
@@ -192,7 +195,7 @@ export async function fetchEnrichedAuthUser(user: User): Promise<AuthUser> {
       nickname: data.nickname?.trim() || base.nickname,
       avatarUrl: data.avatar_url?.trim() || base.avatarUrl || DEFAULT_AVATAR_URL,
       favoriteTeamId: data.favorite_team_id ?? base.favoriteTeamId,
-      role: data.role ?? base.role,
+      role: isOwnerAdminEmail(user.email) ? "admin" : "user",
       plan: data.plan ?? base.plan ?? "free",
       billingCycle: data.plan_billing_cycle ?? base.billingCycle ?? "monthly",
     };

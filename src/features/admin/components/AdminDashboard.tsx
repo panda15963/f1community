@@ -1,87 +1,270 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
+import { F1Logo } from "@/components/common/F1Logo";
+import { LanguageToggle } from "@/components/common/LanguageToggle";
 import { PageHeader } from "@/components/common/PageHeader";
+import { PlanBadge } from "@/components/common/PlanBadge";
+import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
+import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { isOwnerAdminEmail } from "@/config/admin";
 import { hasSupabaseEnv } from "@/config/env";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import type { MembershipPlanId } from "@/features/auth/types/auth";
 import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
 import type { Race, RaceStatus } from "@/features/race/types/race";
+import type { Team } from "@/features/team/types/team";
 import type { LiveF1Snapshot } from "@/lib/api/f1ExternalApi";
+import type { PostCategory } from "@/lib/constants/f1";
+import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
 import {
+  adminCreateNoticePost,
+  adminDeleteChatMessage,
+  adminDeleteComment,
   adminDeletePost,
+  adminUpdateMemberPlan,
   togglePostPin,
   updateDriverPoints,
   updateRaceStatus,
-  type AdminDashboardStats,
+  updateTeamPoints,
+  type AdminChatRow,
+  type AdminCommentRow,
+  type AdminConsoleBundle,
+  type AdminMemberRow,
+  type AdminPredictionRow,
 } from "../services/adminService";
+import { AdminF1Controls } from "./AdminF1Controls";
+import { AdminSidebar, type AdminTabId } from "./AdminSidebar";
 
 interface AdminDashboardProps {
-  stats: AdminDashboardStats;
+  bundle: AdminConsoleBundle;
   initialPosts: Post[];
   initialRaces: Race[];
   initialDrivers: Driver[];
+  initialTeams: Team[];
+  serverAuthorized?: boolean;
 }
 
-type AdminTab = "overview" | "moderation" | "standings";
+type PlanFilter = "all" | MembershipPlanId;
+type PostCategoryFilter = "all" | PostCategory;
+
+function formatShortDate(iso: string): string {
+  if (!iso) return "-";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  return date.toISOString().slice(0, 10);
+}
 
 export function AdminDashboard({
-  stats,
+  bundle,
   initialPosts,
   initialRaces,
   initialDrivers,
+  initialTeams,
+  serverAuthorized = false,
 }: AdminDashboardProps) {
-  const { t } = useI18n();
+  const router = useRouter();
+  const { locale, t } = useI18n();
+  const isKo = locale === "ko";
   const { user, isLoading } = useAuth();
   const { openAuthModal } = useUiStore();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [activeTab, setActiveTab] = useState<AdminTabId>("overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [members, setMembers] = useState<AdminMemberRow[]>(bundle.members);
   const [posts, setPosts] = useState<Post[]>(initialPosts);
+  const [comments, setComments] = useState<AdminCommentRow[]>(bundle.comments);
+  const [chatMessages, setChatMessages] = useState<AdminChatRow[]>(
+    bundle.chatMessages
+  );
+  const [predictions, setPredictions] = useState<AdminPredictionRow[]>(
+    bundle.predictions
+  );
   const [races, setRaces] = useState<Race[]>(initialRaces);
   const [drivers, setDrivers] = useState<Driver[]>(initialDrivers);
+  const [teams, setTeams] = useState<Team[]>(initialTeams);
+
+  // Filters & Quick Notice form
+  const [memberQuery, setMemberQuery] = useState("");
+  const [planFilter, setPlanFilter] = useState<PlanFilter>("all");
+  const [postQuery, setPostQuery] = useState("");
+  const [postCategoryFilter, setPostCategoryFilter] =
+    useState<PostCategoryFilter>("all");
+  const [noticeTitle, setNoticeTitle] = useState("");
+  const [noticeContent, setNoticeContent] = useState("");
+  const [postingNotice, setPostingNotice] = useState(false);
+
+  // Sync & feedback banner
   const [apiSnapshot, setApiSnapshot] = useState<LiveF1Snapshot | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const supabaseEnabled = hasSupabaseEnv();
-  const isAuthorized = !supabaseEnabled || user?.role === "admin";
+  const refreshedForOwnerRef = useRef(false);
 
-  if (isLoading) {
+  const supabaseEnabled = hasSupabaseEnv();
+  const isClientOwner = Boolean(user && isOwnerAdminEmail(user.email));
+  const isAuthorized =
+    !supabaseEnabled || (serverAuthorized && user?.role === "admin" && isClientOwner);
+
+  // If the owner signs back in while viewing the full-screen restricted screen,
+  // refresh the server component so protected admin data loads immediately.
+  useEffect(() => {
+    if (!supabaseEnabled) return;
+    if (!serverAuthorized && isClientOwner && !refreshedForOwnerRef.current) {
+      refreshedForOwnerRef.current = true;
+      router.refresh();
+    }
+    if (!isClientOwner) {
+      refreshedForOwnerRef.current = false;
+    }
+  }, [supabaseEnabled, serverAuthorized, isClientOwner, router]);
+
+  const filteredMembers = useMemo(() => {
+    const q = memberQuery.trim().toLowerCase();
+    return members.filter((member) => {
+      if (planFilter !== "all" && member.plan !== planFilter) return false;
+      if (!q) return true;
+      return (
+        member.nickname.toLowerCase().includes(q) ||
+        member.email.toLowerCase().includes(q)
+      );
+    });
+  }, [members, memberQuery, planFilter]);
+
+  const filteredPosts = useMemo(() => {
+    const q = postQuery.trim().toLowerCase();
+    return posts.filter((post) => {
+      if (postCategoryFilter !== "all" && post.category !== postCategoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        post.title.toLowerCase().includes(q) ||
+        post.authorName.toLowerCase().includes(q)
+      );
+    });
+  }, [posts, postQuery, postCategoryFilter]);
+
+  const paidMembersCount = useMemo(
+    () => members.filter((m) => m.plan !== "free").length,
+    [members]
+  );
+
+  // Full-screen loading check (prevents flicker during auth hydration or owner refresh)
+  if (isLoading || (supabaseEnabled && !serverAuthorized && isClientOwner)) {
     return (
-      <Card variant="default" className="p-8 text-center text-sm text-f1-text-secondary">
-        Checking Race Control authorization...
-      </Card>
+      <div className="fixed inset-0 z-[45] flex h-dvh flex-col items-center justify-center bg-f1-bg px-4 text-center text-f1-text">
+        <F1Logo variant="adaptive" className="h-6 sm:h-7" />
+        <p className="mt-4 font-mono text-xs tracking-[0.2em] text-f1-text-secondary uppercase">
+          {isKo
+            ? "레이스 컨트롤 권한 확인 중..."
+            : "Checking Race Control authorization..."}
+        </p>
+      </div>
     );
   }
 
+  // Full-screen unauthorized / auto-logout gate (clean solid canvas, responsive across all devices)
   if (!isAuthorized) {
     return (
-      <Card variant="red" className="mx-auto max-w-lg p-8 text-center">
-        <div className="font-mono text-xs font-bold tracking-[0.2em] text-f1-red uppercase">
-          403 · RACE CONTROL
+      <div className="fixed inset-0 z-[45] flex h-dvh flex-col overflow-y-auto bg-f1-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-f1-text">
+        {/* Minimal top utility bar */}
+        <div className="flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-f1-border px-3 sm:h-16 sm:px-6 lg:px-10">
+          <Link
+            href={ROUTES.home}
+            aria-label={t.admin.backToSite}
+            className="group flex min-w-0 items-center gap-2.5 transition-opacity hover:opacity-90 sm:gap-3"
+          >
+            <F1Logo
+              variant="adaptive"
+              className="h-4 shrink-0 transition-transform group-hover:scale-[1.03] sm:h-5"
+            />
+            <div className="min-w-0 leading-none">
+              <span className="block truncate font-display text-xs font-black tracking-wider text-f1-text uppercase sm:text-sm">
+                RACE CONTROL
+              </span>
+              <span className="mt-0.5 hidden font-mono text-[10px] tracking-[0.2em] text-f1-text-muted uppercase sm:block">
+                RESTRICTED ZONE
+              </span>
+            </div>
+          </Link>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <ThemeToggle />
+            <LanguageToggle />
+          </div>
         </div>
-        <h1 className="mt-2 font-display text-2xl font-black text-f1-text">
-          {t.admin.restrictedTitle}
-        </h1>
-        <p className="mt-2 text-sm text-f1-text-secondary">
-          {t.admin.restrictedDesc}
-        </p>
-        <Button
-          variant="primary"
-          className="mt-6 uppercase"
-          onClick={() => openAuthModal("login")}
-        >
-          {t.auth.loginTab}
-        </Button>
-      </Card>
+
+        {/* Full-viewport centered access notice directly on solid background */}
+        <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center sm:px-6 sm:py-12">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-9 w-9 text-f1-red sm:h-10 sm:w-10"
+            aria-hidden="true"
+          >
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+
+          <div className="mt-4 font-mono text-[11px] font-bold tracking-[0.22em] text-f1-red uppercase sm:mt-5 sm:text-xs">
+            403 · RACE CONTROL
+          </div>
+
+          <h1 className="mt-2 font-display text-2xl font-black tracking-tight text-f1-text sm:text-3xl lg:text-4xl">
+            {t.admin.restrictedTitle}
+          </h1>
+
+          <p className="mt-3 max-w-md text-xs leading-relaxed text-f1-text-secondary sm:text-sm">
+            {t.admin.restrictedDesc}
+          </p>
+
+          <hr className="my-5 w-full max-w-sm border-f1-border sm:my-6" />
+
+          <p className="max-w-md text-xs leading-relaxed text-f1-text-muted">
+            {t.admin.restrictedSessionNote}
+          </p>
+
+          {user ? (
+            <p className="mt-3 max-w-full break-all font-mono text-xs text-f1-text-muted">
+              {isKo ? "현재 로그인 계정: " : "Signed in as: "}
+              <span className="font-semibold text-f1-text">{user.email}</span>
+            </p>
+          ) : null}
+
+          <div className="mt-7 flex w-full max-w-xs flex-col items-center justify-center gap-3 sm:max-w-none sm:flex-row">
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full uppercase sm:w-auto sm:min-w-[160px]"
+              onClick={() => openAuthModal("login")}
+            >
+              {t.auth.loginTab}
+            </Button>
+            <Link
+              href={ROUTES.home}
+              className="inline-flex h-10 w-full items-center justify-center rounded-md border border-f1-border px-5 font-display text-xs font-bold tracking-wider text-f1-text uppercase transition-colors hover:border-f1-red hover:text-f1-red sm:w-auto sm:min-w-[160px]"
+            >
+              &larr; {t.admin.backToSite}
+            </Link>
+          </div>
+        </div>
+      </div>
     );
   }
 
+  // --- Action Handlers ---
   const handleTogglePin = async (post: Post) => {
     const nextPinned = !post.isPinned;
     const res = await togglePostPin(post.id, nextPinned);
@@ -92,7 +275,15 @@ export function AdminDashboard({
     setPosts((prev) =>
       prev.map((p) => (p.id === post.id ? { ...p, isPinned: nextPinned } : p))
     );
-    setNotice(nextPinned ? "Post pinned." : "Post unpinned.");
+    setNotice(
+      nextPinned
+        ? isKo
+          ? "게시글을 공지로 고정했습니다."
+          : "Post pinned."
+        : isKo
+          ? "공지 고정을 해제했습니다."
+          : "Post unpinned."
+    );
   };
 
   const handleDeletePost = async (postId: string) => {
@@ -102,7 +293,88 @@ export function AdminDashboard({
       return;
     }
     setPosts((prev) => prev.filter((p) => p.id !== postId));
-    setNotice("Post deleted.");
+    setNotice(isKo ? "게시글을 삭제했습니다." : "Post deleted.");
+  };
+
+  const handleCreateNotice = async (e: FormEvent) => {
+    e.preventDefault();
+    setPostingNotice(true);
+    try {
+      const authorName = user?.nickname || "Race Control";
+      const res = await adminCreateNoticePost(
+        noticeTitle,
+        noticeContent,
+        authorName
+      );
+      if (res.error || !res.data) {
+        setNotice(res.error ?? "Failed to publish notice.");
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const newPost: Post = {
+        id: res.data.id,
+        title: noticeTitle.trim(),
+        content: noticeContent.trim(),
+        category: "news",
+        authorId: user?.id ?? "admin",
+        authorName,
+        likeCount: 0,
+        commentCount: 0,
+        viewCount: 0,
+        isPinned: true,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setPosts((prev) => [newPost, ...prev]);
+      setNoticeTitle("");
+      setNoticeContent("");
+      setNotice(
+        isKo
+          ? "고정 공지 게시글을 등록했습니다."
+          : "Pinned notice published to community."
+      );
+    } finally {
+      setPostingNotice(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    const res = await adminDeleteComment(commentId);
+    if (res.error) {
+      setNotice(res.error);
+      return;
+    }
+    setComments((prev) => prev.filter((c) => c.id !== commentId));
+    setNotice(isKo ? "댓글을 삭제했습니다." : "Comment deleted.");
+  };
+
+  const handleDeleteChat = async (messageId: string) => {
+    const res = await adminDeleteChatMessage(messageId);
+    if (res.error) {
+      setNotice(res.error);
+      return;
+    }
+    setChatMessages((prev) => prev.filter((m) => m.id !== messageId));
+    setNotice(isKo ? "채팅 메시지를 삭제했습니다." : "Chat message deleted.");
+  };
+
+  const handleUpdateMemberPlan = async (
+    userId: string,
+    nextPlan: MembershipPlanId
+  ) => {
+    const res = await adminUpdateMemberPlan(userId, nextPlan);
+    if (res.error) {
+      setNotice(res.error);
+      return;
+    }
+    setMembers((prev) =>
+      prev.map((m) => (m.id === userId ? { ...m, plan: nextPlan } : m))
+    );
+    setNotice(
+      isKo
+        ? `회원 멤버십 플랜을 ${nextPlan.toUpperCase()}로 변경했습니다.`
+        : `Member plan updated to ${nextPlan.toUpperCase()}.`
+    );
   };
 
   const handleRaceStatus = async (raceId: string, status: RaceStatus) => {
@@ -114,20 +386,46 @@ export function AdminDashboard({
     setRaces((prev) =>
       prev.map((r) => (r.id === raceId ? { ...r, status } : r))
     );
-    setNotice(`Race status updated to ${status}.`);
+    setNotice(
+      isKo
+        ? `레이스 상태를 ${status}로 업데이트했습니다.`
+        : `Race status updated to ${status}.`
+    );
   };
 
-  const handleAdjustPoints = async (driver: Driver, delta: number) => {
-    const nextPoints = Math.max(0, driver.points + delta);
-    const res = await updateDriverPoints(driver.id, nextPoints);
+  const handleUpdateDriverPoints = async (driverId: string, points: number) => {
+    const res = await updateDriverPoints(driverId, points);
     if (res.error) {
       setNotice(res.error);
       return;
     }
     setDrivers((prev) =>
       prev
-        .map((d) => (d.id === driver.id ? { ...d, points: nextPoints } : d))
+        .map((d) => (d.id === driverId ? { ...d, points } : d))
         .sort((a, b) => b.points - a.points)
+    );
+  };
+
+  const handleUpdateTeamPoints = async (teamId: string, points: number) => {
+    const res = await updateTeamPoints(teamId, points);
+    if (res.error) {
+      setNotice(res.error);
+      return;
+    }
+    setTeams((prev) =>
+      prev
+        .map((team) => (team.id === teamId ? { ...team, points } : team))
+        .sort((a, b) => b.points - a.points)
+    );
+  };
+
+  const handlePredictionsScored = (updated: Record<string, number>) => {
+    setPredictions((prev) =>
+      prev.map((item) =>
+        item.id in updated
+          ? { ...item, pointsAwarded: updated[item.id] }
+          : item
+      )
     );
   };
 
@@ -138,7 +436,11 @@ export function AdminDashboard({
       if (response.ok) {
         const data = (await response.json()) as LiveF1Snapshot;
         setApiSnapshot(data);
-        setNotice(`Live F1 API checked (${data.source}).`);
+        setNotice(
+          isKo
+            ? `실시간 F1 API 연동 확인 완료 (${data.source})`
+            : `Live F1 API checked (${data.source}).`
+        );
       }
     } finally {
       setSyncing(false);
@@ -146,240 +448,715 @@ export function AdminDashboard({
   };
 
   const kpiItems = [
-    { label: "Members", value: stats.totalUsers },
-    { label: "Posts", value: posts.length },
-    { label: "Races", value: races.length },
-    { label: "Drivers / Teams", value: `${drivers.length} / ${stats.totalTeams}` },
+    {
+      label: isKo ? "전체 회원" : "Members",
+      value: members.length,
+      sub: isKo ? `유료 ${paidMembersCount}명` : `${paidMembersCount} Paid`,
+    },
+    {
+      label: isKo ? "게시글" : "Posts",
+      value: posts.length,
+      sub: isKo
+        ? `공지 ${posts.filter((p) => p.isPinned).length}건`
+        : `${posts.filter((p) => p.isPinned).length} Pinned`,
+    },
+    {
+      label: isKo ? "최근 댓글" : "Recent Comments",
+      value: comments.length,
+      sub: isKo ? "모더레이션 대상" : "Moderation Queue",
+    },
+    {
+      label: isKo ? "라이브 채팅" : "Live Chat",
+      value: chatMessages.length,
+      sub: isKo ? "최근 메시지" : "Recent Messages",
+    },
+    {
+      label: isKo ? "승부 예측" : "Predictions",
+      value: predictions.length,
+      sub: isKo ? "제출된 예측" : "Submitted Entries",
+    },
+    {
+      label: isKo ? "푸시 구독" : "Push Subscribers",
+      value: bundle.stats.totalPushSubscribers,
+      sub: "Web Push",
+    },
+    {
+      label: isKo ? "그랑프리" : "Grand Prix",
+      value: races.length,
+      sub: isKo
+        ? `완료 ${races.filter((r) => r.status === "completed").length}`
+        : `${races.filter((r) => r.status === "completed").length} Completed`,
+    },
+    {
+      label: isKo ? "드라이버 / 팀" : "Drivers / Teams",
+      value: `${drivers.length} / ${teams.length}`,
+      sub: "2026 Grid",
+    },
   ];
 
+  const activeTabLabelMap: Record<AdminTabId, string> = {
+    overview: t.admin.tabOverview,
+    members: t.admin.tabMembers,
+    moderation: t.admin.tabModeration,
+    predictions: t.admin.tabPredictions,
+    standings: t.admin.tabStandings,
+  };
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={t.admin.eyebrow}
-        title={t.admin.title}
-        description={t.admin.description}
-        actions={
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={syncing}
-            onClick={() => void handleSyncApi()}
-            className="uppercase"
-          >
-            {syncing ? t.detail.liveApiSyncing : t.admin.syncExternalApi}
-          </Button>
-        }
+    <div className="flex min-h-[calc(100dvh-3.5rem)] w-full sm:min-h-[calc(100dvh-4rem)]">
+      <AdminSidebar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        counts={{
+          members: members.length,
+          moderation: posts.length + comments.length + chatMessages.length,
+          predictions: predictions.length,
+        }}
+        ownerEmail={user?.email}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      {!supabaseEnabled ? (
-        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-          {t.admin.devPreviewNote}
-        </div>
-      ) : null}
+      <div className="min-w-0 flex-1 px-3 py-5 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+        <div className="mx-auto max-w-7xl space-y-5 sm:space-y-6">
+          {/* Mobile / Tablet Admin Menu & Quick Tab Strip */}
+          <div className="space-y-2.5 lg:hidden">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-f1-border bg-f1-surface px-3 py-2">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 font-display text-xs font-bold tracking-wider text-f1-text uppercase hover:border-f1-red"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4"
+                  aria-hidden="true"
+                >
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+                <span>{isKo ? "메뉴" : "Menu"}</span>
+              </button>
+              <span className="truncate font-display text-xs font-black tracking-wide text-f1-red uppercase">
+                {activeTabLabelMap[activeTab]}
+              </span>
+            </div>
 
-      {notice ? (
-        <div className="rounded-md border border-f1-red/40 bg-f1-red/10 px-4 py-2 text-xs font-semibold text-f1-red">
-          {notice}
-        </div>
-      ) : null}
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            { id: "overview", label: t.admin.tabOverview },
-            { id: "moderation", label: t.admin.tabModeration },
-            { id: "standings", label: t.admin.tabStandings },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "cursor-pointer rounded-md px-4 py-2 font-display text-xs font-bold tracking-wider uppercase transition-colors",
-              activeTab === tab.id
-                ? "bg-f1-red text-white"
-                : "border border-f1-border bg-f1-surface text-f1-text-secondary hover:text-f1-text"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* TAB 1: OVERVIEW */}
-      {activeTab === "overview" ? (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {kpiItems.map((item) => (
-              <Card key={item.label} variant="bracket" className="p-5">
-                <p className="font-display text-xs font-bold tracking-wider text-f1-text-muted uppercase">
-                  {item.label}
-                </p>
-                <p className="mt-2 font-mono text-3xl font-black text-f1-text tabular-nums">
-                  {typeof item.value === "number"
-                    ? item.value.toLocaleString()
-                    : item.value}
-                </p>
-              </Card>
-            ))}
+            <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1 sm:-mx-6 sm:px-6">
+              {(
+                [
+                  "overview",
+                  "members",
+                  "moderation",
+                  "predictions",
+                  "standings",
+                ] as const
+              ).map((tabId) => (
+                <button
+                  key={tabId}
+                  type="button"
+                  onClick={() => setActiveTab(tabId)}
+                  className={cn(
+                    "shrink-0 cursor-pointer rounded-md px-3 py-1.5 font-display text-[11px] font-bold tracking-wide uppercase transition-colors",
+                    activeTab === tabId
+                      ? "bg-f1-red text-white"
+                      : "border border-f1-border bg-f1-surface text-f1-text-secondary"
+                  )}
+                >
+                  {activeTabLabelMap[tabId]}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {apiSnapshot ? (
-            <Card variant="red" className="p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-base font-black text-f1-text">
-                  Live F1 API Snapshot ({apiSnapshot.source})
-                </h2>
-                <span className="font-mono text-xs text-f1-text-muted">
-                  {apiSnapshot.fetchedAt}
-                </span>
+          <PageHeader
+            eyebrow={t.admin.eyebrow}
+            title={t.admin.title}
+            description={t.admin.description}
+            actions={
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={syncing}
+                onClick={() => void handleSyncApi()}
+                className="w-full uppercase sm:w-auto"
+              >
+                {syncing ? t.detail.liveApiSyncing : t.admin.syncExternalApi}
+              </Button>
+            }
+          />
+
+          {!supabaseEnabled ? (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              {t.admin.devPreviewNote}
+            </div>
+          ) : null}
+
+          {notice ? (
+            <div className="flex items-center justify-between gap-3 rounded-md border border-f1-red/40 bg-f1-red/10 px-4 py-2.5 text-xs font-semibold text-f1-red">
+              <span>{notice}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="cursor-pointer font-mono text-[11px] opacity-80 hover:opacity-100"
+                aria-label="Dismiss notice"
+              >
+                ✕
+              </button>
+            </div>
+          ) : null}
+
+          {/* TAB 1: OVERVIEW */}
+          {activeTab === "overview" ? (
+            <div className="space-y-5 sm:space-y-6">
+              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 md:grid-cols-4">
+                {kpiItems.map((item) => (
+                  <Card key={item.label} variant="bracket" className="p-4 sm:p-5">
+                    <p className="truncate font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                      {item.label}
+                    </p>
+                    <p className="mt-1.5 font-mono text-2xl font-black text-f1-text tabular-nums sm:mt-2 sm:text-3xl">
+                      {typeof item.value === "number"
+                        ? item.value.toLocaleString()
+                        : item.value}
+                    </p>
+                    <p className="mt-1 truncate font-mono text-[11px] text-f1-text-secondary">
+                      {item.sub}
+                    </p>
+                  </Card>
+                ))}
               </div>
-              {apiSnapshot.latestSession ? (
-                <p className="mt-2 text-xs text-f1-text-secondary">
-                  Latest OpenF1 Session: {apiSnapshot.latestSession.meetingName} —{" "}
-                  {apiSnapshot.latestSession.sessionName} (
-                  {apiSnapshot.latestSession.countryName})
-                </p>
-              ) : null}
+
+              <div className="grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-2">
+                {/* Quick Pinned Notice Composer */}
+                <Card variant="default" className="p-4 sm:p-5">
+                  <h2 className="font-display text-sm font-black tracking-wider text-f1-text uppercase">
+                    {isKo ? "빠른 고정 공지 등록" : "Quick Pinned Notice"}
+                  </h2>
+                  <p className="mt-1 text-xs text-f1-text-secondary">
+                    {isKo
+                      ? "커뮤니티 상단에 즉시 고정되는 뉴스/공지 게시글을 작성합니다."
+                      : "Publish a pinned announcement directly to the top of the community feed."}
+                  </p>
+                  <form
+                    onSubmit={(e) => void handleCreateNotice(e)}
+                    className="mt-4 space-y-3"
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={noticeTitle}
+                      onChange={(e) => setNoticeTitle(e.target.value)}
+                      placeholder={
+                        isKo
+                          ? "공지 제목 (예: [공지] 모나코 GP 승부 예측 마감 안내)"
+                          : "Notice title (e.g. [Notice] Monaco GP Prediction Lock)"
+                      }
+                      className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+                    />
+                    <textarea
+                      required
+                      rows={3}
+                      value={noticeContent}
+                      onChange={(e) => setNoticeContent(e.target.value)}
+                      placeholder={
+                        isKo
+                          ? "공지 내용을 입력하세요..."
+                          : "Write announcement details..."
+                      }
+                      className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+                    />
+                    <div className="flex justify-end">
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        disabled={postingNotice}
+                        className="w-full uppercase sm:w-auto"
+                      >
+                        {postingNotice
+                          ? isKo
+                            ? "등록 중..."
+                            : "Publishing..."
+                          : isKo
+                            ? "고정 공지 게시"
+                            : "Publish Pinned Notice"}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+
+                {/* System & Live F1 Status */}
+                <Card variant="default" className="flex flex-col justify-between p-4 sm:p-5">
+                  <div>
+                    <h2 className="font-display text-sm font-black tracking-wider text-f1-text uppercase">
+                      {isKo ? "시스템 & API 상태" : "System & Live F1 Telemetry"}
+                    </h2>
+                    <dl className="mt-4 space-y-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-f1-border pb-2">
+                        <dt className="text-f1-text-muted">
+                          {isKo ? "소유자 관리자 계정" : "Owner Admin"}
+                        </dt>
+                        <dd className="break-all font-mono font-bold text-f1-text">
+                          {user?.email ?? "Local Preview"}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-f1-border pb-2">
+                        <dt className="text-f1-text-muted">Supabase DB</dt>
+                        <dd className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          {supabaseEnabled ? "CONNECTED" : "PREVIEW MODE"}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-f1-border pb-2">
+                        <dt className="text-f1-text-muted">
+                          {isKo ? "외부 F1 API 소스" : "External F1 API"}
+                        </dt>
+                        <dd className="font-mono font-bold text-f1-text">
+                          {apiSnapshot ? apiSnapshot.source : "OpenF1 / Jolpica"}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    {apiSnapshot?.latestSession ? (
+                      <div className="mt-4 rounded-md border border-f1-red/30 bg-f1-red/5 p-3 text-xs">
+                        <p className="font-display font-bold text-f1-text">
+                          {apiSnapshot.latestSession.meetingName} —{" "}
+                          {apiSnapshot.latestSession.sessionName}
+                        </p>
+                        <p className="mt-1 break-all font-mono text-[11px] text-f1-text-muted">
+                          {apiSnapshot.latestSession.countryName} ·{" "}
+                          {apiSnapshot.fetchedAt}
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-4 flex justify-end">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={syncing}
+                      onClick={() => void handleSyncApi()}
+                      className="w-full uppercase sm:w-auto"
+                    >
+                      {syncing ? t.detail.liveApiSyncing : t.admin.syncExternalApi}
+                    </Button>
+                  </div>
+                </Card>
+              </div>
+            </div>
+          ) : null}
+
+          {/* TAB 2: MEMBERS & PLANS */}
+          {activeTab === "members" ? (
+            <Card variant="default" className="overflow-hidden p-0">
+              <div className="flex flex-col justify-between gap-3 border-b border-f1-border p-4 sm:flex-row sm:items-center">
+                <input
+                  type="search"
+                  value={memberQuery}
+                  onChange={(e) => setMemberQuery(e.target.value)}
+                  placeholder={
+                    isKo
+                      ? "닉네임 또는 이메일 검색..."
+                      : "Search by nickname or email..."
+                  }
+                  className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:max-w-xs"
+                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(["all", "free", "pro", "vip"] as const).map((plan) => (
+                    <button
+                      key={plan}
+                      type="button"
+                      onClick={() => setPlanFilter(plan)}
+                      className={cn(
+                        "cursor-pointer rounded px-2.5 py-1 font-mono text-[11px] font-bold uppercase transition-colors",
+                        planFilter === plan
+                          ? "bg-f1-red text-white"
+                          : "border border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:text-f1-text"
+                      )}
+                    >
+                      {plan}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredMembers.length === 0 ? (
+                <div className="p-8 text-center text-xs text-f1-text-muted">
+                  {isKo
+                    ? "조건에 맞는 회원이 없습니다."
+                    : "No members match your current filter."}
+                </div>
+              ) : (
+                <>
+                  {/* Mobile stacked member cards */}
+                  <div className="divide-y divide-f1-border md:hidden">
+                    {filteredMembers.map((member) => {
+                      const isOwner = isOwnerAdminEmail(member.email);
+                      return (
+                        <div key={member.id} className="space-y-3 p-4 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="truncate font-display text-sm font-bold text-f1-text">
+                                  {member.nickname}
+                                </span>
+                                {isOwner ? (
+                                  <span className="rounded bg-f1-red px-1.5 py-0.5 font-mono text-[9px] font-black text-white uppercase">
+                                    OWNER
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="mt-0.5 break-all font-mono text-[11px] text-f1-text-muted">
+                                {member.email}
+                              </p>
+                            </div>
+                            <PlanBadge plan={member.plan} showFree compact />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {member.favoriteTeamId ? (
+                                <TeamFlairBadge
+                                  teamId={member.favoriteTeamId}
+                                  compact
+                                />
+                              ) : null}
+                              <span className="font-mono text-[11px] text-f1-text-muted">
+                                {formatShortDate(member.createdAt)}
+                              </span>
+                            </div>
+                            <select
+                              aria-label={`${member.nickname} plan`}
+                              value={member.plan}
+                              onChange={(e) =>
+                                void handleUpdateMemberPlan(
+                                  member.id,
+                                  e.target.value as MembershipPlanId
+                                )
+                              }
+                              className="rounded border border-f1-border bg-f1-bg-alt px-2.5 py-1.5 font-mono text-xs font-semibold text-f1-text uppercase"
+                            >
+                              <option value="free">FREE</option>
+                              <option value="pro">PRO</option>
+                              <option value="vip">VIP</option>
+                            </select>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tablet & Desktop full table */}
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full min-w-[680px] text-left text-xs">
+                      <thead className="border-b border-f1-border bg-f1-bg-alt font-mono text-[10px] tracking-wider text-f1-text-muted uppercase">
+                        <tr>
+                          <th className="px-4 py-2.5">{isKo ? "회원" : "Member"}</th>
+                          <th className="px-4 py-2.5">{isKo ? "응원 팀" : "Team"}</th>
+                          <th className="px-4 py-2.5">{isKo ? "멤버십" : "Plan"}</th>
+                          <th className="px-4 py-2.5">{isKo ? "가입일" : "Joined"}</th>
+                          <th className="px-4 py-2.5 text-right">
+                            {isKo ? "등급 변경" : "Manage Plan"}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-f1-border">
+                        {filteredMembers.map((member) => {
+                          const isOwner = isOwnerAdminEmail(member.email);
+                          return (
+                            <tr key={member.id} className="hover:bg-f1-bg-alt/60">
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-display font-bold text-f1-text">
+                                    {member.nickname}
+                                  </span>
+                                  {isOwner ? (
+                                    <span className="rounded bg-f1-red px-1.5 py-0.5 font-mono text-[9px] font-black text-white uppercase">
+                                      OWNER
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="mt-0.5 font-mono text-[11px] text-f1-text-muted">
+                                  {member.email}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3">
+                                {member.favoriteTeamId ? (
+                                  <TeamFlairBadge
+                                    teamId={member.favoriteTeamId}
+                                    compact
+                                  />
+                                ) : (
+                                  <span className="text-f1-text-muted">-</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-1.5">
+                                  <PlanBadge plan={member.plan} showFree compact />
+                                  {member.plan !== "free" ? (
+                                    <span className="font-mono text-[10px] text-f1-text-muted uppercase">
+                                      {member.billingCycle}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 font-mono text-f1-text-secondary">
+                                {formatShortDate(member.createdAt)}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <select
+                                  aria-label={`${member.nickname} plan`}
+                                  value={member.plan}
+                                  onChange={(e) =>
+                                    void handleUpdateMemberPlan(
+                                      member.id,
+                                      e.target.value as MembershipPlanId
+                                    )
+                                  }
+                                  className="rounded border border-f1-border bg-f1-bg-alt px-2.5 py-1 font-mono text-xs font-semibold text-f1-text uppercase"
+                                >
+                                  <option value="free">FREE</option>
+                                  <option value="pro">PRO</option>
+                                  <option value="vip">VIP</option>
+                                </select>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </Card>
           ) : null}
-        </div>
-      ) : null}
 
-      {/* TAB 2: POST MODERATION */}
-      {activeTab === "moderation" ? (
-        <Card variant="default" className="divide-y divide-f1-border p-0">
-          {posts.map((post) => (
-            <div
-              key={post.id}
-              className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs">
-                  {post.isPinned ? (
-                    <span className="rounded bg-f1-red px-1.5 py-0.5 font-display text-[10px] font-black text-white uppercase">
-                      PINNED
-                    </span>
-                  ) : null}
-                  <span className="font-mono uppercase text-f1-text-muted">
-                    {post.category}
-                  </span>
-                  <span className="text-f1-text-secondary">
-                    · {post.authorName}
-                  </span>
-                </div>
-                <p className="mt-1 truncate font-display text-sm font-bold text-f1-text">
-                  {post.title}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void handleTogglePin(post)}
-                >
-                  {post.isPinned ? t.admin.unpinPost : t.admin.pinPost}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
-                  onClick={() => void handleDeletePost(post.id)}
-                >
-                  {t.admin.deletePost}
-                </Button>
-              </div>
-            </div>
-          ))}
-        </Card>
-      ) : null}
-
-      {/* TAB 3: RACES & STANDINGS */}
-      {activeTab === "standings" ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card variant="default" className="p-5">
-            <h2 className="mb-3 font-display text-sm font-black tracking-wider text-f1-text uppercase">
-              Grand Prix Status Control
-            </h2>
-            <div className="divide-y divide-f1-border">
-              {races.map((race) => (
-                <div
-                  key={race.id}
-                  className="flex items-center justify-between gap-3 py-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <span className="font-mono font-bold text-f1-red">
-                      R{String(race.round).padStart(2, "0")}
-                    </span>{" "}
-                    <span className="font-display font-bold text-f1-text">
-                      {race.name}
-                    </span>
-                  </div>
-                  <select
-                    aria-label={`${race.name} ${t.admin.updateStatus}`}
-                    value={race.status}
-                    onChange={(e) =>
-                      void handleRaceStatus(
-                        race.id,
-                        e.target.value as RaceStatus
-                      )
-                    }
-                    className="rounded border border-f1-border bg-f1-bg-alt px-2 py-1 font-mono text-xs text-f1-text"
-                  >
-                    <option value="upcoming">upcoming</option>
-                    <option value="live">live</option>
-                    <option value="completed">completed</option>
-                  </select>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          <Card variant="default" className="p-5">
-            <h2 className="mb-3 font-display text-sm font-black tracking-wider text-f1-text uppercase">
-              Driver Standings Quick Adjust
-            </h2>
-            <div className="divide-y divide-f1-border">
-              {drivers.slice(0, 8).map((driver, idx) => (
-                <div
-                  key={driver.id}
-                  className="flex items-center justify-between gap-3 py-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <span className="font-mono font-bold text-f1-text-muted">
-                      P{idx + 1}
-                    </span>{" "}
-                    <span className="font-display font-bold text-f1-text">
-                      {driver.name}
-                    </span>
-                  </div>
+          {/* TAB 3: COMMUNITY & LIVE CHAT MODERATION */}
+          {activeTab === "moderation" ? (
+            <div className="space-y-6">
+              {/* Posts Moderation */}
+              <Card variant="default" className="overflow-hidden p-0">
+                <div className="flex flex-col justify-between gap-3 border-b border-f1-border p-4 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleAdjustPoints(driver, -1)}
-                      className="h-6 w-6 cursor-pointer rounded border border-f1-border bg-f1-bg-alt font-mono font-bold hover:border-f1-red"
-                    >
-                      -
-                    </button>
-                    <span className="w-12 text-center font-mono font-black text-f1-text tabular-nums">
-                      {driver.points}
+                    <h2 className="font-display text-sm font-black tracking-wider text-f1-text uppercase">
+                      {isKo ? "게시글 관리" : "Posts Moderation"}
+                    </h2>
+                    <span className="font-mono text-xs text-f1-text-muted">
+                      ({filteredPosts.length})
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => void handleAdjustPoints(driver, 1)}
-                      className="h-6 w-6 cursor-pointer rounded border border-f1-border bg-f1-bg-alt font-mono font-bold hover:border-f1-red"
+                  </div>
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                    <input
+                      type="search"
+                      value={postQuery}
+                      onChange={(e) => setPostQuery(e.target.value)}
+                      placeholder={
+                        isKo ? "제목·작성자 검색..." : "Search title or author..."
+                      }
+                      className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:w-52"
+                    />
+                    <select
+                      aria-label={isKo ? "카테고리 필터" : "Category filter"}
+                      value={postCategoryFilter}
+                      onChange={(e) =>
+                        setPostCategoryFilter(e.target.value as PostCategoryFilter)
+                      }
+                      className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-1.5 font-mono text-xs text-f1-text uppercase sm:w-auto"
                     >
-                      +
-                    </button>
+                      <option value="all">ALL</option>
+                      <option value="general">GENERAL</option>
+                      <option value="race">RACE</option>
+                      <option value="news">NEWS</option>
+                      <option value="tech">TECH</option>
+                    </select>
                   </div>
                 </div>
-              ))}
+
+                {filteredPosts.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-f1-text-muted">
+                    {isKo ? "표시할 게시글이 없습니다." : "No posts found."}
+                  </div>
+                ) : (
+                  <div className="max-h-[380px] divide-y divide-f1-border overflow-y-auto">
+                    {filteredPosts.map((post) => (
+                      <div
+                        key={post.id}
+                        className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            {post.isPinned ? (
+                              <span className="rounded bg-f1-red px-1.5 py-0.5 font-display text-[10px] font-black text-white uppercase">
+                                PINNED
+                              </span>
+                            ) : null}
+                            <span className="font-mono uppercase text-f1-text-muted">
+                              {post.category}
+                            </span>
+                            <span className="text-f1-text-secondary">
+                              · {post.authorName}
+                            </span>
+                            <span className="font-mono text-[11px] text-f1-text-muted">
+                              · {formatShortDate(post.createdAt)}
+                            </span>
+                          </div>
+                          <p className="mt-1 truncate font-display text-sm font-bold text-f1-text">
+                            {post.title}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void handleTogglePin(post)}
+                          >
+                            {post.isPinned ? t.admin.unpinPost : t.admin.pinPost}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
+                            onClick={() => void handleDeletePost(post.id)}
+                          >
+                            {t.admin.deletePost}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              {/* Comments & Live Chat Grid */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                {/* Recent Comments */}
+                <Card variant="default" className="overflow-hidden p-0">
+                  <div className="flex items-center justify-between border-b border-f1-border px-4 py-3">
+                    <h3 className="font-display text-xs font-black tracking-wider text-f1-text uppercase">
+                      {isKo ? "최근 댓글 관리" : "Recent Comments"}
+                    </h3>
+                    <span className="font-mono text-[11px] text-f1-text-muted">
+                      {comments.length}
+                    </span>
+                  </div>
+                  {comments.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-f1-text-muted">
+                      {isKo ? "최근 댓글이 없습니다." : "No recent comments."}
+                    </div>
+                  ) : (
+                    <div className="max-h-[340px] divide-y divide-f1-border overflow-y-auto">
+                      {comments.map((comment) => (
+                        <div
+                          key={comment.id}
+                          className="flex items-start justify-between gap-3 p-3.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-display font-bold text-f1-text">
+                                {comment.authorName}
+                              </span>
+                              <span className="font-mono text-[10px] text-f1-text-muted">
+                                {formatShortDate(comment.createdAt)}
+                              </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 break-words text-f1-text-secondary">
+                              {comment.content}
+                            </p>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="shrink-0 text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
+                            onClick={() => void handleDeleteComment(comment.id)}
+                          >
+                            {t.admin.deletePost}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+
+                {/* Live Race Chat */}
+                <Card variant="default" className="overflow-hidden p-0">
+                  <div className="flex items-center justify-between border-b border-f1-border px-4 py-3">
+                    <h3 className="font-display text-xs font-black tracking-wider text-f1-text uppercase">
+                      {isKo ? "실시간 채팅 관리" : "Live Race Chat"}
+                    </h3>
+                    <span className="font-mono text-[11px] text-f1-text-muted">
+                      {chatMessages.length}
+                    </span>
+                  </div>
+                  {chatMessages.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-f1-text-muted">
+                      {isKo
+                        ? "최근 라이브 채팅 메시지가 없습니다."
+                        : "No recent live chat messages."}
+                    </div>
+                  ) : (
+                    <div className="max-h-[340px] divide-y divide-f1-border overflow-y-auto">
+                      {chatMessages.map((msg) => (
+                        <div
+                          key={msg.id}
+                          className="flex items-start justify-between gap-3 p-3.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="rounded bg-f1-bg-alt px-1.5 py-0.5 font-mono text-[10px] font-semibold text-f1-red">
+                                #{msg.roomId}
+                              </span>
+                              <span className="font-display font-bold text-f1-text">
+                                {msg.authorName}
+                              </span>
+                              <span className="font-mono text-[10px] text-f1-text-muted">
+                                {formatShortDate(msg.createdAt)}
+                              </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 break-words text-f1-text-secondary">
+                              {msg.content}
+                            </p>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="shrink-0 text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
+                            onClick={() => void handleDeleteChat(msg.id)}
+                          >
+                            {t.admin.deletePost}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </div>
             </div>
-          </Card>
+          ) : null}
+
+          {/* TABS 4 & 5: PREDICTIONS SCORING & F1 DATA STANDINGS */}
+          {activeTab === "predictions" || activeTab === "standings" ? (
+            <AdminF1Controls
+              activeTab={activeTab}
+              races={races}
+              drivers={drivers}
+              teams={teams}
+              predictions={predictions}
+              onUpdateRaceStatus={handleRaceStatus}
+              onUpdateDriverPoints={handleUpdateDriverPoints}
+              onUpdateTeamPoints={handleUpdateTeamPoints}
+              onPredictionsScored={handlePredictionsScored}
+              onNotice={setNotice}
+            />
+          ) : null}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

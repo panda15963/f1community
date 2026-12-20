@@ -23,6 +23,7 @@ export interface Messages {
     teams: string;
     circuits: string;
     predictions: string;
+    radio: string;
     pricing: string;
     profile: string;
     admin: string;
@@ -381,15 +382,49 @@ export interface Messages {
     description: string;
     restrictedTitle: string;
     restrictedDesc: string;
+    restrictedSessionNote: string;
+    backToSite: string;
     devPreviewNote: string;
     tabOverview: string;
+    tabMembers: string;
     tabModeration: string;
+    tabPredictions: string;
     tabStandings: string;
     pinPost: string;
     unpinPost: string;
     deletePost: string;
     updateStatus: string;
     syncExternalApi: string;
+  };
+  radio: {
+    eyebrow: string;
+    hubTitle: string;
+    hubDescription: string;
+    tabTeam: string;
+    tabLive: string;
+    title: string;
+    description: string;
+    refresh: string;
+    loading: string;
+    retry: string;
+    seasonLabel: string;
+    sessionLabel: string;
+    searchPlaceholder: string;
+    sortNewest: string;
+    sortChrono: string;
+    allDrivers: string;
+    feedTitle: string;
+    play: string;
+    pause: string;
+    prevClip: string;
+    nextClip: string;
+    autoNext: string;
+    selectHint: string;
+    noClipsTitle: string;
+    noClipsDesc: string;
+    liveDirectoryTitle: string;
+    liveSearchPlaceholder: string;
+    liveNoStations: string;
   };
   spotify: {
     buttonLabel: string;
@@ -486,6 +521,7 @@ export const messages: Record<Locale, Messages> = {
       teams: "Teams",
       circuits: "Circuits",
       predictions: "Predictions",
+      radio: "Radio",
       pricing: "Membership",
       profile: "My Paddock",
       admin: "Admin",
@@ -861,20 +897,58 @@ export const messages: Record<Locale, Messages> = {
       eyebrow: "RACE CONTROL",
       title: "Admin Dashboard",
       description:
-        "Protected Race Control console for moderating posts, updating race statuses, and syncing live F1 data.",
+        "Owner Race Control console for member management, moderation, prediction scoring, standings, and live F1 API sync.",
       restrictedTitle: "Admin Access Required",
       restrictedDesc:
-        "This Race Control panel is restricted to accounts with the 'admin' role.",
+        "This Race Control console is strictly restricted to the site owner account.",
+      restrictedSessionNote:
+        "If you were automatically signed out due to inactivity, sign in again with the owner account to resume.",
+      backToSite: "Back to Home",
       devPreviewNote:
         "Supabase env vars are not configured yet — showing local preview mode.",
       tabOverview: "Overview",
-      tabModeration: "Post Moderation",
-      tabStandings: "Races & Standings",
+      tabMembers: "Members & Plans",
+      tabModeration: "Community & Chat",
+      tabPredictions: "Prediction Scoring",
+      tabStandings: "F1 Data & Standings",
       pinPost: "Pin",
       unpinPost: "Unpin",
       deletePost: "Delete",
       updateStatus: "Status",
       syncExternalApi: "Test Live F1 API Sync",
+    },
+    radio: {
+      eyebrow: "PADDOCK RADIO HUB",
+      hubTitle: "F1 & Live Radio",
+      hubDescription:
+        "Switch between real OpenF1 driver-engineer team radio transmissions and live global & Korean internet radio stations.",
+      tabTeam: "F1 Team Radio",
+      tabLive: "Live Radio",
+      title: "F1 Team Radio",
+      description:
+        "Listen to real Formula 1 driver and race engineer radio transmissions by season, session, and driver via OpenF1.",
+      refresh: "Refresh",
+      loading: "Loading...",
+      retry: "Retry",
+      seasonLabel: "Season",
+      sessionLabel: "Grand Prix Session",
+      searchPlaceholder: "Search driver or team...",
+      sortNewest: "Newest First",
+      sortChrono: "Chronological",
+      allDrivers: "ALL",
+      feedTitle: "Radio Transmissions",
+      play: "Play radio clip",
+      pause: "Pause radio clip",
+      prevClip: "Previous clip",
+      nextClip: "Next clip",
+      autoNext: "Auto Next",
+      selectHint: "Choose a session and tap any transmission to listen.",
+      noClipsTitle: "No team radio clips available",
+      noClipsDesc:
+        "Try selecting another Grand Prix session, season year, or clearing your driver filter.",
+      liveDirectoryTitle: "Live Radio Stations",
+      liveSearchPlaceholder: "Search FM / web stations (e.g. KBS, MBC, Jazz, Pop)...",
+      liveNoStations: "No radio stations found",
     },
     spotify: {
       buttonLabel: "Spotify Music",
@@ -980,6 +1054,7 @@ export const messages: Record<Locale, Messages> = {
       teams: "팀",
       circuits: "서킷",
       predictions: "승부 예측",
+      radio: "라디오",
       pricing: "멤버십",
       profile: "마이페이지",
       admin: "관리자",
@@ -1355,20 +1430,58 @@ export const messages: Record<Locale, Messages> = {
       eyebrow: "레이스 컨트롤",
       title: "관리자 대시보드",
       description:
-        "관리자 권한(admin)으로 게시글 관리, 레이스 상태 업데이트, 실시간 F1 API 동기화를 수행합니다.",
+        "소유자 전용 관리자 콘솔에서 회원·멤버십, 게시글·댓글·라이브 채팅, 승부 예측 채점, F1 순위 및 실시간 API 동기화를 통합 관리합니다.",
       restrictedTitle: "관리자 권한이 필요합니다",
       restrictedDesc:
-        "이 레이스 컨트롤 화면은 관리자 계정(role: admin)으로 로그인한 경우에만 접근할 수 있습니다.",
+        "이 레이스 컨트롤 화면은 지정된 사이트 소유자 계정으로 로그인한 경우에만 접근할 수 있습니다.",
+      restrictedSessionNote:
+        "일정 시간 활동이 없어 자동 로그아웃된 경우, 소유자 계정으로 다시 로그인하면 즉시 콘솔로 복귀합니다.",
+      backToSite: "홈으로 돌아가기",
       devPreviewNote:
         "Supabase 환경 변수가 아직 설정되지 않아 로컬 미리보기 모드로 표시됩니다.",
       tabOverview: "개요",
-      tabModeration: "게시글 관리",
-      tabStandings: "레이스·순위 관리",
+      tabMembers: "회원 · 멤버십",
+      tabModeration: "커뮤니티 · 채팅",
+      tabPredictions: "예측 채점",
+      tabStandings: "F1 데이터 · 순위",
       pinPost: "공지 고정",
       unpinPost: "고정 해제",
       deletePost: "삭제",
       updateStatus: "상태",
       syncExternalApi: "실시간 F1 API 연동 테스트",
+    },
+    radio: {
+      eyebrow: "패독 라디오 허브",
+      hubTitle: "F1 · 일반 라디오",
+      hubDescription:
+        "OpenF1 실제 드라이버·엔지니어 무전과 국내·해외 실시간 인터넷 라디오 방송을 한곳에서 청취하세요.",
+      tabTeam: "F1 팀 라디오",
+      tabLive: "일반 라디오",
+      title: "F1 팀 라디오",
+      description:
+        "OpenF1 실시간 데이터를 기반으로 F1 드라이버와 레이스 엔지니어 간의 실제 무전 음성을 시즌·세션·드라이버별로 재생합니다.",
+      refresh: "새로고침",
+      loading: "불러오는 중...",
+      retry: "다시 시도",
+      seasonLabel: "시즌",
+      sessionLabel: "그랑프리 세션",
+      searchPlaceholder: "드라이버·팀 검색...",
+      sortNewest: "최신순",
+      sortChrono: "시간순",
+      allDrivers: "전체",
+      feedTitle: "무전 기록",
+      play: "무전 재생",
+      pause: "일시 정지",
+      prevClip: "이전 무전",
+      nextClip: "다음 무전",
+      autoNext: "연속 재생",
+      selectHint: "세션을 선택하고 아래 무전을 눌러 바로 청취하세요.",
+      noClipsTitle: "표시할 팀 라디오 무전이 없습니다",
+      noClipsDesc:
+        "다른 그랑프리 세션이나 시즌 연도를 선택하거나 드라이버 필터를 해제해 보세요.",
+      liveDirectoryTitle: "실시간 라디오 방송국",
+      liveSearchPlaceholder: "방송국 이름 검색 (예: KBS, SBS, Jazz, Lo-Fi)...",
+      liveNoStations: "조건에 맞는 라디오 방송국이 없습니다",
     },
     spotify: {
       buttonLabel: "Spotify 음악",
