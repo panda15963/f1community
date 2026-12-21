@@ -1,9 +1,10 @@
 import type { Circuit } from "@/features/circuit/types/circuit";
 import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
+import { FULL_2026_CALENDAR_RACES } from "@/features/race/data/f1CalendarArchive";
 import type { Race } from "@/features/race/types/race";
 import type { Team } from "@/features/team/types/team";
-import { CURRENT_F1_SEASON, NEXT_F1_SEASON } from "@/lib/constants/f1";
+import { NEXT_F1_SEASON } from "@/lib/constants/f1";
 
 export const SEED_TEAMS: Team[] = [
   {
@@ -403,116 +404,7 @@ export const SEED_DRIVERS: Driver[] = [
 ];
 
 export const SEED_RACES: Race[] = [
-  {
-    id: "r01-australia",
-    season: CURRENT_F1_SEASON,
-    round: 1,
-    name: "Australian Grand Prix",
-    circuitId: "albert-park",
-    circuitName: "Albert Park Circuit",
-    country: "Australia",
-    raceDate: "2026-03-08",
-    status: "completed",
-  },
-  {
-    id: "r03-japan",
-    season: CURRENT_F1_SEASON,
-    round: 3,
-    name: "Japanese Grand Prix",
-    circuitId: "suzuka",
-    circuitName: "Suzuka International Racing Course",
-    country: "Japan",
-    raceDate: "2026-03-29",
-    status: "completed",
-  },
-  {
-    id: "r08-monaco",
-    season: CURRENT_F1_SEASON,
-    round: 8,
-    name: "Monaco Grand Prix",
-    circuitId: "monaco",
-    circuitName: "Circuit de Monaco",
-    country: "Monaco",
-    raceDate: "2026-06-07",
-    status: "completed",
-  },
-  {
-    id: "r11-britain",
-    season: CURRENT_F1_SEASON,
-    round: 11,
-    name: "British Grand Prix",
-    circuitId: "silverstone",
-    circuitName: "Silverstone Circuit",
-    country: "United Kingdom",
-    raceDate: "2026-07-05",
-    status: "completed",
-  },
-  {
-    id: "r12-belgium",
-    season: CURRENT_F1_SEASON,
-    round: 12,
-    name: "Belgian Grand Prix",
-    circuitId: "spa",
-    circuitName: "Circuit de Spa-Francorchamps",
-    country: "Belgium",
-    raceDate: "2026-07-19",
-    status: "completed",
-  },
-  {
-    id: "r15-italy",
-    season: CURRENT_F1_SEASON,
-    round: 15,
-    name: "Italian Grand Prix",
-    circuitId: "monza",
-    circuitName: "Autodromo Nazionale Monza",
-    country: "Italy",
-    raceDate: "2026-09-06",
-    status: "completed",
-  },
-  {
-    id: "r21-brazil",
-    season: CURRENT_F1_SEASON,
-    round: 21,
-    name: "São Paulo Grand Prix",
-    circuitId: "interlagos",
-    circuitName: "Autódromo José Carlos Pace",
-    country: "Brazil",
-    raceDate: "2026-11-08",
-    status: "completed",
-  },
-  {
-    id: "r22-las-vegas",
-    season: CURRENT_F1_SEASON,
-    round: 22,
-    name: "Las Vegas Grand Prix",
-    circuitId: "las-vegas",
-    circuitName: "Las Vegas Strip Circuit",
-    country: "United States",
-    raceDate: "2026-11-22",
-    status: "completed",
-  },
-  {
-    id: "r23-qatar",
-    season: CURRENT_F1_SEASON,
-    round: 23,
-    name: "Qatar Grand Prix",
-    circuitId: "lusail",
-    circuitName: "Lusail International Circuit",
-    country: "Qatar",
-    raceDate: "2026-11-29",
-    status: "completed",
-  },
-  {
-    id: "r24-abu-dhabi",
-    season: CURRENT_F1_SEASON,
-    round: 24,
-    name: "Abu Dhabi Grand Prix",
-    circuitId: "yas-marina",
-    circuitName: "Yas Marina Circuit",
-    country: "United Arab Emirates",
-    raceDate: "2026-12-13",
-    status: "completed",
-  },
+  ...FULL_2026_CALENDAR_RACES,
   // 2027 FIA Formula One World Championship Calendar (24 Rounds)
   {
     id: "2027-r01-bahrain",

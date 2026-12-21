@@ -1,9 +1,59 @@
 import type { NextConfig } from "next";
 
+const isProd = process.env.NODE_ENV === "production";
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  // Next.js hydration, theme init script, Spotify Web Playback SDK, Toss Payments SDK, Google Maps JS API
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} https://sdk.scdn.co https://js.tosspayments.com https://*.tosspayments.com https://maps.googleapis.com`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  // Audio streams for global radio proxy/direct + Spotify SDK + OpenF1 team radio
+  "media-src 'self' blob: https: http:",
+  // APIs & WebSockets: Supabase, Spotify (incl. Web Playback SDK), Toss Payments, Google Maps, OpenF1, Jolpica
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://*.tosspayments.com https://maps.googleapis.com https://maps.gstatic.com https://api.openf1.org https://api.jolpi.ca",
+  // Embedded players & maps: Spotify IFrame, Google Maps, Toss Payments checkout
+  "frame-src 'self' https://open.spotify.com https://maps.google.com https://www.google.com https://*.tosspayments.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https://accounts.spotify.com https://*.supabase.co https://*.tosspayments.com",
+  "frame-ancestors 'self'",
+  ...(isProd ? ["upgrade-insecure-requests"] : []),
+].join("; ");
+
+const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), usb=()",
+  },
+  { key: "X-DNS-Prefetch-Control", value: "on" },
+  ...(isProd
+    ? [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=63072000; includeSubDomains; preload",
+        },
+      ]
+    : []),
+];
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: SECURITY_HEADERS,
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,9 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { hasSupabaseEnv } from "@/config/env";
 import type { PaymentOrderRow } from "@/features/payments/constants/plans";
+import { enforceRateLimit } from "@/lib/security/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const rateLimited = enforceRateLimit(request, "payment-history", 30, 60_000);
+  if (rateLimited) return rateLimited;
   if (!hasSupabaseEnv()) {
     return NextResponse.json({ orders: [] });
   }
@@ -50,5 +53,8 @@ export async function GET() {
     createdAt: row.created_at,
   }));
 
-  return NextResponse.json({ orders });
+  return NextResponse.json(
+    { orders },
+    { headers: { "Cache-Control": "no-store, private" } }
+  );
 }

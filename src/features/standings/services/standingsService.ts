@@ -314,22 +314,26 @@ async function buildLocal2026Bundle(): Promise<SeasonStandingsBundle> {
     wins: winCountByTeamId.get(t.id) ?? 0,
   }));
 
-  const raceResults: RaceWinnerRow[] = races.map((race) => {
-    const matched = SEED_2026_RACE_WINNERS.find((w) => w.round === race.round);
-    return {
-      round: race.round,
-      raceName: race.name,
-      circuitName: race.circuitName,
-      country: race.country,
-      date: race.raceDate,
-      winnerName: matched?.winnerName ?? "—",
-      winnerCode: matched?.winnerCode ?? "---",
-      teamName: matched?.teamName ?? "—",
-      teamColor: matched ? TEAM_COLOR_MAP[matched.teamId] ?? "#E10600" : "#76768A",
-      laps: matched?.laps ?? "—",
-      time: matched?.time ?? "—",
-    };
-  });
+  const raceResults: RaceWinnerRow[] = races
+    .flatMap((race) => {
+      const matched = SEED_2026_RACE_WINNERS.find((w) => w.round === race.round);
+      if (!matched) return [];
+      return [
+        {
+          round: race.round,
+          raceName: race.name,
+          circuitName: race.circuitName,
+          country: race.country,
+          date: race.raceDate,
+          winnerName: matched.winnerName,
+          winnerCode: matched.winnerCode,
+          teamName: matched.teamName,
+          teamColor: TEAM_COLOR_MAP[matched.teamId] ?? "#E10600",
+          laps: matched.laps,
+          time: matched.time,
+        },
+      ];
+    });
 
   return {
     season: CURRENT_F1_SEASON,

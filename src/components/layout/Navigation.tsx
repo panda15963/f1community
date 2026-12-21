@@ -12,6 +12,7 @@ import {
 } from "@/config/site";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { ROUTES } from "@/lib/constants/routes";
+import { usePwa } from "@/lib/pwa/pwaClient";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -48,6 +49,14 @@ function getNavIcon(key: Exclude<NavKey, "community">): ReactNode {
           <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
           <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
           <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+      );
+    case "regulations":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+          <path d="M8 7h8" />
+          <path d="M8 11h6" />
         </svg>
       );
     case "circuits":
@@ -298,6 +307,8 @@ export function MobileNavigation() {
   const isKo = locale === "ko";
   const { user, isAuthenticated, signOut } = useAuth();
   const { isMobileMenuOpen, closeMobileMenu, openAuthModal } = useUiStore();
+  const { canInstall, isIosSafari, isStandalone, promptInstall } = usePwa();
+  const [showMobileInstallHint, setShowMobileInstallHint] = useState(false);
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -414,6 +425,51 @@ export function MobileNavigation() {
               <PlanBadge plan={user?.plan ?? "free"} compact showFree />
             </Link>
           </div>
+
+          {/* App Install (Mobile / Tablet) */}
+          {!isStandalone ? (
+            <div>
+              <p className="mb-2 px-2 font-mono text-[10px] font-bold tracking-[0.18em] text-f1-text-muted uppercase dark:text-zinc-400">
+                {t.pwa.installTitle}
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (canInstall) {
+                    await promptInstall();
+                    closeMobileMenu();
+                  } else {
+                    setShowMobileInstallHint((prev) => !prev);
+                  }
+                }}
+                className="flex w-full cursor-pointer items-center justify-between rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-2.5 font-display text-sm font-bold tracking-wider text-f1-text uppercase transition-colors hover:border-f1-red hover:bg-f1-red/15 dark:text-white"
+              >
+                <span className="flex items-center gap-2">
+                  <svg
+                    className="h-4 w-4 text-f1-red"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>{t.pwa.installButton}</span>
+                </span>
+                <span className="text-xs text-f1-red">&rsaquo;</span>
+              </button>
+              {showMobileInstallHint ? (
+                <p className="mt-2 rounded-md border border-f1-border bg-f1-bg-alt p-2.5 text-[11px] leading-relaxed text-f1-text-secondary dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-300">
+                  {isIosSafari ? t.pwa.iosInstallHint : t.pwa.browserInstallHint}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {/* Account Footer */}

@@ -66,11 +66,11 @@ export function RaceTickerBar() {
           </span>
         </Link>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <span className="hidden font-mono text-[11px] font-semibold tracking-wider text-f1-text-muted xl:inline dark:text-zinc-400">
             {CURRENT_F1_SEASON} {t.ticker.season} &rarr; {NEXT_F1_SEASON}
           </span>
-          <PwaInstallButton />
+          <PwaInstallButton className="hidden lg:block" />
           <PushNotificationButton />
           <ThemeToggle />
           <LanguageToggle />

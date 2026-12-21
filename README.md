@@ -1,8 +1,8 @@
 # F1 Community — Pit-Wall Hub & Paddock Community
 
-> **Formula 1 팬들을 위한 시즌 데이터 허브, 커뮤니티, 승부 예측 및 패독 오디오(Spotify) 통합 웹 · 모바일 앱**
+> **1950–2027 F1 역대 캘린더·순위·규정 아카이브, 커뮤니티, 승부 예측, 토스페이먼츠 멤버십, F1 무전·글로벌 라디오 & Spotify 통합 웹 · 모바일 앱**
 >
-> **An all-in-one Formula 1 fan platform featuring 2026 season data, community discussions, race predictions, live paddock chat, and an integrated Spotify F1 radio player — built for web, PWA, and mobile (Capacitor).**
+> **An all-in-one Formula 1 fan platform featuring 1950–2027 race calendar, standings & FIA regulations archives, 2026 11-team/22-driver grid, community boards, predictions, Toss Payments membership, OpenF1 team radio, live global radio, and Spotify F1 playback — built for web, PWA, and mobile (Capacitor).**
 
 <p align="left">
   <strong>Language:</strong>
@@ -24,10 +24,10 @@
 
 ### 1. 프로젝트 소개
 
-**F1 Community**는 Formula 1 팬들이 한곳에서 **그랑프리 일정·카운트다운, 드라이버/팀/서킷 데이터, 커뮤니티 토론, 레이스 승부 예측, Spotify F1 라디오**를 즐길 수 있도록 설계한 풀스택 포트폴리오 프로젝트입니다.
+**F1 Community**는 Formula 1 팬들이 한곳에서 **1950년 초대 시즌부터 2027년 차기 시즌까지의 역대 캘린더·순위·FIA 규정 아카이브, 2026 11개 팀/22명 드라이버 데이터, 커뮤니티 토론, 승부 예측, F1 팀 무전·글로벌 라디오·Spotify 패독 오디오**를 즐길 수 있도록 설계한 풀스택 웹 · 모바일 프로젝트입니다.
 
 - **듀얼 테마 디자인 시스템**: 화이트 모드(**Paddock Editorial** — 깔끔한 매거진 톤)와 다크 모드(**Pit Wall Carbon** — 고대비 모터스포츠 텔레메트리 톤)를 원클릭으로 전환하며, 첫 접속 시 OS 테마를 FOUC 없이 자동 반영합니다.
-- **멀티플랫폼 지원**: 반응형 웹 + PWA(설치·오프라인·웹 푸시 알림) + Capacitor 기반 Android/iOS 네이티브 패키징까지 지원합니다.
+- **멀티플랫폼 & 보안 중심 아키텍처**: 반응형 웹 + PWA(모바일/데스크톱 설치·오프라인·웹 푸시 알림) + Capacitor Android/iOS 패키징, 그리고 Next.js 16 `proxy.ts` 기반 지역 검증·CSP·SSRF/CSRF/Rate Limit 방어까지 갖추었습니다.
 
 ---
 
@@ -35,20 +35,20 @@
 
 | 영역 | 세부 기능 |
 | --- | --- |
-| **F1 데이터 허브** | • 2026 시즌 그랑프리 캘린더, 차기 개막전 라이츠아웃 실시간 카운트다운 티커, `.ics` 캘린더 내보내기<br>• 드라이버 & 컨스트럭터 스탠딩, 상세 프로필, 팀 컬러 액센트<br>• 인터랙티브 서킷 월드맵 및 SVG 트랙 레이아웃·랩 레코드 |
-| **팬 커뮤니티 & 참여** | • 카테고리별 게시판(자유 · 레이스 토론 · 뉴스 · 테크/전략), 좋아요·조회수·댓글, 게시글 내 Spotify 링크 자동 임베드<br>• 레이스 승부 예측(Predictions) & 라이브 레이스 채팅<br>• 응원 팀 플레어(Team Flair), 멤버십 플랜(Free / Pro / VIP), 관리자 콘솔(`Race Control`) |
-| **인증 & 보안** | • Supabase Auth 이메일 인증(6자리 OTP & 브라우저 탭 간 자동 동기화)<br>• 회원가입 시 유출 비밀번호 검사(`/api/auth/pwned` — Have I Been Pwned API)<br>• 로그인 이메일 기억하기(**30일 슬라이딩 만료**), 유휴 세션 경고 및 자동 로그아웃 가드 |
-| **Spotify F1 라디오** | • 플로팅 미니 캡슐 바 & 커스텀 F1 플레이어 카드(`⏮ 이전 · ▶/⏸ 재생 · ⏭ 다음`)<br>• **F1 라디오 카탈로그**: 서버 Client Credentials 기반 실시간 검색, 카테고리 필터(전체·트랙·플레이리스트·팟캐스트), 더 불러오기(로그인 없이 모든 방문자 이용 가능)<br>• **My Spotify**: OAuth 연동, 내 플레이리스트 불러오기, Premium 계정 대상 **Web Playback SDK** 풀재생·볼륨 제어·토큰 자동 갱신 |
-| **UX & 크로스플랫폼** | • OS 시스템 자동 연동 + 원클릭 화이트/다크 테마 전환, 커스텀 F1 스크롤바<br>• 한국어 / 영어 다국어(`i18n`) 실시간 전환<br>• PWA 설치 안내, 오프라인 페이지, Web Push 알림, Capacitor Android/iOS 지원 |
+| **F1 아카이브 & 데이터 허브** | • **역대 캘린더 (`/races`)**: 1950–2027 총 78개 시즌 10년별 연대 탐색, 월간 인터랙티브 달력, 목록, 역대 시즌 표, 차기 개막전 카운트다운, `.ics` 캘린더 내보내기<br>• **순위 · 기록 (`/standings`)**: 1950–2026 10년별 WDC/WCC 챔피언 아카이브 및 시즌별 드라이버·컨스트럭터·경기 결과(Jolpica F1 API + 내장 폴백)<br>• **FIA 규정 아카이브 (`/regulations`)**: 1950–2026 규정 타임라인, 2025 vs 2026 대개편 비교, 공식 깃발 8종·페널티·슈퍼라이선스 벌점, 주말 포맷·파크 페르메·타이어·단축 레이스 배점·PU 할당·ATR 풍동 핸디캡 비율표, 엔진·포인트·안전 변천사, 금지된 전설의 기술 11선<br>• **2026 그리드 & 서킷**: 11개 컨스트럭터(아우디·캐딜락 합류)·22명 드라이버 프로필, 인터랙티브 서킷 월드맵 + Google Maps 전환 & SVG 트랙 레이아웃 |
+| **팬 커뮤니티 · 멤버십 · 관리자** | • 카테고리별 게시판(자유 · 레이스 토론 · 뉴스 · 테크/전략), 좋아요·조회수·댓글, 게시글 내 Spotify 링크 자동 임베드<br>• 레이스 승부 예측(Predictions & 보상) · 라이브 레이스 채팅 · 응원 팀 플레어(Team Flair)<br>• 멤버십 플랜(Free / Pro / VIP) & **토스페이먼츠(Toss Payments)** 결제 준비·승인·취소·내역 조회<br>• `Race Control` 관리자 콘솔(회원·결제·모더레이션·예측 채점·순위·감사 로그 `/api/admin/logs`) |
+| **F1 무전 · 라디오 · Spotify** | • **라디오 허브 (`/radio`)**: OpenF1 기반 실제 드라이버-레이스 엔지니어 팀 무전(`/api/f1/team-radio`) + 글로벌/한국 실시간 인터넷 라디오(`/api/radio/*`, SSRF 검증 스트림 프록시)<br>• **Spotify F1 플레이어**: 플로팅 미니 캡슐 바 & 커스텀 플레이어 카드, 로그인 없는 실시간 F1 카탈로그 검색, OAuth 연동 **My Spotify** 플레이리스트 및 Premium **Web Playback SDK** 풀재생 |
+| **인증 & 보안** | • Supabase Auth 이메일 인증(6자리 OTP & 탭 간 자동 동기화), Google/카카오 지역 인식 OAuth, 유출 비밀번호 검사(`/api/auth/pwned`), 30일 이메일 기억하기 및 유휴 세션 자동 로그아웃<br>• `proxy.ts` + `/api/geo` 기반 **HMAC-SHA256 서명 지역 검증(`f1-geo`, IP 해시 바인딩)** 및 관리자 경로 경계 보호(`ADMIN_KOREA_ONLY` 옵션)<br>• CSP·HSTS·보안 헤더(`next.config.ts`), SSRF 방어(DNS/사설 IP/포트 차단), CSRF 동일 출처 검증(`Origin`/`Referer`/`Sec-Fetch-Site`), API Rate Limit, 오픈 리다이렉트 방어 |
+| **UX & 크로스플랫폼** | • 그룹형 드롭다운 데스크톱 네비게이션 & 모바일 전용 드로어 메뉴<br>• OS 시스템 자동 연동 화이트/다크 테마, 한국어/영어(`i18n`) 실시간 전환<br>• 데스크톱·모바일 헤더/메뉴 PWA 앱 설치 버튼, 오프라인 페이지, Web Push 알림, Capacitor Android/iOS 지원 |
 
 ---
 
 ### 3. 기술 스택
 
-- **Frontend**: Next.js 16 (App Router, Turbopack, Cache Components), React 19, TypeScript, Tailwind CSS v4
-- **Backend / Data**: Next.js Route Handlers, Supabase (`@supabase/ssr`, `@supabase/supabase-js`, Auth & PostgreSQL)
-- **Audio / Media**: Spotify Web API (Client Credentials & OAuth 2.0), Spotify Embed iFrame API, Spotify Web Playback SDK
-- **Mobile / PWA**: Web App Manifest, Service Worker & Push Notifications, Capacitor 9 (`android`, `ios`)
+- **Frontend**: Next.js 16 (App Router, Turbopack, Cache Components, `proxy.ts`), React 19, TypeScript 6, Tailwind CSS v4
+- **Backend / Data / Payments**: Next.js Route Handlers, Supabase (`@supabase/ssr`, `@supabase/supabase-js`, Auth & PostgreSQL), Toss Payments API, Jolpica Ergast F1 API, OpenF1 API
+- **Audio / Maps**: Spotify Web API & Web Playback SDK, RadioBrowser API & SSRF-hardened Audio Proxy, Google Maps JS API
+- **Mobile / PWA**: Web App Manifest, Service Worker & Web Push, Capacitor 9 (`android`, `ios`)
 
 ---
 
@@ -56,16 +56,18 @@
 
 1. **Spotify OAuth 로컬 `127.0.0.1` 정책과 `localhost` 쿠키 불일치 해결**
    - *문제*: Spotify 보안 정책상 로컬 Redirect URI에 `localhost`가 금지되어 `127.0.0.1`만 허용되므로, `http://localhost:3000`에서 로그인을 시작하면 쿠키 도메인 불일치로 `state_mismatch` 및 세션 누락이 발생했습니다.
-   - *해결*: `HMAC-SHA256` 서명 `state`와 로컬 개발 전용 `AES-256-GCM` 암호화 1회성 핸드오프(`/api/spotify/complete`)를 구현해, 콜백은 `127.0.0.1`로 안전하게 받으면서 브라우저 주소와 세션 쿠키는 `http://localhost:3000`에 그대로 유지되도록 해결했습니다. (운영 HTTPS 배포에서는 브리지 자동 비활성화)
+   - *해결*: `HMAC-SHA256` 서명 `state`와 로컬 개발 전용 `AES-256-GCM` 암호화 1회성 핸드오프(`/api/spotify/complete`)를 구현해, 콜백은 `127.0.0.1`로 안전하게 받으면서 브라우저 주소와 세션 쿠키는 `http://localhost:3000`에 유지되도록 해결했습니다. (운영 HTTPS 배포에서는 자동 비활성화)
 2. **Spotify Web Playback SDK `Device not found(404)` 및 1시간 토큰 만료 대응**
-   - *문제*: 기기 전환(`PUT /v1/me/player`) 직후 전파 지연으로 `404`가 발생하거나, 1시간 뒤 토큰 갱신 시 SDK 재연결로 재생이 끊기고 `playlists` API가 `401`을 반환하는 문제가 있었습니다.
-   - *해결*: 기기 활성화 후 전파 대기·`/me/player/devices` 재조회·세션 자동 재연결 로직을 추가했고, `session`/`playlists` API에 공통 `refresh_token` 자동 갱신을 적용했습니다. 또한 SDK 초기화 의존성을 토큰 문자열 대신 `hasAccessToken` 불리언으로 분리해 토큰 갱신 시 재생 끊김을 제거했습니다.
-3. **Windows 환경에서 트랙 전환 시 HDCP 모니터 깜빡임 해결**
-   - *문제*: Spotify 임베드 `<iframe>`의 `encrypted-media` 권한으로 인해 곡 전환(`loadUri`)마다 Windows GPU의 하드웨어 DRM/HDCP 프로브가 실행되며 모니터가 깜빡였습니다.
-   - *해결*: 임베드 `<iframe>` 생성 직후 `allow="autoplay; clipboard-write; encrypted-media 'none'"`을 적용하고 1회 재탐색해 Permissions Policy 단계에서 불필요한 하드웨어 DRM 프로브를 차단했습니다.
-4. **FOUC 없는 듀얼 테마 & 서버리스 CDN 캐싱**
-   - `<head>` 동기 인라인 스크립트(`THEME_INIT_SCRIPT`)와 CSS 변수 토큰으로 초기 렌더링 깜빡임 없이 화이트/다크 테마를 전환합니다.
-   - `/api/spotify/catalog`에 `Cache-Control: public, s-maxage=600, stale-while-revalidate=300`을 적용해 서버리스 환경에서도 API 쿼터를 절약합니다.
+   - *문제*: 기기 전환(`PUT /v1/me/player`) 직후 전파 지연으로 `404`가 발생하거나, 1시간 뒤 토큰 갱신 시 SDK 재연결로 재생이 끊기고 `playlists` API가 `401`을 반환했습니다.
+   - *해결*: 기기 활성화 후 전파 대기·`/me/player/devices` 재조회·세션 자동 재연결 로직을 추가했고, `session`/`playlists` API에 공통 `refresh_token` 자동 갱신과 `hasAccessToken` 기반 SDK 의존성 분리를 적용했습니다.
+3. **Windows 환경 트랙 전환 시 HDCP 모니터 깜빡임 해결**
+   - *문제*: Spotify 임베드 `<iframe>`의 `encrypted-media` 권한으로 인해 곡 전환(`loadUri`)마다 Windows GPU의 하드웨어 DRM/HDCP 프로브가 실행되며 화면이 깜빡였습니다.
+   - *해결*: 임베드 `<iframe>` 생성 직후 `allow="autoplay; clipboard-write; encrypted-media 'none'"`을 적용하고 1회 재탐색해 Permissions Policy 단계에서 불필요한 DRM 프로브를 차단했습니다.
+4. **프록시 지역 위변조 방지 & 공개 API CDN 캐싱 양립**
+   - *문제*: 클라이언트 쿠키·헤더 스푸핑으로 지역 제한/언어 판별을 우회할 수 있었고, 모든 응답에 `Set-Cookie`를 붙이면 공개 F1 아카이브 API의 CDN 캐싱(`s-maxage`)이 무력화될 우려가 있었습니다.
+   - *해결*: 호스팅 플랫폼별 신뢰 헤더(`TRUSTED_PROXY_PROVIDER`/Vercel)만 채택해 IP 해시 바인딩 `HMAC-SHA256` `httpOnly` 쿠키(`f1-geo`)를 발급하고, 공개 캐시 API(`/api/f1/races`, `/api/f1/standings`, `/api/radio/*`)에서는 `Set-Cookie`를 생략해 보안과 엣지 캐싱을 모두 확보했습니다.
+5. **역대 F1 아카이브(1950–2027) 폴백 설계 & 레이스 컨디션 방어**
+   - 외부 Jolpica API 지연·장애 시에도 1950–2027 78개 시즌 캘린더·순위 아카이브가 깨지지 않도록 내장 압축 튜플 아카이브 폴백과 `AbortController` + 요청 시퀀스 가드를 적용했습니다.
 
 ---
 
@@ -75,17 +77,22 @@
 src/
 ├── app/
 │   ├── (auth)/              # 로그인, 회원가입, 비밀번호 재설정
-│   ├── (main)/              # 홈, 커뮤니티, 레이스, 드라이버, 팀, 서킷, 예측, 멤버십, 프로필
+│   ├── (main)/              # 홈, 커뮤니티, 레이스(1950-2027), 순위(1950-2026), 규정(1950-2026), 드라이버, 팀, 서킷, 예측, 라디오, 멤버십, 프로필
 │   ├── admin/               # Race Control 관리자 대시보드
 │   ├── api/
+│   │   ├── admin/logs/      # 관리자 감사 로그 API
 │   │   ├── auth/pwned/      # 유출 비밀번호 검사 프록시
-│   │   ├── f1/live/         # F1 라이브 데이터 API
+│   │   ├── f1/              # live, races(1950-2027), standings(1950-2026), team-radio(OpenF1)
+│   │   ├── geo/             # 서버 서명 지역 검증 API
+│   │   ├── payments/        # 토스페이먼츠 prepare, confirm, cancel, history
 │   │   ├── push/subscribe/  # Web Push 구독 API
+│   │   ├── radio/           # countries, stations, stream(SSRF 검증 프록시)
 │   │   └── spotify/         # login, callback, complete, session, playlists, catalog
 │   └── globals.css          # 라이트/다크 CSS 토큰 & 커스텀 스크롤바
-├── components/              # 레이아웃(Header, RaceTickerBar, Footer), Spotify 플레이어, PWA, 공통 UI
-├── features/                # 도메인별 컴포넌트·훅·서비스(auth, community, race, driver, team, circuit, predictions, pricing, admin)
-├── lib/                     # Supabase 클라이언트, Spotify 유틸/SDK/OAuth, i18n, F1 시드 데이터
+├── components/              # 레이아웃(Header, Navigation, RaceTickerBar, Footer), Spotify 플레이어, PWA, 공통 UI
+├── features/                # 도메인 모듈(auth, community, race, standings, regulations, driver, team, circuit, predictions, radio, payments, pricing, admin)
+├── lib/                     # Supabase, security(geo/guards/ssrf), audit, Spotify, i18n, F1 시드 데이터
+├── proxy.ts                 # Next.js 16 프록시 (HMAC 지역 검증, Supabase 세션 갱신, 관리자 경계 보호)
 └── stores/                  # themeStore, localeStore, spotifyStore, flairStore, uiStore
 ```
 
@@ -96,7 +103,7 @@ src/
 #### 사전 요구사항
 - Node.js 20+ 및 npm
 - Supabase 프로젝트
-- *(선택)* Spotify Developer App (`Web API` & `Web Playback SDK` 활성화)
+- *(선택)* Spotify Developer App (`Web API` & `Web Playback SDK` 활성화), Toss Payments 테스트 키, Google Maps JS API 키
 
 #### 환경변수 (`.env.local`)
 
@@ -107,15 +114,26 @@ src/
 SUPABASE_URL=https://<your-project-ref>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=<your-publishable-key>
 SUPABASE_SECRET_KEY=<your-secret-key>
+SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>
 NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<your-publishable-key>
+
+# Security & Geo (운영 환경 권장)
+GEO_SIGNING_SECRET=<32+ char random secret>
+TRUSTED_PROXY_PROVIDER=vercel # vercel | cloudflare | cloudfront (미설정 시 자동 감지)
+ADMIN_KOREA_ONLY=false        # true 설정 시 프로덕션 /admin 한국 외 지역 차단
 
 # Spotify (선택: F1 라디오 실시간 검색, OAuth 플레이리스트, Web Playback SDK)
 SPOTIFY_CLIENT_ID=<your-spotify-client-id>
 SPOTIFY_CLIENT_SECRET=<your-spotify-client-secret>
 SPOTIFY_REDIRECT_URI=http://127.0.0.1:3000/api/spotify/callback
 
-# Web Push (선택)
+# Toss Payments (선택: 멤버십 실결제/테스트 결제)
+NEXT_PUBLIC_TOSS_CLIENT_KEY=<your-toss-client-key>
+TOSS_SECRET_KEY=<your-toss-secret-key>
+
+# Google Maps & Web Push (선택)
+NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=<your-google-maps-key>
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=<your-vapid-public-key>
 ```
 
@@ -132,12 +150,13 @@ npm install
 # 개발 서버 실행 (http://localhost:3000)
 npm run dev
 
+# 타입 체크 & 린트 검사
+npx tsc --noEmit
+npm run lint
+
 # 프로덕션 빌드 및 실행
 npm run build
 npm run start
-
-# 린트 검사
-npm run lint
 
 # Capacitor 모바일 동기화 / 열기 (선택)
 npm run cap:sync
@@ -158,10 +177,10 @@ npm run cap:ios
 
 ### 1. Overview
 
-**F1 Community** is a full-stack Formula 1 fan platform bringing together **2026 Grand Prix schedules & countdowns, driver/team/circuit telemetry, community boards, race predictions, and an integrated Spotify F1 radio player** across web, PWA, and mobile.
+**F1 Community** is a full-stack Formula 1 fan platform combining **1950–2027 race calendar, standings & FIA regulations archives, the 2026 11-team / 22-driver grid, community discussions, race predictions, Toss Payments memberships, OpenF1 team radio, live global radio, and an integrated Spotify F1 player** across web, PWA, and mobile.
 
 - **Dual-Theme Design System**: Seamlessly switches between **Paddock Editorial (Light)** and **Pit Wall Carbon (Dark)** with a single click, automatically following OS preferences on first visit without FOUC.
-- **Cross-Platform Ready**: Responsive web experience + installable PWA (offline fallback & push notifications) + Capacitor Android/iOS hybrid support.
+- **Cross-Platform & Security-First**: Responsive web + installable PWA (desktop/mobile install, offline fallback & Web Push) + Capacitor Android/iOS support, hardened with Next.js 16 `proxy.ts` signed geolocation, CSP, and SSRF/CSRF/rate-limit guards.
 
 ---
 
@@ -169,19 +188,19 @@ npm run cap:ios
 
 | Area | Highlights |
 | --- | --- |
-| **F1 Data Hub** | • 2026 Grand Prix calendar, live lights-out countdown ticker, `.ics` calendar export<br>• Driver & Constructor standings, detailed profiles, team color accents<br>• Interactive circuit world map with SVG track layouts & lap records |
-| **Community & Engagement** | • Categorized forum (General · Race Discussion · News · Tech/Strategy), likes, views, comments, and automatic Spotify link embeds in posts<br>• Race Predictions & Live Race Chat<br>• Team Flair badges, Membership Plans (Free / Pro / VIP), and `Race Control` Admin Console |
-| **Authentication & Security** | • Supabase Auth with 6-digit email OTP verification & cross-tab auto-sync<br>• Breached password detection on signup (`/api/auth/pwned` via HIBP API)<br>• Remembered email with **30-day sliding TTL**, plus idle session timeout guard |
-| **Spotify F1 Radio** | • Floating radio capsule & custom F1 Now Playing card (`⏮ Prev · ▶/⏸ Play · ⏭ Next`)<br>• **F1 Radio Catalog**: Server-side Client Credentials search, category filters (All / Tracks / Playlists / Podcasts), and pagination — available to all visitors without login<br>• **My Spotify**: OAuth 2.0 login, personal playlists, and **Web Playback SDK** full-track control for Premium accounts with automatic token refresh |
-| **UX & Multi-Platform** | • One-click Light/Dark toggle (OS auto-detect, zero FOUC) & custom F1-styled scrollbars<br>• Instant Korean / English (`i18n`) switching<br>• PWA install guide, offline page, Web Push notifications, Capacitor Android/iOS scripts |
+| **F1 Archives & Data Hub** | • **Calendar Archive (`/races`)**: Complete 78-season (1950–2027) decade explorer, interactive monthly calendar, list view, full historical archive table, lights-out countdown, and `.ics` export<br>• **Standings & Results (`/standings`)**: 1950–2026 decade-by-decade WDC/WCC archive plus season driver, constructor, and race results (Jolpica F1 API + built-in fallback)<br>• **FIA Regulations (`/regulations`)**: 1950–2026 rulebook timeline, 2025 vs 2026 reset comparison, 8 official track flags & steward penalties, weekend formats, Parc Fermé, tyres, shortened-race points, PU limits, ATR wind-tunnel handicap table, engine/points/safety evolution, and 11 legendary banned technologies<br>• **2026 Grid & Circuits**: 11 constructors (including Audi & Cadillac), 22 driver profiles, interactive circuit world map with Google Maps toggle & SVG track layouts |
+| **Community, Billing & Admin** | • Categorized forum (General · Race Discussion · News · Tech/Strategy), likes, views, comments, and automatic Spotify embeds in posts<br>• Race Predictions (with rewards), Live Race Chat, and Team Flair badges<br>• Membership Tiers (Free / Pro / VIP) integrated with **Toss Payments** (prepare, confirm, cancel, history)<br>• `Race Control` Admin Console (members, payments, moderation, prediction scoring, standings sync, audit logs via `/api/admin/logs`) |
+| **F1 Radio & Spotify Hub** | • **Radio Hub (`/radio`)**: Real OpenF1 driver-engineer team radio (`/api/f1/team-radio`) + worldwide & Korean live internet radio (`/api/radio/*`, SSRF-hardened audio proxy)<br>• **Spotify F1 Player**: Floating mini capsule & custom F1 player card, guest-accessible F1 catalog search, OAuth **My Spotify** playlists, and Premium **Web Playback SDK** playback |
+| **Authentication & Security** | • Supabase Auth with 6-digit email OTP verification, cross-tab sync, region-aware Google/Kakao OAuth, HIBP breached-password checks (`/api/auth/pwned`), 30-day remembered email, and idle timeout guard<br>• `proxy.ts` + `/api/geo` **HMAC-SHA256 IP-bound signed geolocation cookie (`f1-geo`)** and proxy-level admin boundary enforcement (`ADMIN_KOREA_ONLY`)<br>• Strict CSP & security headers (`next.config.ts`), SSRF validation (DNS/private IP/port checks), CSRF same-origin enforcement, API rate limiting, and open-redirect sanitization |
+| **UX & Multi-Platform** | • Grouped dropdown desktop navigation & dedicated mobile drawer menu<br>• Zero-FOUC Light/Dark theme toggle & instant Korean / English (`i18n`) switching<br>• Desktop & mobile PWA install button, offline page, Web Push notifications, Capacitor Android/iOS scripts |
 
 ---
 
 ### 3. Tech Stack
 
-- **Frontend**: Next.js 16 (App Router, Turbopack, Cache Components), React 19, TypeScript, Tailwind CSS v4
-- **Backend / Database**: Next.js Route Handlers, Supabase (`@supabase/ssr`, `@supabase/supabase-js`, Auth & PostgreSQL)
-- **Audio / Integrations**: Spotify Web API (Client Credentials & OAuth 2.0), Spotify Embed iFrame API, Spotify Web Playback SDK
+- **Frontend**: Next.js 16 (App Router, Turbopack, Cache Components, `proxy.ts`), React 19, TypeScript 6, Tailwind CSS v4
+- **Backend / Database / Payments**: Next.js Route Handlers, Supabase (`@supabase/ssr`, `@supabase/supabase-js`, Auth & PostgreSQL), Toss Payments API, Jolpica Ergast F1 API, OpenF1 API
+- **Audio / Maps**: Spotify Web API & Web Playback SDK, RadioBrowser API & SSRF-hardened Stream Proxy, Google Maps JS API
 - **Mobile / PWA**: Web App Manifest, Service Worker & Push Notifications, Capacitor 9 (`android`, `ios`)
 
 ---
@@ -193,13 +212,15 @@ npm run cap:ios
    - *Solution*: Implemented `HMAC-SHA256` signed OAuth `state` + a dev-only `AES-256-GCM` encrypted, single-use loopback handoff endpoint (`/api/spotify/complete`) with end-to-end CSRF nonce verification. Automatically disabled in production HTTPS deployments.
 2. **Eliminating Spotify Web Playback SDK `Device not found (404)` & Token-Refresh Drops**
    - *Challenge*: Calling `/me/player/play` immediately after `/me/player` transfer caused `404` propagation errors; rotating access tokens after 1 hour triggered SDK reconnects and `401` playlist responses.
-   - *Solution*: Added transfer propagation backoff, `/me/player/devices` lookup, automatic stale-device reconnection, shared `refresh_token` handling across both `/api/spotify/session` and `/api/spotify/playlists`, and decoupled SDK initialization from rotating token strings.
+   - *Solution*: Added transfer propagation backoff, `/me/player/devices` lookup, automatic stale-device reconnection, shared `refresh_token` handling across `/api/spotify/session` and `/api/spotify/playlists`, and decoupled SDK initialization from rotating token strings.
 3. **Preventing Windows HDCP Monitor Flicker on Track Changes**
    - *Challenge*: Spotify's Embed iframe triggered Windows GPU HDCP/EME hardware DRM probing on every `loadUri()` track switch.
    - *Solution*: Enforced `allow="autoplay; clipboard-write; encrypted-media 'none'"` on the embed iframe with a one-time navigation refresh so Permissions Policy cleanly blocks EME probes before touching GPU drivers.
-4. **Zero-FOUC Theming & Serverless CDN Caching**
-   - Pre-hydration inline script (`THEME_INIT_SCRIPT`) + semantic CSS variables prevent light/dark flash on load.
-   - Added `Cache-Control: public, s-maxage=600, stale-while-revalidate=300` to `/api/spotify/catalog` for resilient CDN caching on serverless platforms.
+4. **Tamper-Resistant Edge Geolocation Without Breaking CDN Caching**
+   - *Challenge*: Client-spoofable headers/cookies could bypass region checks, while unconditionally sending `Set-Cookie` on every request would bypass `s-maxage` edge caching on public F1 archive APIs.
+   - *Solution*: Pinned header trust to the active hosting provider (`TRUSTED_PROXY_PROVIDER` / Vercel), issued IP-bound `HMAC-SHA256` `httpOnly` `f1-geo` cookies only when changed, and skipped `Set-Cookie` on cacheable public GET routes (`/api/f1/races`, `/api/f1/standings`, `/api/radio/*`).
+5. **Resilient 1950–2027 Archive Fetching & Race-Condition Protection**
+   - Backed Jolpica historical endpoints with compact built-in tuple archives (covering all 78 seasons and all 24 rounds of 2026/2027) and guarded rapid season switching with `AbortController` + request sequence tracking.
 
 ---
 
@@ -209,17 +230,22 @@ npm run cap:ios
 src/
 ├── app/
 │   ├── (auth)/              # Login, signup, password recovery
-│   ├── (main)/              # Home, community, races, drivers, teams, circuits, predictions, pricing, profile
+│   ├── (main)/              # Home, community, races (1950-2027), standings (1950-2026), regulations (1950-2026), drivers, teams, circuits, predictions, radio, pricing, profile
 │   ├── admin/               # Race Control admin console
 │   ├── api/
+│   │   ├── admin/logs/      # Admin audit log endpoint
 │   │   ├── auth/pwned/      # Breached password check proxy
-│   │   ├── f1/live/         # Live F1 data endpoint
+│   │   ├── f1/              # live, races (1950-2027), standings (1950-2026), team-radio (OpenF1)
+│   │   ├── geo/             # Server-verified geolocation endpoint
+│   │   ├── payments/        # Toss Payments prepare, confirm, cancel, history
 │   │   ├── push/subscribe/  # Web Push subscription endpoint
+│   │   ├── radio/           # countries, stations, stream (SSRF-hardened proxy)
 │   │   └── spotify/         # login, callback, complete, session, playlists, catalog
 │   └── globals.css          # Light/Dark CSS tokens & custom scrollbars
 ├── components/              # Layout chrome, Spotify player, PWA controls, shared UI
-├── features/                # Domain modules (auth, community, race, driver, team, circuit, predictions, pricing, admin)
-├── lib/                     # Supabase clients, Spotify utils/SDK/OAuth, i18n, F1 seed data
+├── features/                # Domain modules (auth, community, race, standings, regulations, driver, team, circuit, predictions, radio, payments, pricing, admin)
+├── lib/                     # Supabase, security (geo/guards/ssrf), audit, Spotify, i18n, F1 seed data
+├── proxy.ts                 # Next.js 16 proxy (HMAC geo verification, Supabase session refresh, admin boundary)
 └── stores/                  # themeStore, localeStore, spotifyStore, flairStore, uiStore
 ```
 
@@ -230,7 +256,7 @@ src/
 #### Prerequisites
 - Node.js 20+ and npm
 - A Supabase project
-- *(Optional)* A Spotify Developer App with **Web API** and **Web Playback SDK** enabled
+- *(Optional)* Spotify Developer App (`Web API` & `Web Playback SDK`), Toss Payments keys, Google Maps JS API key
 
 #### Environment Variables (`.env.local`)
 
@@ -241,15 +267,26 @@ Create a `.env.local` file in the project root:
 SUPABASE_URL=https://<your-project-ref>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=<your-publishable-key>
 SUPABASE_SECRET_KEY=<your-secret-key>
+SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>
 NEXT_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<your-publishable-key>
+
+# Security & Geo (recommended for production)
+GEO_SIGNING_SECRET=<32+ char random secret>
+TRUSTED_PROXY_PROVIDER=vercel # vercel | cloudflare | cloudfront (auto-detected if omitted)
+ADMIN_KOREA_ONLY=false        # set true to geo-fence /admin to KR in production
 
 # Spotify (Optional: live F1 catalog search, OAuth playlists, Web Playback SDK)
 SPOTIFY_CLIENT_ID=<your-spotify-client-id>
 SPOTIFY_CLIENT_SECRET=<your-spotify-client-secret>
 SPOTIFY_REDIRECT_URI=http://127.0.0.1:3000/api/spotify/callback
 
-# Web Push (Optional)
+# Toss Payments (Optional: membership checkout)
+NEXT_PUBLIC_TOSS_CLIENT_KEY=<your-toss-client-key>
+TOSS_SECRET_KEY=<your-toss-secret-key>
+
+# Google Maps & Web Push (Optional)
+NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=<your-google-maps-key>
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=<your-vapid-public-key>
 ```
 
@@ -266,12 +303,13 @@ npm install
 # Run local dev server (http://localhost:3000)
 npm run dev
 
+# Type check & lint
+npx tsc --noEmit
+npm run lint
+
 # Production build & start
 npm run build
 npm run start
-
-# Lint check
-npm run lint
 
 # Capacitor mobile sync & native IDE launch (optional)
 npm run cap:sync

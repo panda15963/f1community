@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/security/guards";
 
 const PREFIX_REGEX = /^[0-9A-F]{5}$/;
 
@@ -7,6 +8,8 @@ const PREFIX_REGEX = /^[0-9A-F]{5}$/;
  * The user's actual password never leaves their browser.
  */
 export async function GET(request: Request) {
+  const rateLimited = enforceRateLimit(request, "auth-pwned", 40, 60_000);
+  if (rateLimited) return rateLimited;
   const { searchParams } = new URL(request.url);
   const prefix = (searchParams.get("prefix") ?? "").trim().toUpperCase();
 

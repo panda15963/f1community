@@ -89,7 +89,7 @@ function shiftDateKey(isoDate: string, deltaDays: number): string {
 function getDefaultMonth(races: Race[]): number {
   const next =
     races.find((r) => r.status === "live" || r.status === "upcoming") ??
-    races[races.length - 1];
+    races[0];
   if (!next) return 2; // March
   const [, m] = next.raceDate.split("-").map(Number);
   return Math.max(0, Math.min(11, (m || 3) - 1));

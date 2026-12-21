@@ -7,9 +7,15 @@ import {
   isPaidPlan,
 } from "@/features/payments/constants/plans";
 import { writeAuditLog } from "@/lib/audit/writeAuditLog";
+import { enforceRateLimit, enforceSameOrigin } from "@/lib/security/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
+  const originError = enforceSameOrigin(request);
+  if (originError) return originError;
+
+  const rateLimited = enforceRateLimit(request, "toss-prepare", 10, 60_000);
+  if (rateLimited) return rateLimited;
   if (!hasSupabaseEnv()) {
     return NextResponse.json(
       { error: "Supabase is not configured." },

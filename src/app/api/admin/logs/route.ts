@@ -1,10 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { isOwnerAdminEmail } from "@/config/admin";
 import { hasSupabaseEnv } from "@/config/env";
 import type { AuditLogRow } from "@/lib/audit/writeAuditLog";
+import { enforceRateLimit } from "@/lib/security/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const rateLimited = enforceRateLimit(request, "admin-logs", 60, 60_000);
+  if (rateLimited) return rateLimited;
   if (!hasSupabaseEnv()) {
     return NextResponse.json({ logs: [], tableMissing: false });
   }
@@ -47,5 +50,8 @@ export async function GET() {
     createdAt: row.created_at,
   }));
 
-  return NextResponse.json({ logs, tableMissing: false });
+  return NextResponse.json(
+    { logs, tableMissing: false },
+    { headers: { "Cache-Control": "no-store, private" } }
+  );
 }

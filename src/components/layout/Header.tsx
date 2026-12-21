@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { F1Logo } from "@/components/common/F1Logo";
 import { PlanBadge } from "@/components/common/PlanBadge";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
+import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
@@ -80,6 +81,8 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-2">
+          <PwaInstallButton size="md" className="lg:hidden" />
+
           <Link
             href={ROUTES.pricing}
             className="hidden items-center gap-1.5 rounded-md border border-amber-500/50 bg-amber-500/12 px-2.5 py-1.5 font-display text-xs font-black tracking-wider text-amber-700 uppercase transition-colors hover:border-amber-500 hover:bg-amber-500/20 sm:inline-flex dark:border-amber-400/50 dark:text-amber-300 dark:hover:border-amber-400"

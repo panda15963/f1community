@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { hasSpotifyEnv } from "@/config/env";
+import { enforceSameOrigin } from "@/lib/security/guards";
 import {
   applySpotifySessionCookies,
   fetchSpotifyUserApi,
@@ -12,12 +13,15 @@ interface SpotifyProfile {
 }
 
 const DISCONNECTED = (configured: boolean) =>
-  NextResponse.json({
-    configured,
-    connected: false,
-    profile: null,
-    accessToken: null,
-  });
+  NextResponse.json(
+    {
+      configured,
+      connected: false,
+      profile: null,
+      accessToken: null,
+    },
+    { headers: { "Cache-Control": "no-store, private" } }
+  );
 
 export async function GET() {
   if (!hasSpotifyEnv()) return DISCONNECTED(false);
@@ -28,23 +32,32 @@ export async function GET() {
   if (!res?.ok || !accessToken) return DISCONNECTED(true);
 
   const profile = (await res.json()) as SpotifyProfile;
-  const response = NextResponse.json({
-    configured: true,
-    connected: true,
-    profile: {
-      id: profile.id,
-      displayName: profile.display_name ?? profile.id,
-      isPremium: profile.product === "premium",
+  const response = NextResponse.json(
+    {
+      configured: true,
+      connected: true,
+      profile: {
+        id: profile.id,
+        displayName: profile.display_name ?? profile.id,
+        isPremium: profile.product === "premium",
+      },
+      accessToken,
     },
-    accessToken,
-  });
+    { headers: { "Cache-Control": "no-store, private" } }
+  );
 
   if (refreshed) applySpotifySessionCookies(response, refreshed);
   return response;
 }
 
-export async function DELETE() {
-  const response = NextResponse.json({ disconnected: true });
+export async function DELETE(request: NextRequest) {
+  const originError = enforceSameOrigin(request);
+  if (originError) return originError;
+
+  const response = NextResponse.json(
+    { disconnected: true },
+    { headers: { "Cache-Control": "no-store, private" } }
+  );
   response.cookies.delete("f1_spotify_access");
   response.cookies.delete("f1_spotify_refresh");
   response.cookies.delete("f1_spotify_oauth_state");

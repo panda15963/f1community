@@ -2,9 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePwa } from "@/lib/pwa/pwaClient";
+import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 
-export function PwaInstallButton() {
+interface PwaInstallButtonProps {
+  size?: "sm" | "md";
+  className?: string;
+}
+
+export function PwaInstallButton({
+  size = "sm",
+  className,
+}: PwaInstallButtonProps) {
   const { t } = useI18n();
   const { canInstall, isIosSafari, isStandalone, promptInstall } = usePwa();
   const [showHint, setShowHint] = useState(false);
@@ -42,17 +51,20 @@ export function PwaInstallButton() {
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className={cn("relative", className)}>
       <button
         type="button"
         onClick={() => void handleClick()}
         title={t.pwa.installTitle}
         aria-label={t.pwa.installButton}
         aria-expanded={showHint}
-        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-surface text-f1-text-secondary transition-colors hover:border-f1-red hover:text-f1-text dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200 dark:hover:text-white"
+        className={cn(
+          "inline-flex cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-surface text-f1-text-secondary transition-colors hover:border-f1-red hover:text-f1-text dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200 dark:hover:text-white",
+          size === "md" ? "h-9 w-9" : "h-7 w-7"
+        )}
       >
         <svg
-          className="h-3.5 w-3.5 text-f1-red"
+          className={cn("text-f1-red", size === "md" ? "h-4 w-4" : "h-3.5 w-3.5")}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -68,10 +80,20 @@ export function PwaInstallButton() {
       </button>
 
       {showHint ? (
-        <div className="absolute right-0 z-50 mt-2 w-64 rounded-tr-xl rounded-b-lg rounded-tl-sm border border-f1-border border-t-2 border-t-f1-red bg-f1-surface p-3 text-left text-xs text-f1-text-secondary shadow-xl dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200 dark:shadow-2xl">
-          <p className="font-display font-black text-f1-text uppercase dark:text-white">
-            {t.pwa.installTitle}
-          </p>
+        <div className="fixed inset-x-4 top-[5.25rem] z-50 rounded-tr-xl rounded-b-lg rounded-tl-sm border border-f1-border border-t-2 border-t-f1-red bg-f1-surface p-3.5 text-left text-xs text-f1-text-secondary shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64 sm:p-3 dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200 dark:shadow-2xl">
+          <div className="flex items-start justify-between gap-2">
+            <p className="font-display font-black text-f1-text uppercase dark:text-white">
+              {t.pwa.installTitle}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowHint(false)}
+              aria-label={t.nav.closeMenu}
+              className="text-f1-text-muted hover:text-f1-text sm:hidden dark:text-zinc-400 dark:hover:text-white"
+            >
+              ✕
+            </button>
+          </div>
           <p className="mt-1 leading-relaxed text-f1-text-muted dark:text-zinc-400">
             {isIosSafari ? t.pwa.iosInstallHint : t.pwa.browserInstallHint}
           </p>

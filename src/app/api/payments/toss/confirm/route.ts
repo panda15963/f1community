@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { env, hasSupabaseEnv, hasTossServerEnv } from "@/config/env";
 import { getPlanCheckoutSpec } from "@/features/payments/constants/plans";
 import { writeAuditLog } from "@/lib/audit/writeAuditLog";
+import { enforceRateLimit, enforceSameOrigin } from "@/lib/security/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 interface TossConfirmResponse {
@@ -18,6 +19,11 @@ interface TossConfirmResponse {
 }
 
 export async function POST(request: NextRequest) {
+  const originError = enforceSameOrigin(request);
+  if (originError) return originError;
+
+  const rateLimited = enforceRateLimit(request, "toss-confirm", 10, 60_000);
+  if (rateLimited) return rateLimited;
   if (!hasSupabaseEnv() || !hasTossServerEnv()) {
     return NextResponse.json(
       { error: "Payment server environment variables are not configured." },

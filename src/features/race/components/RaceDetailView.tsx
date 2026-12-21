@@ -23,7 +23,9 @@ interface RaceDetailViewProps {
 }
 
 export function RaceDetailView({ race, circuit }: RaceDetailViewProps) {
-  const { t, dateLocale } = useI18n();
+  const { t, locale, dateLocale } = useI18n();
+  const isKo = locale === "ko";
+  const isHistorical = race.status === "completed";
   const sessions = useMemo(() => buildRaceWeekendSessions(race), [race]);
 
   const timeZoneName =
@@ -77,20 +79,31 @@ export function RaceDetailView({ race, circuit }: RaceDetailViewProps) {
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => downloadRaceIcs(race)}
-              className="uppercase"
-            >
-              📅 {t.detail.exportCalendar}
-            </Button>
-            <Link
-              href={ROUTES.predictions}
-              className="inline-flex items-center justify-center rounded-md border border-f1-border-strong bg-f1-surface px-3.5 py-1.5 font-display text-xs font-bold text-f1-text uppercase hover:border-f1-red"
-            >
-              {t.nav.predictions} &rarr;
-            </Link>
+            {!isHistorical ? (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => downloadRaceIcs(race)}
+                  className="uppercase"
+                >
+                  📅 {t.detail.exportCalendar}
+                </Button>
+                <Link
+                  href={ROUTES.predictions}
+                  className="inline-flex items-center justify-center rounded-md border border-f1-border-strong bg-f1-surface px-3.5 py-1.5 font-display text-xs font-bold text-f1-text uppercase hover:border-f1-red"
+                >
+                  {t.nav.predictions} &rarr;
+                </Link>
+              </>
+            ) : (
+              <Link
+                href={ROUTES.standings}
+                className="inline-flex items-center justify-center rounded-md border border-f1-border-strong bg-f1-surface px-3.5 py-1.5 font-display text-xs font-bold text-f1-text uppercase hover:border-f1-red"
+              >
+                {t.nav.standings} &rarr;
+              </Link>
+            )}
           </div>
         </div>
 
@@ -120,60 +133,105 @@ export function RaceDetailView({ race, circuit }: RaceDetailViewProps) {
       </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Local Timezone Weekend Schedule */}
+        {/* Local Timezone Weekend Schedule (or Historical Archive Summary for past seasons) */}
         <Card variant="default" className="p-5 sm:p-6 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-f1-border pb-3">
-            <div>
-              <h2 className="font-display text-lg font-black text-f1-text">
-                {t.detail.weekendSchedule}
-              </h2>
-              <p className="text-xs text-f1-text-secondary">
-                {t.detail.localTimeNote}
-              </p>
-            </div>
-            <span
-              suppressHydrationWarning
-              className="rounded bg-f1-chip px-2.5 py-1 font-mono text-[11px] font-bold text-f1-text"
-            >
-              {timeZoneName}
-            </span>
-          </div>
-
-          <div className="mt-4 divide-y divide-f1-border">
-            {sessions.map((session) => {
-              const isHighlight =
-                session.id === "quali" || session.id === "race";
-              return (
-                <div
-                  key={session.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-sm"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={cn(
-                        "h-4 w-1 rounded-full",
-                        isHighlight ? "bg-f1-red" : "bg-f1-border-strong"
-                      )}
-                    />
-                    <span
-                      className={cn(
-                        "font-display font-bold",
-                        isHighlight ? "text-f1-text" : "text-f1-text-secondary"
-                      )}
-                    >
-                      {session.label}
-                    </span>
-                  </div>
-                  <span
-                    suppressHydrationWarning
-                    className="font-mono text-xs font-bold text-f1-text tabular-nums sm:text-sm"
-                  >
-                    {formatLocalSession(session.startIso)}
-                  </span>
+          {isHistorical && race.season < 2026 ? (
+            <div className="space-y-4">
+              <div className="border-b border-f1-border pb-3">
+                <h2 className="font-display text-lg font-black text-f1-text">
+                  {isKo
+                    ? `${race.season} 시즌 그랑프리 아카이브`
+                    : `${race.season} Grand Prix Archive`}
+                </h2>
+                <p className="text-xs text-f1-text-secondary">
+                  {isKo
+                    ? "종료된 과거 시즌 그랑프리 공식 개최 정보입니다."
+                    : "Official historical Grand Prix record from the FIA calendar archive."}
+                </p>
+              </div>
+              <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                <div className="rounded-lg border border-f1-border bg-f1-bg-alt p-3">
+                  <dt className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
+                    {isKo ? "개최 일자" : "RACE DATE"}
+                  </dt>
+                  <dd className="mt-1 font-mono text-sm font-bold text-f1-text">
+                    {formatDate(race.raceDate, dateLocale)}
+                  </dd>
                 </div>
-              );
-            })}
-          </div>
+                <div className="rounded-lg border border-f1-border bg-f1-bg-alt p-3">
+                  <dt className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
+                    {isKo ? "시즌 · 라운드" : "SEASON / ROUND"}
+                  </dt>
+                  <dd className="mt-1 font-mono text-sm font-bold text-f1-text">
+                    {race.season} · Round {String(race.round).padStart(2, "0")}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-f1-border bg-f1-bg-alt p-3 sm:col-span-2">
+                  <dt className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
+                    {isKo ? "서킷 · 개최국" : "CIRCUIT & COUNTRY"}
+                  </dt>
+                  <dd className="mt-1 font-display text-sm font-bold text-f1-text">
+                    {race.circuitName} · {race.country}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-f1-border pb-3">
+                <div>
+                  <h2 className="font-display text-lg font-black text-f1-text">
+                    {t.detail.weekendSchedule}
+                  </h2>
+                  <p className="text-xs text-f1-text-secondary">
+                    {t.detail.localTimeNote}
+                  </p>
+                </div>
+                <span
+                  suppressHydrationWarning
+                  className="rounded bg-f1-chip px-2.5 py-1 font-mono text-[11px] font-bold text-f1-text"
+                >
+                  {timeZoneName}
+                </span>
+              </div>
+
+              <div className="mt-4 divide-y divide-f1-border">
+                {sessions.map((session) => {
+                  const isHighlight =
+                    session.id === "quali" || session.id === "race";
+                  return (
+                    <div
+                      key={session.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-sm"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={cn(
+                            "h-4 w-1 rounded-full",
+                            isHighlight ? "bg-f1-red" : "bg-f1-border-strong"
+                          )}
+                        />
+                        <span
+                          className={cn(
+                            "font-display font-bold",
+                            isHighlight ? "text-f1-text" : "text-f1-text-secondary"
+                          )}
+                        >
+                          {session.label}
+                        </span>
+                      </div>
+                      <span
+                        suppressHydrationWarning
+                        className="font-mono text-xs font-bold text-f1-text tabular-nums sm:text-sm"
+                      >
+                        {formatLocalSession(session.startIso)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </Card>
 
         {/* Dedicated Race Weekend Live Chat */}

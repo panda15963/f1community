@@ -20,6 +20,7 @@ export interface Messages {
     community: string;
     races: string;
     standings: string;
+    regulations: string;
     drivers: string;
     teams: string;
     circuits: string;
@@ -42,6 +43,7 @@ export interface Messages {
     descriptions: {
       races: string;
       standings: string;
+      regulations: string;
       circuits: string;
       drivers: string;
       teams: string;
@@ -271,6 +273,27 @@ export interface Messages {
     calendarJumpNext: string;
     calendarMonthRaces: string;
     calendarViewDetail: string;
+    archivePageTitle: string;
+    seasonJumpLabel: string;
+    decadeSelectorTitle: string;
+    viewAllDecades: string;
+    viewingAllDecades: string;
+    pickYearLabel: string;
+    viewArchive: string;
+    colSeason: string;
+    colRounds: string;
+    colOpener: string;
+    colFinale: string;
+    colMilestone: string;
+    colAction: string;
+    openSeasonCalendar: string;
+    loadingSeasonCalendar: string;
+    archiveLoadError: string;
+    archiveFallbackNotice: string;
+    sourceJolpica: string;
+    sourceOfficialNext: string;
+    sourceOfficialCurrent: string;
+    sourceArchiveFallback: string;
   };
   drivers: {
     eyebrow: string;
@@ -561,6 +584,87 @@ export interface Messages {
     inspectSeason: string;
     historicalSummaryNote: string;
   };
+  regulations: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    milestoneCountSuffix: string;
+    kpiEngineEras: string;
+    kpiPointsEras: string;
+    kpiActiveAero: string;
+    tabTimeline: string;
+    tab2026Reset: string;
+    tabFlagsPenalties: string;
+    tabWeekendRace: string;
+    tabEngines: string;
+    tabPointsSafety: string;
+    tabBannedTech: string;
+    filterDecade: string;
+    filterCategory: string;
+    filterAll: string;
+    searchPlaceholder: string;
+    emptySearch: string;
+    beforeLabel: string;
+    afterLabel: string;
+    categories: {
+      powerUnit: string;
+      aero: string;
+      safety: string;
+      points: string;
+      tiresPit: string;
+      sporting: string;
+    };
+    impacts: {
+      revolutionary: string;
+      major: string;
+      safety: string;
+    };
+    compare2026Title: string;
+    compare2026Subtitle: string;
+    colItem: string;
+    col2025: string;
+    col2026: string;
+    colDelta: string;
+    engineTableTitle: string;
+    engineTableSubtitle: string;
+    colPeriod: string;
+    colArchitecture: string;
+    colDisplacement: string;
+    colOutput: string;
+    colElectricRatio: string;
+    colHighlight: string;
+    pointsTableTitle: string;
+    pointsTableSubtitle: string;
+    colPositions: string;
+    colScale: string;
+    colFastestLap: string;
+    colNotes: string;
+    safetySectionTitle: string;
+    flagsSectionTitle: string;
+    penaltiesTableTitle: string;
+    penaltiesTableSubtitle: string;
+    colPenalty: string;
+    colSeverity: string;
+    colExecution: string;
+    colTriggers: string;
+    shortenedRaceTitle: string;
+    shortenedRaceSubtitle: string;
+    colDistance: string;
+    puLimitTitle: string;
+    puLimitSubtitle: string;
+    colComponent: string;
+    colSeasonLimit: string;
+    colFirstExtra: string;
+    colNextExtra: string;
+    atrTitle: string;
+    atrSubtitle: string;
+    colWccPos: string;
+    colAtrPct: string;
+    colWindTunnelRuns: string;
+    colCfdItems: string;
+    bannedTechIntro: string;
+    whyBannedLabel: string;
+  };
 }
 
 export const messages: Record<Locale, Messages> = {
@@ -578,6 +682,7 @@ export const messages: Record<Locale, Messages> = {
       community: "Community",
       races: "Schedule",
       standings: "Standings",
+      regulations: "Regulations",
       drivers: "Drivers",
       teams: "Teams",
       circuits: "Circuits",
@@ -598,8 +703,9 @@ export const messages: Record<Locale, Messages> = {
         fanZone: "Fan Zone",
       },
       descriptions: {
-        races: "Season calendar & race schedule",
+        races: "1950–2027 F1 calendar & race schedule",
         standings: "1950–2026 decade archive & WDC/WCC",
+        regulations: "1950–2026 FIA rules & 2026 reset",
         circuits: "Global tracks & interactive map",
         drivers: "Official 2026 22-driver lineup",
         teams: "2026 constructors & 11 team cars",
@@ -808,7 +914,7 @@ export const messages: Record<Locale, Messages> = {
       eyebrow: "FIA FORMULA 1 WORLD CHAMPIONSHIP",
       title: "Race Calendar",
       description:
-        "Track every Grand Prix weekend, circuit location, and round status across the season.",
+        "Browse every Formula 1 calendar from the inaugural 1950 World Championship to the upcoming 2027 24-round schedule.",
       nextRaceBadge: "NEXT RACE",
       round: "ROUND",
       status: {
@@ -841,6 +947,29 @@ export const messages: Record<Locale, Messages> = {
       calendarJumpNext: "Jump to Next Race",
       calendarMonthRaces: "Grands Prix This Month",
       calendarViewDetail: "Weekend Details",
+      archivePageTitle: "F1 Calendar Archive (1950–2027)",
+      seasonJumpLabel: "Jump to Season",
+      decadeSelectorTitle: "Explore by 10-Year Era (1950s – 2020s)",
+      viewAllDecades: "View All 8 Decades",
+      viewingAllDecades: "Showing All 8 Decades",
+      pickYearLabel: "Season",
+      viewArchive: "1950–2027 Archive",
+      colSeason: "Season",
+      colRounds: "Rounds",
+      colOpener: "Season Opener",
+      colFinale: "Season Finale",
+      colMilestone: "Calendar Milestone",
+      colAction: "Calendar",
+      openSeasonCalendar: "Open",
+      loadingSeasonCalendar: "Loading season calendar...",
+      archiveLoadError:
+        "Unable to load the selected season calendar right now. Please try again.",
+      archiveFallbackNotice:
+        "External full-season schedule feed is temporarily unavailable — showing verified opener & finale summary from the built-in 1950–2027 archive.",
+      sourceJolpica: "JOLPICA F1 ARCHIVE",
+      sourceOfficialNext: "2027 OFFICIAL CALENDAR",
+      sourceOfficialCurrent: "2026 OFFICIAL CALENDAR",
+      sourceArchiveFallback: "BUILT-IN ARCHIVE SUMMARY",
     },
     drivers: {
       eyebrow: "2026 STARTING GRID",
@@ -1159,6 +1288,96 @@ export const messages: Record<Locale, Messages> = {
       historicalSummaryNote:
         "Showing the verified FIA World Champion summary from the built-in 1950–2026 archive (live full-grid external feed is temporarily unavailable for this season).",
     },
+    regulations: {
+      eyebrow: "FIA TECHNICAL & SPORTING RULEBOOK",
+      title: "F1 Regulations History (1950–2026)",
+      description:
+        "Trace every major Formula 1 rule transformation from the inaugural 1950 season to the 2026 50/50 hybrid & active-aero reset across engines, aerodynamics, safety, points, tyres, and cost cap.",
+      milestoneCountSuffix: "MILESTONES",
+      kpiEngineEras: "Engine Eras",
+      kpiPointsEras: "Points Systems",
+      kpiActiveAero: "Active Aero + 50/50 PU",
+      tabTimeline: "1950–2026 Timeline",
+      tab2026Reset: "2026 Reset (vs 2025)",
+      tabFlagsPenalties: "Flags & Penalties",
+      tabWeekendRace: "Weekend & Race Rules",
+      tabEngines: "Engine Evolution",
+      tabPointsSafety: "Points & Safety",
+      tabBannedTech: "Banned Tech",
+      filterDecade: "Era",
+      filterCategory: "Category",
+      filterAll: "All",
+      searchPlaceholder: "Search Halo, Turbo, DRS, 2026, 1994...",
+      emptySearch: "No regulation milestones match your current filter.",
+      beforeLabel: "Before",
+      afterLabel: "New Rule",
+      categories: {
+        powerUnit: "Power Unit",
+        aero: "Aero & Chassis",
+        safety: "Safety",
+        points: "Points System",
+        tiresPit: "Tyres & Pit",
+        sporting: "Sporting & Cap",
+      },
+      impacts: {
+        revolutionary: "REVOLUTIONARY",
+        major: "MAJOR RULE",
+        safety: "SAFETY MILESTONE",
+      },
+      compare2026Title: "2025 vs 2026 FIA Regulation Reset",
+      compare2026Subtitle:
+        "Side-by-side breakdown of the biggest technical overhaul in modern Formula 1 history.",
+      colItem: "Regulation Area",
+      col2025: "2025 Spec",
+      col2026: "2026 Spec",
+      colDelta: "Change",
+      engineTableTitle: "Formula 1 Engine & Power Unit Evolution (1950–2026)",
+      engineTableSubtitle:
+        "From 4.5L naturally aspirated monsters and 1,400 hp 1980s turbos to 2026 50/50 sustainable hybrids.",
+      colPeriod: "Era",
+      colArchitecture: "Architecture",
+      colDisplacement: "Displacement",
+      colOutput: "Peak Output",
+      colElectricRatio: "Electric Share",
+      colHighlight: "Key Era Highlight",
+      pointsTableTitle: "Championship Points System History (1950–2026)",
+      pointsTableSubtitle:
+        "How FIA scoring evolved from Top 5 with dropped scores to today's Top 10 & Sprint format.",
+      colPositions: "Scoring",
+      colScale: "Points Scale (1st → Last)",
+      colFastestLap: "Fastest Lap",
+      colNotes: "Key Sporting Notes",
+      safetySectionTitle: "FIA Safety Revolution Timeline (1952–2026)",
+      flagsSectionTitle: "Official FIA Track Flags & Signals",
+      penaltiesTableTitle: "FIA Steward Penalties & Super Licence Points",
+      penaltiesTableSubtitle:
+        "How race-day infringements, track limits, and the 12-point Super Licence ban work.",
+      colPenalty: "Penalty",
+      colSeverity: "Level",
+      colExecution: "How It Is Served",
+      colTriggers: "Common Infringements",
+      shortenedRaceTitle: "Shortened Grand Prix Reduced Points Scale",
+      shortenedRaceSubtitle:
+        "Reformed after the 2021 Belgian GP: full points require 75%+ distance and at least 2 racing laps without SC/VSC.",
+      colDistance: "Completed Race Distance",
+      puLimitTitle: "Season Power Unit Component Limits & Grid Penalties",
+      puLimitSubtitle:
+        "Exceeding annual hardware caps triggers +10 grid places for the first extra unit, +5 for subsequent units (15+ places = back of grid).",
+      colComponent: "Power Unit Element",
+      colSeasonLimit: "Season Allocation",
+      colFirstExtra: "1st Extra Unit",
+      colNextExtra: "Additional Units",
+      atrTitle: "Aerodynamic Testing Restrictions (ATR) Sliding Scale",
+      atrSubtitle:
+        "Wind tunnel runs and CFD simulations per 8-week ATP period scale inversely with Constructors' Championship standings (reset Jan 1 & Jun 30).",
+      colWccPos: "WCC Standing",
+      colAtrPct: "ATR Allocation",
+      colWindTunnelRuns: "Wind Tunnel / ATP",
+      colCfdItems: "CFD Geometries / ATP",
+      bannedTechIntro:
+        "Formula 1 engineering thrives on reading between the lines of the rulebook. Here are the most legendary loopholes and innovations that reshaped F1 before the FIA stepped in to ban them.",
+      whyBannedLabel: "Why FIA Banned It",
+    },
   },
   ko: {
     site: {
@@ -1174,6 +1393,7 @@ export const messages: Record<Locale, Messages> = {
       community: "커뮤니티",
       races: "레이스",
       standings: "순위 · 기록",
+      regulations: "규정 · 변천사",
       drivers: "드라이버",
       teams: "팀",
       circuits: "서킷",
@@ -1194,8 +1414,9 @@ export const messages: Record<Locale, Messages> = {
         fanZone: "팬 존",
       },
       descriptions: {
-        races: "그랑프리 일정 · 월간 캘린더",
+        races: "1950–2027 역대 캘린더 · 월간 일정",
         standings: "1950–2026 10년별 기록 · WDC/WCC",
+        regulations: "1950–2026 FIA 규정 변천사 · 2026 대개편",
         circuits: "전세계 F1 서킷 · 구글 지도",
         drivers: "2026 공식 드라이버 22명 프로필",
         teams: "2026 컨스트럭터 11개 팀 · 차량",
@@ -1404,7 +1625,7 @@ export const messages: Record<Locale, Messages> = {
       eyebrow: "FIA FORMULA 1 월드 챔피언십",
       title: "레이스 일정",
       description:
-        "시즌 전체 그랑프리 캘린더와 개최 서킷, 라운드별 진행 현황을 확인합니다.",
+        "1950년 초대 시즌부터 2027년 내년 24라운드까지, F1 역대 78개 시즌 그랑프리 캘린더와 월간 일정을 한눈에 확인하세요.",
       nextRaceBadge: "다음 레이스",
       round: "ROUND",
       status: {
@@ -1437,6 +1658,29 @@ export const messages: Record<Locale, Messages> = {
       calendarJumpNext: "다음 레이스 달로 이동",
       calendarMonthRaces: "이달의 그랑프리",
       calendarViewDetail: "상세 보기",
+      archivePageTitle: "F1 역대 캘린더 아카이브 (1950–2027)",
+      seasonJumpLabel: "시즌 바로가기",
+      decadeSelectorTitle: "10년 주기 연대별 캘린더 탐색 (1950년대 – 2020년대)",
+      viewAllDecades: "전체 8개 연대 한눈에 보기",
+      viewingAllDecades: "전체 8개 연대 표시 중",
+      pickYearLabel: "시즌 선택",
+      viewArchive: "역대 시즌 표",
+      colSeason: "시즌",
+      colRounds: "라운드 수",
+      colOpener: "개막전 (R01)",
+      colFinale: "최종전",
+      colMilestone: "캘린더 주요 특징",
+      colAction: "상세 달력",
+      openSeasonCalendar: "달력 보기",
+      loadingSeasonCalendar: "시즌 캘린더를 불러오는 중...",
+      archiveLoadError:
+        "선택한 시즌의 캘린더를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      archiveFallbackNotice:
+        "외부 전체 라운드 피드가 일시적으로 응답하지 않아 내장 1950–2027 아카이브의 개막전·최종전 요약을 표시합니다.",
+      sourceJolpica: "JOLPICA F1 아카이브",
+      sourceOfficialNext: "2027 공식 24라운드",
+      sourceOfficialCurrent: "2026 공식 24라운드",
+      sourceArchiveFallback: "내장 아카이브 요약",
     },
     drivers: {
       eyebrow: "2026 스타팅 그리드",
@@ -1754,6 +1998,96 @@ export const messages: Record<Locale, Messages> = {
       inspectSeason: "상세",
       historicalSummaryNote:
         "외부 전체 순위 피드가 일시적으로 응답하지 않아 내장 1950–2026 공식 챔피언 아카이브 요약 데이터를 표시합니다.",
+    },
+    regulations: {
+      eyebrow: "FIA 포뮬러 1 기술 · 경기 규정 아카이브",
+      title: "F1 규정 변천사 (1950–2026)",
+      description:
+        "1950년 초대 시즌부터 2026년 50:50 하이브리드·액티브 에어로 대개편까지, 엔진·공력·안전·포인트 제도·타이어·예산 상한제의 모든 변화를 한눈에 확인하세요.",
+      milestoneCountSuffix: "핵심 규정",
+      kpiEngineEras: "단계 엔진 변천",
+      kpiPointsEras: "단계 포인트 제도",
+      kpiActiveAero: "액티브 에어로 · 50:50",
+      tabTimeline: "1950–2026 규정 타임라인",
+      tab2026Reset: "2026 대개편 (vs 2025)",
+      tabFlagsPenalties: "깃발 · 페널티",
+      tabWeekendRace: "주말 · 타이어 · PU 할당",
+      tabEngines: "엔진 변천표",
+      tabPointsSafety: "포인트 · 안전",
+      tabBannedTech: "금지된 전설의 기술",
+      filterDecade: "연대",
+      filterCategory: "분야",
+      filterAll: "전체",
+      searchPlaceholder: "헤일로, 터보, DRS, 2026, 1994 검색...",
+      emptySearch: "선택한 조건에 일치하는 규정 기록이 없습니다.",
+      beforeLabel: "변경 전",
+      afterLabel: "변경 후 (신규 규정)",
+      categories: {
+        powerUnit: "파워유닛",
+        aero: "공력 · 차체",
+        safety: "안전",
+        points: "포인트 제도",
+        tiresPit: "타이어 · 피트스톱",
+        sporting: "운영 · 예산",
+      },
+      impacts: {
+        revolutionary: "혁명적 개편",
+        major: "주요 변경",
+        safety: "안전 혁신",
+      },
+      compare2026Title: "2025 vs 2026 FIA 규정 대개편 비교",
+      compare2026Subtitle:
+        "현대 F1 역사상 최대 규모의 차체·파워유닛·공력 세대교체 핵심 스펙을 한눈에 비교합니다.",
+      colItem: "규정 항목",
+      col2025: "2025 기존 규정",
+      col2026: "2026 신규 규정",
+      colDelta: "변화 폭",
+      engineTableTitle: "F1 엔진 · 파워유닛 세대별 변천사 (1950–2026)",
+      engineTableSubtitle:
+        "4.5L 자연흡기와 1980년대 1,400마력 괴물 터보를 거쳐 2026년 50:50 지속가능 하이브리드까지의 진화 과정입니다.",
+      colPeriod: "시대",
+      colArchitecture: "엔진 구조",
+      colDisplacement: "배기량",
+      colOutput: "최고 출력",
+      colElectricRatio: "전기 비중",
+      colHighlight: "시대 핵심 특징",
+      pointsTableTitle: "F1 챔피언십 포인트 제도 변천사 (1950–2026)",
+      pointsTableSubtitle:
+        "초창기 1~5위 드롭 스코어 방식에서 현대 Top 10 25점제·스프린트 체계까지의 변화입니다.",
+      colPositions: "득점권",
+      colScale: "순위별 배점 (1위 → 최하위)",
+      colFastestLap: "패스티스트 랩",
+      colNotes: "주요 규정 변화",
+      safetySectionTitle: "FIA 안전 규정 혁신 타임라인 (1952–2026)",
+      flagsSectionTitle: "FIA 공식 트랙 깃발 시그널 8종",
+      penaltiesTableTitle: "FIA 스튜어드 페널티 & 슈퍼라이선스 벌점 제도",
+      penaltiesTableSubtitle:
+        "타임 페널티·트랙 리미트·그리드 강등 및 12개월 누적 12점 출전 정지 규정 정리입니다.",
+      colPenalty: "페널티 종류",
+      colSeverity: "수위",
+      colExecution: "집행 방식",
+      colTriggers: "주요 위반 사례",
+      shortenedRaceTitle: "단축 레이스 차등 포인트 지급 기준",
+      shortenedRaceSubtitle:
+        "2021년 벨기에 GP 이후 개편: SC/VSC 없이 2랩 이상 정상 주행해야 득점 인정, 75% 이상 완주 시 풀 포인트 지급.",
+      colDistance: "완주 거리 구간",
+      puLimitTitle: "시즌 파워유닛(PU) 부품 할당 한도 & 그리드 페널티",
+      puLimitSubtitle:
+        "부품별 연간 한도 초과 시 첫 초과 부품 +10그리드, 이후 추가 교체 +5그리드 (총 15그리드 이상 누적 시 최후미 출발).",
+      colComponent: "파워유닛 부품",
+      colSeasonLimit: "시즌 할당량",
+      colFirstExtra: "첫 초과 교체",
+      colNextExtra: "이후 추가 교체",
+      atrTitle: "순위 역비례 풍동 · CFD 할당 비율표 (ATR 핸디캡)",
+      atrSubtitle:
+        "8주 단위 공력 테스트 기간(ATP)당 허용되는 풍동 실험 횟수와 CFD 해석 건수를 컨스트럭터 순위에 반비례해 배분합니다(연 2회: 1월 1일·6월 30일 재산정).",
+      colWccPos: "컨스트럭터 순위 (WCC)",
+      colAtrPct: "ATR 할당 비율",
+      colWindTunnelRuns: "풍동 실험 / ATP",
+      colCfdItems: "CFD 해석 / ATP",
+      bannedTechIntro:
+        "F1의 역사는 규정집의 빈틈을 파고든 천재 엔지니어들의 혁신과 FIA의 금지 조치로 이어져 왔습니다. F1을 뒤흔든 역대 가장 유명한 금지 기술 11선입니다.",
+      whyBannedLabel: "FIA 금지 사유",
     },
   },
 };

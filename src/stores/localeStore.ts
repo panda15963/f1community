@@ -25,6 +25,7 @@ const SERVER_SNAPSHOT: LocaleSnapshot = {
 
 let currentSnapshot: LocaleSnapshot = SERVER_SNAPSHOT;
 let initialized = false;
+let geoVerifiedOnce = false;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -155,10 +156,69 @@ export function useI18n(): {
   };
 }
 
+function applyVerifiedServerGeo(countryCode: string, isKorea: boolean) {
+  ensureInitialized();
+  const normalizedCode = /^[A-Z]{2}$/.test(countryCode) ? countryCode : "XX";
+  const stored = readStoredLocale();
+  const nextLocale: Locale = isKorea ? (stored ?? "ko") : "en";
+
+  if (
+    currentSnapshot.countryCode === normalizedCode &&
+    currentSnapshot.isKoreaRegion === isKorea &&
+    currentSnapshot.locale === nextLocale
+  ) {
+    return;
+  }
+
+  currentSnapshot = {
+    locale: nextLocale,
+    countryCode: normalizedCode,
+    isKoreaRegion: isKorea,
+  };
+
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = nextLocale;
+  }
+  emit();
+}
+
 export function LocaleSyncEffect() {
   const { locale } = useI18n();
+
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
+  // Verify region against server-signed httpOnly f1-geo cookie to defeat client cookie tampering
+  useEffect(() => {
+    if (geoVerifiedOnce) return;
+
+    const controller = new AbortController();
+    fetch("/api/geo", {
+      cache: "no-store",
+      credentials: "same-origin",
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: { countryCode?: string; isKorea?: boolean } | null
+        ) => {
+          if (controller.signal.aborted || !data || typeof data.isKorea !== "boolean") {
+            return;
+          }
+          geoVerifiedOnce = true;
+          applyVerifiedServerGeo(data.countryCode ?? "XX", data.isKorea);
+        }
+      )
+      .catch(() => {
+        // Keep current state gracefully if offline or aborted on StrictMode remount
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
   return null;
 }

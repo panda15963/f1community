@@ -2,9 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isOwnerAdminEmail } from "@/config/admin";
 import { env, hasSupabaseEnv, hasTossServerEnv } from "@/config/env";
 import { writeAuditLog } from "@/lib/audit/writeAuditLog";
+import { enforceRateLimit, enforceSameOrigin } from "@/lib/security/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
+  const originError = enforceSameOrigin(request);
+  if (originError) return originError;
+
+  const rateLimited = enforceRateLimit(request, "toss-cancel", 15, 60_000);
+  if (rateLimited) return rateLimited;
   if (!hasSupabaseEnv()) {
     return NextResponse.json(
       { error: "Supabase is not configured." },

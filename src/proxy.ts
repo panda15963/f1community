@@ -1,79 +1,121 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isOwnerAdminEmail } from "@/config/admin";
 import { env, hasSupabaseEnv } from "@/config/env";
+import {
+  COUNTRY_COOKIE_NAME,
+  GEO_SIGNED_COOKIE_NAME,
+  resolveTrustedGeoFromRequest,
+  signGeoToken,
+  VERIFIED_COUNTRY_HEADER,
+  verifyGeoToken,
+  type VerifiedGeo,
+} from "@/lib/security/geo";
 import type { Database } from "@/types/database";
 
-export const COUNTRY_COOKIE_NAME = "f1-country";
+export { COUNTRY_COOKIE_NAME, GEO_SIGNED_COOKIE_NAME };
 
-function detectCountryCode(request: NextRequest): string {
-  // Allow ?country=KR / ?country=US testing in local development
-  if (process.env.NODE_ENV !== "production") {
-    const queryCountry = request.nextUrl.searchParams
-      .get("country")
-      ?.trim()
-      .toUpperCase();
-    if (queryCountry && /^[A-Z]{2}$/.test(queryCountry)) {
-      return queryCountry;
-    }
-  }
+const GEO_COOKIE_MAX_AGE = 60 * 60 * 6; // 6 hours
+const CACHEABLE_PUBLIC_API_PREFIXES = [
+  "/api/f1/races",
+  "/api/f1/standings",
+  "/api/radio/countries",
+  "/api/radio/stations",
+];
 
-  // Standard CDN / Edge IP geolocation headers (Vercel, Cloudflare, CloudFront)
-  const headerCountry = (
-    request.headers.get("x-vercel-ip-country") ??
-    request.headers.get("cf-ipcountry") ??
-    request.headers.get("cloudfront-viewer-country") ??
-    request.headers.get("x-country-code")
-  )
-    ?.trim()
-    .toUpperCase();
-
-  if (headerCountry && /^[A-Z]{2}$/.test(headerCountry)) {
-    return headerCountry;
-  }
-
-  // Local dev fallback: respect existing dev test cookie, else infer from Accept-Language
-  const existingCookie = request.cookies
-    .get(COUNTRY_COOKIE_NAME)
-    ?.value?.trim()
-    .toUpperCase();
-  if (existingCookie && /^[A-Z]{2}$/.test(existingCookie)) {
-    return existingCookie;
-  }
-
-  const acceptLang = request.headers.get("accept-language") ?? "";
-  return /(?:^|,)\s*ko(?:-KR)?\b/i.test(acceptLang) ? "KR" : "US";
-}
-
-function attachCountryCookie(
+async function attachGeoCookies(
   request: NextRequest,
   response: NextResponse,
-  countryCode: string
+  geo: VerifiedGeo
 ) {
-  if (request.cookies.get(COUNTRY_COOKIE_NAME)?.value !== countryCode) {
-    response.cookies.set(COUNTRY_COOKIE_NAME, countryCode, {
+  // Skip Set-Cookie on cacheable public GET API routes so CDN s-maxage caching stays intact
+  const { pathname } = request.nextUrl;
+  if (
+    request.method === "GET" &&
+    CACHEABLE_PUBLIC_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  ) {
+    return;
+  }
+
+  const isProd = process.env.NODE_ENV === "production";
+
+  // 1. Authoritative httpOnly HMAC-SHA256 signed cookie (only re-sign if missing, invalid, or changed)
+  const existingSigned = request.cookies.get(GEO_SIGNED_COOKIE_NAME)?.value;
+  const existingVerified = existingSigned
+    ? await verifyGeoToken(existingSigned, geo.clientIpHash)
+    : null;
+  const shouldRefreshSigned =
+    !existingVerified ||
+    existingVerified.countryCode !== geo.countryCode ||
+    existingVerified.isTor !== geo.isTor;
+
+  if (shouldRefreshSigned) {
+    const signedToken = await signGeoToken(geo);
+    response.cookies.set(GEO_SIGNED_COOKIE_NAME, signedToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: isProd,
+      maxAge: GEO_COOKIE_MAX_AGE,
+      path: "/",
+    });
+  }
+
+  // 2. Non-authoritative UI hint cookie (forcefully overwritten if client tampered with it)
+  if (request.cookies.get(COUNTRY_COOKIE_NAME)?.value !== geo.countryCode) {
+    response.cookies.set(COUNTRY_COOKIE_NAME, geo.countryCode, {
       httpOnly: false,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 24,
+      secure: isProd,
+      maxAge: GEO_COOKIE_MAX_AGE,
       path: "/",
     });
   }
 }
 
 /**
- * Next.js 16 Proxy for IP country detection and keeping Supabase Auth session cookies refreshed.
- * Safely passes requests through when Supabase env vars are not configured.
+ * Next.js 16 Proxy for tamper-resistant IP country verification (HMAC-SHA256)
+ * and keeping Supabase Auth session cookies refreshed.
  */
 export async function proxy(request: NextRequest) {
-  const countryCode = detectCountryCode(request);
+  const geo = await resolveTrustedGeoFromRequest(request);
+  const { pathname } = request.nextUrl;
+  const isAdminPath =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname.startsWith("/api/admin/");
+
+  // Optional production geo-fence for Admin Console when ADMIN_KOREA_ONLY=true
+  if (
+    isAdminPath &&
+    process.env.NODE_ENV === "production" &&
+    process.env.ADMIN_KOREA_ONLY === "true" &&
+    !geo.isKorea
+  ) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Forbidden: admin access is restricted to Korea region." },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  // Strip any inbound spoofed internal header and inject verified country code
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete(VERIFIED_COUNTRY_HEADER);
+  requestHeaders.set(VERIFIED_COUNTRY_HEADER, geo.countryCode);
 
   if (!hasSupabaseEnv()) {
-    const response = NextResponse.next({ request });
-    attachCountryCookie(request, response, countryCode);
+    const response = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    await attachGeoCookies(request, response, geo);
     return response;
   }
 
-  let response = NextResponse.next({ request });
+  let response = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
 
   const supabase = createServerClient<Database>(
     env.supabaseUrl,
@@ -87,7 +129,9 @@ export async function proxy(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
           });
-          response = NextResponse.next({ request });
+          response = NextResponse.next({
+            request: { headers: requestHeaders },
+          });
           cookiesToSet.forEach(({ name, value, options }) => {
             response.cookies.set(name, value, options);
           });
@@ -96,8 +140,22 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getUser();
-  attachCountryCookie(request, response, countryCode);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  // Defense-in-depth: block non-owner access to /admin and /api/admin/* at the proxy boundary
+  if (isAdminPath && (!user || !isOwnerAdminEmail(user.email))) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Forbidden" },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  await attachGeoCookies(request, response, geo);
   return response;
 }
 
