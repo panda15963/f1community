@@ -54,11 +54,11 @@ export function Header() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b-2 border-f1-red bg-f1-surface/95 text-f1-text shadow-sm backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-md">
-      <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+      <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-10">
         <Link
           href={ROUTES.home}
           onClick={closeMobileMenu}
-          className="group flex items-center gap-3"
+          className="group flex min-w-0 items-center gap-2 sm:gap-3"
         >
           <F1Logo
             variant="adaptive"
@@ -122,7 +122,7 @@ export function Header() {
                   unoptimized
                   className="h-5.5 w-5.5 shrink-0 rounded object-cover"
                 />
-                <span className="max-w-[110px] truncate">{user.nickname}</span>
+                <span className="max-w-[76px] truncate sm:max-w-[110px]">{user.nickname}</span>
                 <PlanBadge plan={user.plan} compact />
                 <TeamFlairBadge
                   teamId={activeFlair}

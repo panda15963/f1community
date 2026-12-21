@@ -15,7 +15,13 @@ export function PwaInstallButton({
   className,
 }: PwaInstallButtonProps) {
   const { t } = useI18n();
-  const { canInstall, isIosSafari, isStandalone, promptInstall } = usePwa();
+  const {
+    canInstall,
+    isIosSafari,
+    isInAppBrowser,
+    isStandalone,
+    promptInstall,
+  } = usePwa();
   const [showHint, setShowHint] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -41,6 +47,12 @@ export function PwaInstallButton({
   }, [showHint]);
 
   if (isStandalone) return null;
+
+  const hintText = isInAppBrowser
+    ? t.pwa.inAppInstallHint
+    : isIosSafari
+      ? t.pwa.iosInstallHint
+      : t.pwa.browserInstallHint;
 
   const handleClick = async () => {
     if (canInstall) {
@@ -68,7 +80,7 @@ export function PwaInstallButton({
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2.2"
+          strokeWidth="2.3"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
@@ -94,8 +106,8 @@ export function PwaInstallButton({
               ✕
             </button>
           </div>
-          <p className="mt-1 leading-relaxed text-f1-text-muted dark:text-zinc-400">
-            {isIosSafari ? t.pwa.iosInstallHint : t.pwa.browserInstallHint}
+          <p className="mt-1.5 leading-relaxed text-f1-text-muted dark:text-zinc-300">
+            {hintText}
           </p>
         </div>
       ) : null}

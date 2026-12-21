@@ -12,6 +12,7 @@ export type PushPermissionState = "unsupported" | "default" | "granted" | "denie
 interface PwaSnapshot {
   canInstall: boolean;
   isIosSafari: boolean;
+  isInAppBrowser: boolean;
   isStandalone: boolean;
   isDismissed: boolean;
   isOnline: boolean;
@@ -24,6 +25,7 @@ const DISMISS_KEY = "f1-pwa-install-dismissed";
 const SERVER_SNAPSHOT: PwaSnapshot = {
   canInstall: false,
   isIosSafari: false,
+  isInAppBrowser: false,
   isStandalone: false,
   isDismissed: true,
   isOnline: true,
@@ -68,9 +70,19 @@ function detectStandalone(): boolean {
 function detectIosSafari(): boolean {
   if (typeof window === "undefined") return false;
   const ua = window.navigator.userAgent;
-  const isIos = /iPad|iPhone|iPod/.test(ua);
-  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+  const isIos =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (/Macintosh/.test(ua) && (window.navigator.maxTouchPoints ?? 0) > 1);
+  const isSafari =
+    /Safari/.test(ua) &&
+    !/CriOS|FxiOS|EdgiOS|KAKAOTALK|Instagram|FBAN|FBAV|NAVER|Line/i.test(ua);
   return isIos && isSafari;
+}
+
+function detectInAppBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  return /KAKAOTALK|Instagram|FBAN|FBAV|NAVER|DaumApps|Line\/|BAND/i.test(ua);
 }
 
 function ensureInitialized() {
@@ -92,6 +104,7 @@ function ensureInitialized() {
   snapshot = {
     canInstall: false,
     isIosSafari: detectIosSafari(),
+    isInAppBrowser: detectInAppBrowser(),
     isStandalone: detectStandalone(),
     isDismissed,
     isOnline: window.navigator.onLine,

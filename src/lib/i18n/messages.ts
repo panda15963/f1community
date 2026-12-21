@@ -153,6 +153,7 @@ export interface Messages {
     installSubtitle: string;
     iosInstallHint: string;
     browserInstallHint: string;
+    inAppInstallHint: string;
     installButton: string;
     dismiss: string;
     pushEnable: string;
@@ -820,8 +821,9 @@ export const messages: Record<Locale, Messages> = {
       retryConnection: "Reconnect",
       installTitle: "Install F1 Community App",
       installSubtitle: "Add to your home screen for full-screen app mode & race alerts.",
-      iosInstallHint: "Tap Share, then select 'Add to Home Screen'.",
-      browserInstallHint: "Use your browser menu or address-bar install icon to add F1 Community as an app.",
+      iosInstallHint: "Tap Share (□↑), then select 'Add to Home Screen'.",
+      browserInstallHint: "Open browser menu (⋮) and tap 'Install app' or 'Add to Home screen'.",
+      inAppInstallHint: "In-app browsers block installation. Tap the menu to open in Safari or Chrome first.",
       installButton: "Install App",
       dismiss: "Dismiss",
       pushEnable: "Enable race alerts",
@@ -1531,8 +1533,9 @@ export const messages: Record<Locale, Messages> = {
       retryConnection: "다시 연결",
       installTitle: "F1 Community 앱 설치",
       installSubtitle: "홈 화면에 추가해 전체화면 앱과 레이스 알림을 받아보세요.",
-      iosInstallHint: "하단 공유 버튼 → '홈 화면에 추가'를 선택하세요.",
-      browserInstallHint: "브라우저 주소창의 설치 아이콘 또는 메뉴에서 '앱 설치 / 홈 화면에 추가'를 선택하세요.",
+      iosInstallHint: "Safari 공유 버튼(□↑) → 아래로 내려 '홈 화면에 추가'를 누르세요.",
+      browserInstallHint: "브라우저 메뉴(⋮ 또는 ≡)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.",
+      inAppInstallHint: "카카오톡·인스타 등 인앱 브라우저에서는 설치가 제한됩니다. 메뉴에서 '외부 브라우저(Chrome/Safari)로 열기' 후 설치해 주세요.",
       installButton: "앱 설치",
       dismiss: "닫기",
       pushEnable: "레이스 푸시 알림 켜기",

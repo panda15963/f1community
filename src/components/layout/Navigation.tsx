@@ -307,8 +307,20 @@ export function MobileNavigation() {
   const isKo = locale === "ko";
   const { user, isAuthenticated, signOut } = useAuth();
   const { isMobileMenuOpen, closeMobileMenu, openAuthModal } = useUiStore();
-  const { canInstall, isIosSafari, isStandalone, promptInstall } = usePwa();
+  const {
+    canInstall,
+    isIosSafari,
+    isInAppBrowser,
+    isStandalone,
+    promptInstall,
+  } = usePwa();
   const [showMobileInstallHint, setShowMobileInstallHint] = useState(false);
+
+  const mobileInstallHint = isInAppBrowser
+    ? t.pwa.inAppInstallHint
+    : isIosSafari
+      ? t.pwa.iosInstallHint
+      : t.pwa.browserInstallHint;
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -367,6 +379,59 @@ export function MobileNavigation() {
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
+          {/* App Install CTA pinned at top of mobile drawer for instant discovery */}
+          {!isStandalone ? (
+            <div>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (canInstall) {
+                    await promptInstall();
+                    closeMobileMenu();
+                  } else {
+                    setShowMobileInstallHint((prev) => !prev);
+                  }
+                }}
+                className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-f1-red/50 bg-f1-red/10 px-3 py-2.5 text-left transition-colors hover:border-f1-red hover:bg-f1-red/15"
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-f1-red text-white">
+                    <svg
+                      className="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-display text-sm font-black tracking-wide text-f1-text uppercase dark:text-white">
+                      {t.pwa.installButton}
+                    </span>
+                    <span className="block truncate text-[11px] text-f1-text-muted dark:text-zinc-400">
+                      {t.pwa.installTitle}
+                    </span>
+                  </span>
+                </span>
+                <span className="font-mono text-xs font-bold text-f1-red">
+                  &rsaquo;
+                </span>
+              </button>
+              {showMobileInstallHint ? (
+                <p className="mt-2 rounded-md border border-f1-border bg-f1-bg-alt p-2.5 text-[11px] leading-relaxed text-f1-text-secondary dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-300">
+                  {mobileInstallHint}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           {drawerGroups.map((group) => (
             <div key={group.groupKey}>
               <p className="mb-2 px-2 font-mono text-[10px] font-bold tracking-[0.18em] text-f1-text-muted uppercase dark:text-zinc-400">
@@ -425,51 +490,6 @@ export function MobileNavigation() {
               <PlanBadge plan={user?.plan ?? "free"} compact showFree />
             </Link>
           </div>
-
-          {/* App Install (Mobile / Tablet) */}
-          {!isStandalone ? (
-            <div>
-              <p className="mb-2 px-2 font-mono text-[10px] font-bold tracking-[0.18em] text-f1-text-muted uppercase dark:text-zinc-400">
-                {t.pwa.installTitle}
-              </p>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (canInstall) {
-                    await promptInstall();
-                    closeMobileMenu();
-                  } else {
-                    setShowMobileInstallHint((prev) => !prev);
-                  }
-                }}
-                className="flex w-full cursor-pointer items-center justify-between rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-2.5 font-display text-sm font-bold tracking-wider text-f1-text uppercase transition-colors hover:border-f1-red hover:bg-f1-red/15 dark:text-white"
-              >
-                <span className="flex items-center gap-2">
-                  <svg
-                    className="h-4 w-4 text-f1-red"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="7 10 12 15 17 10" />
-                    <line x1="12" y1="15" x2="12" y2="3" />
-                  </svg>
-                  <span>{t.pwa.installButton}</span>
-                </span>
-                <span className="text-xs text-f1-red">&rsaquo;</span>
-              </button>
-              {showMobileInstallHint ? (
-                <p className="mt-2 rounded-md border border-f1-border bg-f1-bg-alt p-2.5 text-[11px] leading-relaxed text-f1-text-secondary dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-300">
-                  {isIosSafari ? t.pwa.iosInstallHint : t.pwa.browserInstallHint}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
         </div>
 
         {/* Account Footer */}
