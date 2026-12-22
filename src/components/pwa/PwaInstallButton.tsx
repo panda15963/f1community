@@ -46,16 +46,16 @@ export function PwaInstallButton({
     };
   }, [showHint]);
 
-  if (isStandalone) return null;
-
-  const hintText = isInAppBrowser
-    ? t.pwa.inAppInstallHint
-    : isIosSafari
-      ? t.pwa.iosInstallHint
-      : t.pwa.browserInstallHint;
+  const hintText = isStandalone
+    ? t.pwa.alreadyInstalledHint
+    : isInAppBrowser
+      ? t.pwa.inAppInstallHint
+      : isIosSafari
+        ? t.pwa.iosInstallHint
+        : t.pwa.browserInstallHint;
 
   const handleClick = async () => {
-    if (canInstall) {
+    if (!isStandalone && canInstall) {
       await promptInstall();
       return;
     }

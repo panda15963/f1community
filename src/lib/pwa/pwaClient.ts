@@ -58,8 +58,20 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return output;
 }
 
+function detectInAppBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  const referrer = typeof document !== "undefined" ? document.referrer : "";
+  return (
+    /KAKAOTALK|Instagram|FBAN|FBAV|NAVER|DaumApps|Line\/|BAND|wv\)/i.test(ua) ||
+    referrer.startsWith("android-app://")
+  );
+}
+
 function detectStandalone(): boolean {
   if (typeof window === "undefined") return false;
+  // Android Custom Tabs / in-app WebViews can match standalone media queries even though they are not installed PWAs
+  if (detectInAppBrowser()) return false;
   const nav = window.navigator as Navigator & { standalone?: boolean };
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -77,12 +89,6 @@ function detectIosSafari(): boolean {
     /Safari/.test(ua) &&
     !/CriOS|FxiOS|EdgiOS|KAKAOTALK|Instagram|FBAN|FBAV|NAVER|Line/i.test(ua);
   return isIos && isSafari;
-}
-
-function detectInAppBrowser(): boolean {
-  if (typeof window === "undefined") return false;
-  const ua = window.navigator.userAgent;
-  return /KAKAOTALK|Instagram|FBAN|FBAV|NAVER|DaumApps|Line\/|BAND/i.test(ua);
 }
 
 function ensureInitialized() {

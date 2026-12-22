@@ -154,6 +154,7 @@ export interface Messages {
     iosInstallHint: string;
     browserInstallHint: string;
     inAppInstallHint: string;
+    alreadyInstalledHint: string;
     installButton: string;
     dismiss: string;
     pushEnable: string;
@@ -823,7 +824,8 @@ export const messages: Record<Locale, Messages> = {
       installSubtitle: "Add to your home screen for full-screen app mode & race alerts.",
       iosInstallHint: "Tap Share (□↑), then select 'Add to Home Screen'.",
       browserInstallHint: "Open browser menu (⋮) and tap 'Install app' or 'Add to Home screen'.",
-      inAppInstallHint: "In-app browsers block installation. Tap the menu to open in Safari or Chrome first.",
+      inAppInstallHint: "Opened in an in-app browser tab. Tap the top-right ⋮ menu → 'Open in Chrome / Safari' first to install the app.",
+      alreadyInstalledHint: "F1 Community is already running in App mode.",
       installButton: "Install App",
       dismiss: "Dismiss",
       pushEnable: "Enable race alerts",
@@ -1535,7 +1537,8 @@ export const messages: Record<Locale, Messages> = {
       installSubtitle: "홈 화면에 추가해 전체화면 앱과 레이스 알림을 받아보세요.",
       iosInstallHint: "Safari 공유 버튼(□↑) → 아래로 내려 '홈 화면에 추가'를 누르세요.",
       browserInstallHint: "브라우저 메뉴(⋮ 또는 ≡)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.",
-      inAppInstallHint: "카카오톡·인스타 등 인앱 브라우저에서는 설치가 제한됩니다. 메뉴에서 '외부 브라우저(Chrome/Safari)로 열기' 후 설치해 주세요.",
+      inAppInstallHint: "현재 앱 내 브라우저(미리보기 창)로 열려 있습니다. 우측 상단 ⋮ 메뉴 → 'Chrome(또는 외부 브라우저)에서 열기'를 누른 뒤 설치해 주세요.",
+      alreadyInstalledHint: "이미 F1 Community 앱 모드로 실행 중입니다.",
       installButton: "앱 설치",
       dismiss: "닫기",
       pushEnable: "레이스 푸시 알림 켜기",
