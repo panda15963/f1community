@@ -12,7 +12,7 @@ import {
 } from "@/config/site";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { ROUTES } from "@/lib/constants/routes";
-import { usePwa } from "@/lib/pwa/pwaClient";
+import { downloadAndroidApk, usePwa } from "@/lib/pwa/pwaClient";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -309,6 +309,8 @@ export function MobileNavigation() {
   const { isMobileMenuOpen, closeMobileMenu, openAuthModal } = useUiStore();
   const {
     canInstall,
+    isAndroid,
+    isNativeApp,
     isIosSafari,
     isInAppBrowser,
     isStandalone,
@@ -316,11 +318,13 @@ export function MobileNavigation() {
   } = usePwa();
   const [showMobileInstallHint, setShowMobileInstallHint] = useState(false);
 
-  const mobileInstallHint = isInAppBrowser
-    ? t.pwa.inAppInstallHint
-    : isIosSafari
-      ? t.pwa.iosInstallHint
-      : t.pwa.browserInstallHint;
+  const mobileInstallHint = isAndroid
+    ? t.pwa.apkInstallHint
+    : isInAppBrowser
+      ? t.pwa.inAppInstallHint
+      : isIosSafari
+        ? t.pwa.iosInstallHint
+        : t.pwa.browserInstallHint;
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -380,11 +384,16 @@ export function MobileNavigation() {
 
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
           {/* App Install CTA pinned at top of mobile drawer for instant discovery */}
-          {!isStandalone ? (
+          {!isNativeApp && (isAndroid || !isStandalone) ? (
             <div>
               <button
                 type="button"
                 onClick={async () => {
+                  if (isAndroid) {
+                    downloadAndroidApk();
+                    setShowMobileInstallHint(true);
+                    return;
+                  }
                   if (canInstall) {
                     await promptInstall();
                     closeMobileMenu();

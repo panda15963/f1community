@@ -1,6 +1,8 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-const serverUrl = process.env.CAPACITOR_SERVER_URL;
+const serverUrl =
+  process.env.CAPACITOR_SERVER_URL?.trim() ||
+  "https://f1community-nine.vercel.app";
 
 const config: CapacitorConfig = {
   appId: "com.f1community.app",

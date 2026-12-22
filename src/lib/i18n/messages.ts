@@ -155,6 +155,8 @@ export interface Messages {
     browserInstallHint: string;
     inAppInstallHint: string;
     alreadyInstalledHint: string;
+    apkDownloadButton: string;
+    apkInstallHint: string;
     installButton: string;
     dismiss: string;
     pushEnable: string;
@@ -826,6 +828,8 @@ export const messages: Record<Locale, Messages> = {
       browserInstallHint: "Open browser menu (⋮) and tap 'Install app' or 'Add to Home screen'.",
       inAppInstallHint: "Opened in an in-app browser tab. Tap the top-right ⋮ menu → 'Open in Chrome / Safari' first to install the app.",
       alreadyInstalledHint: "If you see an ✕ bar at the top (in-app preview), tap 'Open in Chrome' below or ⋮ → 'Open in Chrome' to install. (If launched from your home screen, it's already installed.)",
+      apkDownloadButton: "Download Android App (.apk)",
+      apkInstallHint: "After downloading, tap F1Community.apk in your notifications to install (enable 'Install unknown apps' once).",
       installButton: "Install App",
       dismiss: "Dismiss",
       pushEnable: "Enable race alerts",
@@ -1539,6 +1543,8 @@ export const messages: Record<Locale, Messages> = {
       browserInstallHint: "브라우저 메뉴(⋮ 또는 ≡)에서 '앱 설치' 또는 '홈 화면에 추가'를 선택하세요.",
       inAppInstallHint: "현재 앱 내 브라우저(미리보기 창)로 열려 있습니다. 우측 상단 ⋮ 메뉴 → 'Chrome(또는 외부 브라우저)에서 열기'를 누른 뒤 설치해 주세요.",
       alreadyInstalledHint: "상단에 ✕가 보이는 미리보기 창에서는 바로 설치되지 않습니다. 아래 'Chrome 브라우저로 열기' 또는 우측 상단 ⋮ → 'Chrome에서 열기' 후 설치해 주세요. (홈 화면 아이콘으로 실행했다면 이미 설치 완료된 상태입니다.)",
+      apkDownloadButton: "Android 앱 (.apk) 바로 다운로드",
+      apkInstallHint: "다운로드 후 상단 알림창 또는 내 파일에서 F1Community.apk를 눌러 설치하세요 (최초 1회 '출처를 알 수 없는 앱 허용' 필요).",
       installButton: "앱 설치",
       dismiss: "닫기",
       pushEnable: "레이스 푸시 알림 켜기",

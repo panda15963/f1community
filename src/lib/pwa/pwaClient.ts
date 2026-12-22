@@ -1,6 +1,11 @@
 "use client";
 
+import { Capacitor } from "@capacitor/core";
 import { useSyncExternalStore } from "react";
+
+export const ANDROID_APK_DOWNLOAD_URL =
+  process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim() ||
+  "/downloads/F1Community.apk";
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -24,6 +29,7 @@ export type PushPermissionState = "unsupported" | "default" | "granted" | "denie
 interface PwaSnapshot {
   canInstall: boolean;
   isAndroid: boolean;
+  isNativeApp: boolean;
   isIosSafari: boolean;
   isInAppBrowser: boolean;
   isStandalone: boolean;
@@ -38,6 +44,7 @@ const DISMISS_KEY = "f1-pwa-install-dismissed";
 const SERVER_SNAPSHOT: PwaSnapshot = {
   canInstall: false,
   isAndroid: false,
+  isNativeApp: false,
   isIosSafari: false,
   isInAppBrowser: false,
   isStandalone: false,
@@ -126,12 +133,20 @@ function ensureInitialized() {
     deferredPrompt = preCapturedPrompt;
   }
 
+  let isNativeApp = false;
+  try {
+    isNativeApp = Capacitor.isNativePlatform();
+  } catch {
+    isNativeApp = false;
+  }
+
   snapshot = {
     canInstall: Boolean(deferredPrompt),
     isAndroid: /Android/i.test(window.navigator.userAgent),
+    isNativeApp,
     isIosSafari: detectIosSafari(),
     isInAppBrowser: detectInAppBrowser(),
-    isStandalone: detectStandalone(),
+    isStandalone: isNativeApp || detectStandalone(),
     isDismissed,
     isOnline: window.navigator.onLine,
     pushPermission,
@@ -229,6 +244,20 @@ export async function promptPwaInstall(): Promise<boolean> {
     isDismissed: choice.outcome === "accepted",
   });
   return choice.outcome === "accepted";
+}
+
+/**
+ * Triggers direct download of the signed Android APK package.
+ */
+export function downloadAndroidApk() {
+  if (typeof document === "undefined") return;
+  const link = document.createElement("a");
+  link.href = ANDROID_APK_DOWNLOAD_URL;
+  link.download = "F1Community.apk";
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 /**
