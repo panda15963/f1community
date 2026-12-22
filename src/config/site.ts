@@ -5,6 +5,7 @@ export type NavKey =
   | "races"
   | "standings"
   | "regulations"
+  | "guide"
   | "drivers"
   | "teams"
   | "circuits"
@@ -40,6 +41,7 @@ export const siteConfig = {
     { key: "races", label: "Schedule", href: ROUTES.races },
     { key: "standings", label: "Standings", href: ROUTES.standings },
     { key: "regulations", label: "Regulations", href: ROUTES.regulations },
+    { key: "guide", label: "F1 Guide", href: ROUTES.guide },
     { key: "predictions", label: "Predictions", href: ROUTES.predictions },
     { key: "drivers", label: "Drivers", href: ROUTES.drivers },
     { key: "teams", label: "Teams", href: ROUTES.teams },
@@ -59,6 +61,7 @@ export const siteConfig = {
         { key: "races", label: "Schedule", href: ROUTES.races },
         { key: "standings", label: "Standings", href: ROUTES.standings },
         { key: "regulations", label: "Regulations", href: ROUTES.regulations },
+        { key: "guide", label: "F1 Guide", href: ROUTES.guide },
         { key: "circuits", label: "Circuits", href: ROUTES.circuits },
       ],
     },

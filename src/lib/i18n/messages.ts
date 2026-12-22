@@ -21,6 +21,7 @@ export interface Messages {
     races: string;
     standings: string;
     regulations: string;
+    guide: string;
     drivers: string;
     teams: string;
     circuits: string;
@@ -44,6 +45,7 @@ export interface Messages {
       races: string;
       standings: string;
       regulations: string;
+      guide: string;
       circuits: string;
       drivers: string;
       teams: string;
@@ -669,6 +671,30 @@ export interface Messages {
     bannedTechIntro: string;
     whyBannedLabel: string;
   };
+  guide: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    kpiTyres: string;
+    kpiTerms: string;
+    tabOverview: string;
+    tabTyres: string;
+    tabCar: string;
+    tabGlossary: string;
+    weekendFlowTitle: string;
+    tyresSectionTitle: string;
+    strategySectionTitle: string;
+    filterAll: string;
+    glossarySearchPlaceholder: string;
+    glossaryEmpty: string;
+    glossaryCategories: {
+      race: string;
+      strategy: string;
+      driving: string;
+      tech: string;
+    };
+    exploreNextTitle: string;
+  };
 }
 
 export const messages: Record<Locale, Messages> = {
@@ -687,6 +713,7 @@ export const messages: Record<Locale, Messages> = {
       races: "Schedule",
       standings: "Standings",
       regulations: "Regulations",
+      guide: "F1 Guide",
       drivers: "Drivers",
       teams: "Teams",
       circuits: "Circuits",
@@ -710,6 +737,7 @@ export const messages: Record<Locale, Messages> = {
         races: "1950–2027 F1 calendar & race schedule",
         standings: "1950–2026 decade archive & WDC/WCC",
         regulations: "1950–2026 FIA rules & 2026 reset",
+        guide: "F1 101 basics, tyres, strategy & glossary",
         circuits: "Global tracks & interactive map",
         drivers: "Official 2026 22-driver lineup",
         teams: "2026 constructors & 11 team cars",
@@ -1386,6 +1414,31 @@ export const messages: Record<Locale, Messages> = {
         "Formula 1 engineering thrives on reading between the lines of the rulebook. Here are the most legendary loopholes and innovations that reshaped F1 before the FIA stepped in to ban them.",
       whyBannedLabel: "Why FIA Banned It",
     },
+    guide: {
+      eyebrow: "FORMULA 1 STARTER GUIDE",
+      title: "F1 Basics & Fan Guide",
+      description:
+        "Everything you need to enjoy Formula 1—from how Grand Prix weekends, knockout qualifying, and Pirelli tyres work to pit strategy, 2026 car tech, and essential paddock terms.",
+      kpiTyres: "Pirelli Tyres",
+      kpiTerms: "Key Terms",
+      tabOverview: "F1 Overview",
+      tabTyres: "Tyres & Strategy",
+      tabCar: "Car & Steering",
+      tabGlossary: "F1 Glossary",
+      weekendFlowTitle: "How a Grand Prix Weekend & Qualifying Work",
+      tyresSectionTitle: "Pirelli 5-Colour Tyre Compound Guide",
+      strategySectionTitle: "Essential Race & Pit-Stop Strategies",
+      filterAll: "All",
+      glossarySearchPlaceholder: "Search Undercut, Apex, Box Box, DRS...",
+      glossaryEmpty: "No F1 terms match your search.",
+      glossaryCategories: {
+        race: "Race & Scoring",
+        strategy: "Strategy & Pit",
+        driving: "Driving & Track",
+        tech: "Car & Tech",
+      },
+      exploreNextTitle: "Continue Exploring F1 Community",
+    },
   },
   ko: {
     site: {
@@ -1402,6 +1455,7 @@ export const messages: Record<Locale, Messages> = {
       races: "레이스",
       standings: "순위 · 기록",
       regulations: "규정 · 변천사",
+      guide: "F1 입문 가이드",
       drivers: "드라이버",
       teams: "팀",
       circuits: "서킷",
@@ -1425,6 +1479,7 @@ export const messages: Record<Locale, Messages> = {
         races: "1950–2027 역대 캘린더 · 월간 일정",
         standings: "1950–2026 10년별 기록 · WDC/WCC",
         regulations: "1950–2026 FIA 규정 변천사 · 2026 대개편",
+        guide: "F1 기본 정보 · 타이어 · 전략 · 용어 사전",
         circuits: "전세계 F1 서킷 · 구글 지도",
         drivers: "2026 공식 드라이버 22명 프로필",
         teams: "2026 컨스트럭터 11개 팀 · 차량",
@@ -2100,6 +2155,31 @@ export const messages: Record<Locale, Messages> = {
       bannedTechIntro:
         "F1의 역사는 규정집의 빈틈을 파고든 천재 엔지니어들의 혁신과 FIA의 금지 조치로 이어져 왔습니다. F1을 뒤흔든 역대 가장 유명한 금지 기술 11선입니다.",
       whyBannedLabel: "FIA 금지 사유",
+    },
+    guide: {
+      eyebrow: "포뮬러 1 입문 · 기본 정보",
+      title: "F1 입문 가이드 (F1 101)",
+      description:
+        "F1이 무엇인지부터 그랑프리 주말 진행·예선(Q1~Q3), 피렐리 타이어 5종과 언더컷 전략, 2026 머신 구조, 필수 용어 사전까지 한눈에 정리했습니다.",
+      kpiTyres: "종 피렐리 타이어",
+      kpiTerms: "개 필수 용어",
+      tabOverview: "F1 한눈에 보기",
+      tabTyres: "타이어 · 전략",
+      tabCar: "머신 · 핸들",
+      tabGlossary: "F1 용어 사전",
+      weekendFlowTitle: "그랑프리 3일 진행 & 예선(Q1·Q2·Q3) 이해하기",
+      tyresSectionTitle: "피렐리 타이어 5종 컬러 가이드",
+      strategySectionTitle: "핵심 피트스톱 & 레이스 전략",
+      filterAll: "전체",
+      glossarySearchPlaceholder: "언더컷, 에이펙스, 박스 박스, 포포이징 검색...",
+      glossaryEmpty: "검색어와 일치하는 F1 용어가 없습니다.",
+      glossaryCategories: {
+        race: "레이스 · 순위",
+        strategy: "전략 · 피트",
+        driving: "주행 · 트랙",
+        tech: "머신 · 기술",
+      },
+      exploreNextTitle: "F1 Community 더 둘러보기",
     },
   },
 };

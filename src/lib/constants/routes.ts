@@ -4,6 +4,7 @@ export const ROUTES = {
   races: "/races",
   standings: "/standings",
   regulations: "/regulations",
+  guide: "/guide",
   drivers: "/drivers",
   teams: "/teams",
   circuits: "/circuits",

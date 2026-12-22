@@ -56,19 +56,17 @@ export function PwaInstallButton({
   // Hide inside the installed native Android/iOS Capacitor app
   if (isNativeApp) return null;
 
-  const hintText = isAndroid
-    ? t.pwa.apkInstallHint
-    : isStandalone
-      ? t.pwa.alreadyInstalledHint
-      : isInAppBrowser
-        ? t.pwa.inAppInstallHint
-        : isIosSafari
-          ? t.pwa.iosInstallHint
-          : t.pwa.browserInstallHint;
+  const hintText = isStandalone
+    ? t.pwa.alreadyInstalledHint
+    : isInAppBrowser
+      ? t.pwa.inAppInstallHint
+      : isIosSafari
+        ? t.pwa.iosInstallHint
+        : t.pwa.browserInstallHint;
 
   const handleClick = async () => {
-    // On desktop/non-Android, trigger native PWA install prompt if available
-    if (!isAndroid && canInstall) {
+    // Priority 1: Warning-free official Chrome / Edge one-tap WebAPK install
+    if (canInstall) {
       const accepted = await promptInstall();
       if (accepted) return;
     }
@@ -120,42 +118,31 @@ export function PwaInstallButton({
             </button>
           </div>
 
+          <p className="mt-1.5 text-[11px] leading-relaxed text-f1-text-muted dark:text-zinc-300">
+            {hintText}
+          </p>
+
           {isAndroid ? (
-            <div className="mt-2.5 space-y-2">
+            <div className="mt-2.5 space-y-1.5">
+              <button
+                type="button"
+                onClick={openCurrentPageInAndroidChrome}
+                className="inline-flex w-full cursor-pointer items-center justify-center rounded-md bg-f1-red px-3 py-2 font-display text-xs font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+              >
+                {isKo
+                  ? "Chrome으로 열기 (경고 없이 설치) →"
+                  : "Open in Chrome (Official Install) →"}
+              </button>
               <a
                 href={ANDROID_APK_DOWNLOAD_URL}
                 download="F1Community.apk"
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-f1-red px-3 py-2 font-display text-xs font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+                className="inline-flex w-full items-center justify-center gap-1 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 font-display text-[11px] font-bold text-f1-text transition-colors hover:border-f1-red dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200"
               >
                 <span>⬇</span>
                 <span>{t.pwa.apkDownloadButton}</span>
               </a>
-              <p className="text-[11px] leading-relaxed text-f1-text-muted dark:text-zinc-300">
-                {hintText}
-              </p>
-              {canInstall ? (
-                <button
-                  type="button"
-                  onClick={() => void promptInstall()}
-                  className="inline-flex w-full cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 font-display text-[11px] font-bold text-f1-text transition-colors hover:border-f1-red dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200"
-                >
-                  {isKo ? "또는 웹 앱(PWA)으로 바로 추가" : "Or install lightweight Web App (PWA)"}
-                </button>
-              ) : isInAppBrowser ? (
-                <button
-                  type="button"
-                  onClick={openCurrentPageInAndroidChrome}
-                  className="inline-flex w-full cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 font-display text-[11px] font-bold text-f1-text transition-colors hover:border-f1-red dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200"
-                >
-                  {isKo ? "Chrome 브라우저로 열기 →" : "Open in Chrome →"}
-                </button>
-              ) : null}
             </div>
-          ) : (
-            <p className="mt-1.5 leading-relaxed text-f1-text-muted dark:text-zinc-300">
-              {hintText}
-            </p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </div>

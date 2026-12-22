@@ -12,7 +12,11 @@ import {
 } from "@/config/site";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { ROUTES } from "@/lib/constants/routes";
-import { downloadAndroidApk, usePwa } from "@/lib/pwa/pwaClient";
+import {
+  ANDROID_APK_DOWNLOAD_URL,
+  openCurrentPageInAndroidChrome,
+  usePwa,
+} from "@/lib/pwa/pwaClient";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -57,6 +61,14 @@ function getNavIcon(key: Exclude<NavKey, "community">): ReactNode {
           <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
           <path d="M8 7h8" />
           <path d="M8 11h6" />
+        </svg>
+      );
+    case "guide":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
         </svg>
       );
     case "circuits":
@@ -318,13 +330,11 @@ export function MobileNavigation() {
   } = usePwa();
   const [showMobileInstallHint, setShowMobileInstallHint] = useState(false);
 
-  const mobileInstallHint = isAndroid
-    ? t.pwa.apkInstallHint
-    : isInAppBrowser
-      ? t.pwa.inAppInstallHint
-      : isIosSafari
-        ? t.pwa.iosInstallHint
-        : t.pwa.browserInstallHint;
+  const mobileInstallHint = isInAppBrowser
+    ? t.pwa.inAppInstallHint
+    : isIosSafari
+      ? t.pwa.iosInstallHint
+      : t.pwa.browserInstallHint;
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -389,17 +399,14 @@ export function MobileNavigation() {
               <button
                 type="button"
                 onClick={async () => {
-                  if (isAndroid) {
-                    downloadAndroidApk();
-                    setShowMobileInstallHint(true);
-                    return;
-                  }
                   if (canInstall) {
-                    await promptInstall();
-                    closeMobileMenu();
-                  } else {
-                    setShowMobileInstallHint((prev) => !prev);
+                    const accepted = await promptInstall();
+                    if (accepted) {
+                      closeMobileMenu();
+                      return;
+                    }
                   }
+                  setShowMobileInstallHint((prev) => !prev);
                 }}
                 className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-f1-red/50 bg-f1-red/10 px-3 py-2.5 text-left transition-colors hover:border-f1-red hover:bg-f1-red/15"
               >
@@ -434,9 +441,30 @@ export function MobileNavigation() {
                 </span>
               </button>
               {showMobileInstallHint ? (
-                <p className="mt-2 rounded-md border border-f1-border bg-f1-bg-alt p-2.5 text-[11px] leading-relaxed text-f1-text-secondary dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-300">
-                  {mobileInstallHint}
-                </p>
+                <div className="mt-2 space-y-2 rounded-md border border-f1-border bg-f1-bg-alt p-2.5 text-[11px] leading-relaxed text-f1-text-secondary dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-300">
+                  <p>{mobileInstallHint}</p>
+                  {isAndroid ? (
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={openCurrentPageInAndroidChrome}
+                        className="inline-flex w-full cursor-pointer items-center justify-center rounded-md bg-f1-red px-2.5 py-1.5 font-display text-[11px] font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+                      >
+                        {isKo
+                          ? "Chrome으로 열기 (경고 없이 설치) →"
+                          : "Open in Chrome (Official) →"}
+                      </button>
+                      <a
+                        href={ANDROID_APK_DOWNLOAD_URL}
+                        download="F1Community.apk"
+                        className="inline-flex w-full items-center justify-center gap-1 rounded-md border border-f1-border bg-f1-surface px-2.5 py-1.5 font-display text-[11px] font-bold text-f1-text hover:border-f1-red dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200"
+                      >
+                        <span>⬇</span>
+                        <span>{t.pwa.apkDownloadButton}</span>
+                      </a>
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           ) : null}
