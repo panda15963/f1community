@@ -29,6 +29,9 @@ const config: CapacitorConfig = {
     allowMixedContent: false,
   },
   plugins: {
+    SystemBars: {
+      insetsHandling: "css",
+    },
     StatusBar: {
       style: "DARK",
       backgroundColor: "#15151E",
@@ -36,7 +39,7 @@ const config: CapacitorConfig = {
     },
     SplashScreen: {
       launchAutoHide: true,
-      launchShowDuration: 1200,
+      launchShowDuration: 600,
       backgroundColor: "#15151E",
       showSpinner: false,
     },

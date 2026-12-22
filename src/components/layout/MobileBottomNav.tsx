@@ -69,7 +69,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label={t.nav.mainMenuLabel}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-f1-border bg-f1-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors md:hidden dark:border-f1-carbon-border dark:bg-f1-carbon/95"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-f1-border bg-f1-surface/95 pb-[max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px))] backdrop-blur-md transition-colors md:hidden dark:border-f1-carbon-border dark:bg-f1-carbon/95"
     >
       <div className="grid h-16 grid-cols-5">
         {items.map((item) => {
