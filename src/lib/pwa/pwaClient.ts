@@ -247,20 +247,6 @@ export async function promptPwaInstall(): Promise<boolean> {
 }
 
 /**
- * Triggers direct download of the signed Android APK package.
- */
-export function downloadAndroidApk() {
-  if (typeof document === "undefined") return;
-  const link = document.createElement("a");
-  link.href = ANDROID_APK_DOWNLOAD_URL;
-  link.download = "F1Community.apk";
-  link.rel = "noopener";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
-
-/**
  * Builds an Android Chrome Intent URI so users trapped in KakaoTalk / Custom Tabs
  * can jump straight into the full Chrome browser where PWA installation is enabled.
  */

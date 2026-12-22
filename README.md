@@ -35,11 +35,11 @@
 
 | 영역 | 세부 기능 |
 | --- | --- |
-| **F1 아카이브 & 데이터 허브** | • **역대 캘린더 (`/races`)**: 1950–2027 총 78개 시즌 10년별 연대 탐색, 월간 인터랙티브 달력, 목록, 역대 시즌 표, 차기 개막전 카운트다운, `.ics` 캘린더 내보내기<br>• **순위 · 기록 (`/standings`)**: 1950–2026 10년별 WDC/WCC 챔피언 아카이브 및 시즌별 드라이버·컨스트럭터·경기 결과(Jolpica F1 API + 내장 폴백)<br>• **FIA 규정 아카이브 (`/regulations`)**: 1950–2026 규정 타임라인, 2025 vs 2026 대개편 비교, 공식 깃발 8종·페널티·슈퍼라이선스 벌점, 주말 포맷·파크 페르메·타이어·단축 레이스 배점·PU 할당·ATR 풍동 핸디캡 비율표, 엔진·포인트·안전 변천사, 금지된 전설의 기술 11선<br>• **2026 그리드 & 서킷**: 11개 컨스트럭터(아우디·캐딜락 합류)·22명 드라이버 프로필, 인터랙티브 서킷 월드맵 + Google Maps 전환 & SVG 트랙 레이아웃 |
+| **F1 아카이브 & 데이터 허브** | • **F1 입문 가이드 (`/guide`)**: F1 개요·챔피언십 구조, Q1–Q3 퀄리파잉, 피렐리 5종 타이어, 피트 전략(언더컷/오버컷), 머신 구조 해부, 필수 F1 용어 28선 검색 사전<br>• **역대 캘린더 (`/races`)**: 1950–2027 총 78개 시즌 10년별 연대 탐색, 월간 인터랙티브 달력, 목록, 역대 시즌 표, 차기 개막전 카운트다운, `.ics` 캘린더 내보내기<br>• **순위 · 기록 (`/standings`)**: 1950–2026 10년별 WDC/WCC 챔피언 아카이브 및 시즌별 드라이버·컨스트럭터·경기 결과(Jolpica F1 API + 내장 폴백)<br>• **FIA 규정 아카이브 (`/regulations`)**: 1950–2026 규정 타임라인, 2025 vs 2026 대개편 비교, 공식 깃발 8종·페널티·슈퍼라이선스 벌점, 주말 포맷·파크 페르메·타이어·단축 레이스 배점·PU 할당·ATR 풍동 핸디캡 비율표, 엔진·포인트·안전 변천사, 금지된 전설의 기술 11선<br>• **2026 그리드 & 서킷**: 11개 컨스트럭터(아우디·캐딜락 합류)·22명 드라이버 프로필, 인터랙티브 서킷 월드맵 + Google Maps 전환 & SVG 트랙 레이아웃 |
 | **팬 커뮤니티 · 멤버십 · 관리자** | • 카테고리별 게시판(자유 · 레이스 토론 · 뉴스 · 테크/전략), 좋아요·조회수·댓글, 게시글 내 Spotify 링크 자동 임베드<br>• 레이스 승부 예측(Predictions & 보상) · 라이브 레이스 채팅 · 응원 팀 플레어(Team Flair)<br>• 멤버십 플랜(Free / Pro / VIP) & **토스페이먼츠(Toss Payments)** 결제 준비·승인·취소·내역 조회<br>• `Race Control` 관리자 콘솔(회원·결제·모더레이션·예측 채점·순위·감사 로그 `/api/admin/logs`) |
 | **F1 무전 · 라디오 · Spotify** | • **라디오 허브 (`/radio`)**: OpenF1 기반 실제 드라이버-레이스 엔지니어 팀 무전(`/api/f1/team-radio`) + 글로벌/한국 실시간 인터넷 라디오(`/api/radio/*`, SSRF 검증 스트림 프록시)<br>• **Spotify F1 플레이어**: 플로팅 미니 캡슐 바 & 커스텀 플레이어 카드, 로그인 없는 실시간 F1 카탈로그 검색, OAuth 연동 **My Spotify** 플레이리스트 및 Premium **Web Playback SDK** 풀재생 |
 | **인증 & 보안** | • Supabase Auth 이메일 인증(6자리 OTP & 탭 간 자동 동기화), Google/카카오 지역 인식 OAuth, 유출 비밀번호 검사(`/api/auth/pwned`), 30일 이메일 기억하기 및 유휴 세션 자동 로그아웃<br>• `proxy.ts` + `/api/geo` 기반 **HMAC-SHA256 서명 지역 검증(`f1-geo`, IP 해시 바인딩)** 및 관리자 경로 경계 보호(`ADMIN_KOREA_ONLY` 옵션)<br>• CSP·HSTS·보안 헤더(`next.config.ts`), SSRF 방어(DNS/사설 IP/포트 차단), CSRF 동일 출처 검증(`Origin`/`Referer`/`Sec-Fetch-Site`), API Rate Limit, 오픈 리다이렉트 방어 |
-| **UX & 크로스플랫폼** | • 그룹형 드롭다운 데스크톱 네비게이션 & 모바일 전용 드로어 메뉴<br>• OS 시스템 자동 연동 화이트/다크 테마, 한국어/영어(`i18n`) 실시간 전환<br>• 데스크톱·모바일 헤더/메뉴 PWA 앱 설치 버튼, 오프라인 페이지, Web Push 알림, Capacitor Android/iOS 지원 |
+| **UX & 크로스플랫폼** | • 그룹형 드롭다운 데스크톱 네비게이션 & 모바일 전용 드로어·하단 탭 메뉴<br>• OS 시스템 자동 연동 화이트/다크 테마, 한국어/영어(`i18n`) 실시간 전환<br>• 데스크톱·모바일 Chrome PWA 원클릭 설치 + Android 네이티브 APK(`/downloads/F1Community.apk`, GitHub Actions 자동 빌드), 오프라인 페이지, Web Push 알림, Capacitor 9 Android/iOS 지원 |
 
 ---
 
@@ -77,7 +77,7 @@
 src/
 ├── app/
 │   ├── (auth)/              # 로그인, 회원가입, 비밀번호 재설정
-│   ├── (main)/              # 홈, 커뮤니티, 레이스(1950-2027), 순위(1950-2026), 규정(1950-2026), 드라이버, 팀, 서킷, 예측, 라디오, 멤버십, 프로필
+│   ├── (main)/              # 홈, 입문 가이드(/guide), 커뮤니티, 레이스(1950-2027), 순위(1950-2026), 규정(1950-2026), 드라이버, 팀, 서킷, 예측, 라디오, 멤버십, 프로필
 │   ├── admin/               # Race Control 관리자 대시보드
 │   ├── api/
 │   │   ├── admin/logs/      # 관리자 감사 로그 API
@@ -89,11 +89,13 @@ src/
 │   │   ├── radio/           # countries, stations, stream(SSRF 검증 프록시)
 │   │   └── spotify/         # login, callback, complete, session, playlists, catalog
 │   └── globals.css          # 라이트/다크 CSS 토큰 & 커스텀 스크롤바
-├── components/              # 레이아웃(Header, Navigation, RaceTickerBar, Footer), Spotify 플레이어, PWA, 공통 UI
-├── features/                # 도메인 모듈(auth, community, race, standings, regulations, driver, team, circuit, predictions, radio, payments, pricing, admin)
+├── components/              # 레이아웃(Header, Navigation, RaceTickerBar, Footer), Capacitor 브릿지, Spotify 플레이어, PWA, 공통 UI
+├── features/                # 도메인 모듈(auth, community, race, standings, regulations, guide, driver, team, circuit, predictions, radio, payments, pricing, admin)
 ├── lib/                     # Supabase, security(geo/guards/ssrf), audit, Spotify, i18n, F1 시드 데이터
 ├── proxy.ts                 # Next.js 16 프록시 (HMAC 지역 검증, Supabase 세션 갱신, 관리자 경계 보호)
 └── stores/                  # themeStore, localeStore, spotifyStore, flairStore, uiStore
+android/                     # Capacitor 9 Android 네이티브 래퍼 프로젝트 (SystemBars CSS 인셋, 다크 F1 스플래시)
+.github/workflows/           # build-android-apk.yml (Node 24 + JDK 21 기반 APK 빌드 & GitHub Releases 배포)
 ```
 
 ---
@@ -101,7 +103,7 @@ src/
 ### 6. 로컬 실행 및 환경변수 설정
 
 #### 사전 요구사항
-- Node.js 20+ 및 npm
+- Node.js 20+ 및 npm *(Capacitor 9 CLI 사용 시 Node.js 24+ 권장)*
 - Supabase 프로젝트
 - *(선택)* Spotify Developer App (`Web API` & `Web Playback SDK` 활성화), Toss Payments 테스트 키, Google Maps JS API 키
 
@@ -135,6 +137,10 @@ TOSS_SECRET_KEY=<your-toss-secret-key>
 # Google Maps & Web Push (선택)
 NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=<your-google-maps-key>
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=<your-vapid-public-key>
+
+# Android APK 배포 URL (선택: 미설정 시 /downloads/F1Community.apk 사용)
+# Git 바이너리 비대화를 피하려면 GitHub Actions로 Releases에 배포 후 아래 URL 지정 권장
+NEXT_PUBLIC_ANDROID_APK_URL=https://github.com/<owner>/<repo>/releases/latest/download/F1Community.apk
 ```
 
 > **Spotify Developer Dashboard 설정 참고**
@@ -188,11 +194,11 @@ npm run cap:ios
 
 | Area | Highlights |
 | --- | --- |
-| **F1 Archives & Data Hub** | • **Calendar Archive (`/races`)**: Complete 78-season (1950–2027) decade explorer, interactive monthly calendar, list view, full historical archive table, lights-out countdown, and `.ics` export<br>• **Standings & Results (`/standings`)**: 1950–2026 decade-by-decade WDC/WCC archive plus season driver, constructor, and race results (Jolpica F1 API + built-in fallback)<br>• **FIA Regulations (`/regulations`)**: 1950–2026 rulebook timeline, 2025 vs 2026 reset comparison, 8 official track flags & steward penalties, weekend formats, Parc Fermé, tyres, shortened-race points, PU limits, ATR wind-tunnel handicap table, engine/points/safety evolution, and 11 legendary banned technologies<br>• **2026 Grid & Circuits**: 11 constructors (including Audi & Cadillac), 22 driver profiles, interactive circuit world map with Google Maps toggle & SVG track layouts |
+| **F1 Archives & Data Hub** | • **F1 Basics & Fan Guide (`/guide`)**: Championship overview, Q1–Q3 qualifying, Pirelli 5 tyre compounds, pit strategy (undercut/overcut), car anatomy, and searchable 28-term F1 glossary<br>• **Calendar Archive (`/races`)**: Complete 78-season (1950–2027) decade explorer, interactive monthly calendar, list view, full historical archive table, lights-out countdown, and `.ics` export<br>• **Standings & Results (`/standings`)**: 1950–2026 decade-by-decade WDC/WCC archive plus season driver, constructor, and race results (Jolpica F1 API + built-in fallback)<br>• **FIA Regulations (`/regulations`)**: 1950–2026 rulebook timeline, 2025 vs 2026 reset comparison, 8 official track flags & steward penalties, weekend formats, Parc Fermé, tyres, shortened-race points, PU limits, ATR wind-tunnel handicap table, engine/points/safety evolution, and 11 legendary banned technologies<br>• **2026 Grid & Circuits**: 11 constructors (including Audi & Cadillac), 22 driver profiles, interactive circuit world map with Google Maps toggle & SVG track layouts |
 | **Community, Billing & Admin** | • Categorized forum (General · Race Discussion · News · Tech/Strategy), likes, views, comments, and automatic Spotify embeds in posts<br>• Race Predictions (with rewards), Live Race Chat, and Team Flair badges<br>• Membership Tiers (Free / Pro / VIP) integrated with **Toss Payments** (prepare, confirm, cancel, history)<br>• `Race Control` Admin Console (members, payments, moderation, prediction scoring, standings sync, audit logs via `/api/admin/logs`) |
 | **F1 Radio & Spotify Hub** | • **Radio Hub (`/radio`)**: Real OpenF1 driver-engineer team radio (`/api/f1/team-radio`) + worldwide & Korean live internet radio (`/api/radio/*`, SSRF-hardened audio proxy)<br>• **Spotify F1 Player**: Floating mini capsule & custom F1 player card, guest-accessible F1 catalog search, OAuth **My Spotify** playlists, and Premium **Web Playback SDK** playback |
 | **Authentication & Security** | • Supabase Auth with 6-digit email OTP verification, cross-tab sync, region-aware Google/Kakao OAuth, HIBP breached-password checks (`/api/auth/pwned`), 30-day remembered email, and idle timeout guard<br>• `proxy.ts` + `/api/geo` **HMAC-SHA256 IP-bound signed geolocation cookie (`f1-geo`)** and proxy-level admin boundary enforcement (`ADMIN_KOREA_ONLY`)<br>• Strict CSP & security headers (`next.config.ts`), SSRF validation (DNS/private IP/port checks), CSRF same-origin enforcement, API rate limiting, and open-redirect sanitization |
-| **UX & Multi-Platform** | • Grouped dropdown desktop navigation & dedicated mobile drawer menu<br>• Zero-FOUC Light/Dark theme toggle & instant Korean / English (`i18n`) switching<br>• Desktop & mobile PWA install button, offline page, Web Push notifications, Capacitor Android/iOS scripts |
+| **UX & Multi-Platform** | • Grouped dropdown desktop navigation & dedicated mobile drawer + bottom tab bar<br>• Zero-FOUC Light/Dark theme toggle & instant Korean / English (`i18n`) switching<br>• Desktop & mobile Chrome PWA one-click install + Android native APK (`/downloads/F1Community.apk` & GitHub Actions Releases workflow), offline page, Web Push notifications, Capacitor 9 Android/iOS support |
 
 ---
 
@@ -230,7 +236,7 @@ npm run cap:ios
 src/
 ├── app/
 │   ├── (auth)/              # Login, signup, password recovery
-│   ├── (main)/              # Home, community, races (1950-2027), standings (1950-2026), regulations (1950-2026), drivers, teams, circuits, predictions, radio, pricing, profile
+│   ├── (main)/              # Home, F1 guide (/guide), community, races (1950-2027), standings (1950-2026), regulations (1950-2026), drivers, teams, circuits, predictions, radio, pricing, profile
 │   ├── admin/               # Race Control admin console
 │   ├── api/
 │   │   ├── admin/logs/      # Admin audit log endpoint
@@ -242,11 +248,13 @@ src/
 │   │   ├── radio/           # countries, stations, stream (SSRF-hardened proxy)
 │   │   └── spotify/         # login, callback, complete, session, playlists, catalog
 │   └── globals.css          # Light/Dark CSS tokens & custom scrollbars
-├── components/              # Layout chrome, Spotify player, PWA controls, shared UI
-├── features/                # Domain modules (auth, community, race, standings, regulations, driver, team, circuit, predictions, radio, payments, pricing, admin)
+├── components/              # Layout chrome, Capacitor bridge, Spotify player, PWA controls, shared UI
+├── features/                # Domain modules (auth, community, race, standings, regulations, guide, driver, team, circuit, predictions, radio, payments, pricing, admin)
 ├── lib/                     # Supabase, security (geo/guards/ssrf), audit, Spotify, i18n, F1 seed data
 ├── proxy.ts                 # Next.js 16 proxy (HMAC geo verification, Supabase session refresh, admin boundary)
 └── stores/                  # themeStore, localeStore, spotifyStore, flairStore, uiStore
+android/                     # Capacitor 9 Android wrapper project (SystemBars CSS insets, dark F1 splash)
+.github/workflows/           # build-android-apk.yml (Node 24 + JDK 21 APK build & GitHub Releases)
 ```
 
 ---
@@ -254,7 +262,7 @@ src/
 ### 6. Getting Started
 
 #### Prerequisites
-- Node.js 20+ and npm
+- Node.js 20+ and npm *(Node.js 24+ recommended for Capacitor 9 CLI)*
 - A Supabase project
 - *(Optional)* Spotify Developer App (`Web API` & `Web Playback SDK`), Toss Payments keys, Google Maps JS API key
 
@@ -288,6 +296,10 @@ TOSS_SECRET_KEY=<your-toss-secret-key>
 # Google Maps & Web Push (Optional)
 NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=<your-google-maps-key>
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=<your-vapid-public-key>
+
+# Android APK download URL (Optional; defaults to /downloads/F1Community.apk)
+# Point to GitHub Releases after running build-android-apk.yml to avoid committing binary APKs to Git
+NEXT_PUBLIC_ANDROID_APK_URL=https://github.com/<owner>/<repo>/releases/latest/download/F1Community.apk
 ```
 
 > **Spotify Developer Dashboard Notes**
