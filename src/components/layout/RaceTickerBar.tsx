@@ -44,7 +44,7 @@ export function RaceTickerBar() {
     n === null ? "--" : String(n).padStart(2, "0");
 
   return (
-    <div className="border-b border-f1-border bg-f1-bg-alt text-f1-text-secondary transition-colors dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200">
+    <div className="border-b border-f1-border bg-f1-bg-alt pt-[env(safe-area-inset-top)] text-f1-text-secondary transition-colors dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200">
       <div className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-10">
         <Link
           href={`${ROUTES.races}/${NEXT_SEASON_OPENER.id}`}

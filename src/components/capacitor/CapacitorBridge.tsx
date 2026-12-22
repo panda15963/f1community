@@ -24,6 +24,7 @@ export function CapacitorBridge() {
 
         await StatusBar.setStyle({ style: Style.Dark });
         if (Capacitor.getPlatform() === "android") {
+          await StatusBar.setOverlaysWebView({ overlay: false });
           await StatusBar.setBackgroundColor({ color: "#15151E" });
         }
         await SplashScreen.hide();
