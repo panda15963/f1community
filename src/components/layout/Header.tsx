@@ -6,7 +6,6 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { F1Logo } from "@/components/common/F1Logo";
 import { PlanBadge } from "@/components/common/PlanBadge";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
-import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
@@ -62,13 +61,13 @@ export function Header() {
         >
           <F1Logo
             variant="adaptive"
-            className="h-6 transition-transform group-hover:scale-[1.03]"
+            className="h-5 transition-transform group-hover:scale-[1.03] sm:h-6"
           />
-          <div className="leading-none">
-            <span className="block font-display text-base font-black tracking-tight text-f1-text uppercase dark:text-white">
+          <div className="min-w-0 leading-none">
+            <span className="block truncate font-display text-sm font-black tracking-tight text-f1-text uppercase sm:text-base dark:text-white">
               {t.site.name}
             </span>
-            <span className="mt-0.5 block font-mono text-[10px] font-semibold tracking-[0.2em] text-f1-text-muted uppercase dark:text-zinc-400">
+            <span className="mt-0.5 block truncate font-mono text-[9px] font-semibold tracking-[0.18em] text-f1-text-muted uppercase sm:text-[10px] sm:tracking-[0.2em] dark:text-zinc-400">
               {t.site.subtitle}
             </span>
           </div>
@@ -80,8 +79,7 @@ export function Header() {
           </Suspense>
         </div>
 
-        <div className="flex items-center gap-2">
-          <PwaInstallButton size="md" className="lg:hidden" />
+        <div className="flex shrink-0 items-center gap-2">
 
           <Link
             href={ROUTES.pricing}

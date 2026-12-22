@@ -45,10 +45,10 @@ export function RaceTickerBar() {
 
   return (
     <div className="border-b border-f1-border bg-f1-bg-alt text-f1-text-secondary transition-colors dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200">
-      <div className="flex w-full items-center justify-between gap-3 px-4 py-1.5 text-xs sm:px-6 lg:px-10">
+      <div className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-xs sm:gap-3 sm:px-6 lg:px-10">
         <Link
           href={`${ROUTES.races}/${NEXT_SEASON_OPENER.id}`}
-          className="flex min-w-0 items-center gap-2.5 truncate transition-opacity hover:opacity-90"
+          className="flex min-w-0 items-center gap-2 truncate transition-opacity hover:opacity-90 sm:gap-2.5"
         >
           <span className="inline-flex shrink-0 items-center gap-1.5 font-display font-bold tracking-wider text-f1-red uppercase">
             <span className="f1-live-dot h-2 w-2 rounded-full bg-f1-red" />
@@ -70,7 +70,7 @@ export function RaceTickerBar() {
           <span className="hidden font-mono text-[11px] font-semibold tracking-wider text-f1-text-muted xl:inline dark:text-zinc-400">
             {CURRENT_F1_SEASON} {t.ticker.season} &rarr; {NEXT_F1_SEASON}
           </span>
-          <PwaInstallButton className="hidden lg:block" />
+          <PwaInstallButton />
           <PushNotificationButton />
           <ThemeToggle />
           <LanguageToggle />

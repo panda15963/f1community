@@ -92,7 +92,7 @@ export function PwaInstallButton({
       </button>
 
       {showHint ? (
-        <div className="fixed inset-x-4 top-[5.25rem] z-50 rounded-tr-xl rounded-b-lg rounded-tl-sm border border-f1-border border-t-2 border-t-f1-red bg-f1-surface p-3.5 text-left text-xs text-f1-text-secondary shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64 sm:p-3 dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200 dark:shadow-2xl">
+        <div className="fixed inset-x-4 top-[2.75rem] z-50 rounded-tr-xl rounded-b-lg rounded-tl-sm border border-f1-border border-t-2 border-t-f1-red bg-f1-surface p-3.5 text-left text-xs text-f1-text-secondary shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64 sm:p-3 dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200 dark:shadow-2xl">
           <div className="flex items-start justify-between gap-2">
             <p className="font-display font-black text-f1-text uppercase dark:text-white">
               {t.pwa.installTitle}
