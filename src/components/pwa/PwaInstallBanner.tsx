@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { usePwa } from "@/lib/pwa/pwaClient";
+import {
+  openCurrentPageInAndroidChrome,
+  usePwa,
+} from "@/lib/pwa/pwaClient";
 import { useI18n } from "@/stores/localeStore";
 
 /**
@@ -10,10 +13,12 @@ import { useI18n } from "@/stores/localeStore";
  * 2. Dismissible floating App Install bar on mobile & tablet (< lg) above the bottom nav.
  */
 export function PwaInstallBanner() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isKo = locale === "ko";
   const {
     isOnline,
     canInstall,
+    isAndroid,
     isIosSafari,
     isInAppBrowser,
     isStandalone,
@@ -31,8 +36,8 @@ export function PwaInstallBanner() {
 
   const handleInstallClick = async () => {
     if (canInstall) {
-      await promptInstall();
-      return;
+      const accepted = await promptInstall();
+      if (accepted) return;
     }
     setShowGuide((prev) => !prev);
   };
@@ -97,9 +102,18 @@ export function PwaInstallBanner() {
           </div>
 
           {showGuide ? (
-            <p className="mt-2.5 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-[11px] leading-relaxed text-f1-text-secondary dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200">
-              {guideText}
-            </p>
+            <div className="mt-2.5 space-y-2 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-[11px] leading-relaxed text-f1-text-secondary dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200">
+              <p>{guideText}</p>
+              {isAndroid && isInAppBrowser ? (
+                <button
+                  type="button"
+                  onClick={openCurrentPageInAndroidChrome}
+                  className="inline-flex w-full cursor-pointer items-center justify-center rounded-md bg-f1-red px-3 py-1.5 font-display text-xs font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+                >
+                  {isKo ? "Chrome 브라우저로 열기 →" : "Open in Chrome →"}
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}

@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePwa } from "@/lib/pwa/pwaClient";
+import {
+  openCurrentPageInAndroidChrome,
+  usePwa,
+} from "@/lib/pwa/pwaClient";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 
@@ -14,9 +17,11 @@ export function PwaInstallButton({
   size = "sm",
   className,
 }: PwaInstallButtonProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isKo = locale === "ko";
   const {
     canInstall,
+    isAndroid,
     isIosSafari,
     isInAppBrowser,
     isStandalone,
@@ -56,8 +61,8 @@ export function PwaInstallButton({
 
   const handleClick = async () => {
     if (!isStandalone && canInstall) {
-      await promptInstall();
-      return;
+      const accepted = await promptInstall();
+      if (accepted) return;
     }
     setShowHint((prev) => !prev);
   };
@@ -109,6 +114,15 @@ export function PwaInstallButton({
           <p className="mt-1.5 leading-relaxed text-f1-text-muted dark:text-zinc-300">
             {hintText}
           </p>
+          {isAndroid && isInAppBrowser && !isStandalone ? (
+            <button
+              type="button"
+              onClick={openCurrentPageInAndroidChrome}
+              className="mt-2.5 inline-flex w-full cursor-pointer items-center justify-center rounded-md bg-f1-red px-3 py-1.5 font-display text-xs font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+            >
+              {isKo ? "Chrome 브라우저로 열기 →" : "Open in Chrome →"}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

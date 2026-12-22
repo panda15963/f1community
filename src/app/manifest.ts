@@ -3,6 +3,7 @@ import { siteConfig } from "@/config/site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: `${siteConfig.name} — Paddock Hub`,
     short_name: siteConfig.name,
     description: siteConfig.description,

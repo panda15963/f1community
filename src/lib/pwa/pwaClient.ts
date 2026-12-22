@@ -7,10 +7,23 @@ export interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+declare global {
+  interface Window {
+    __f1DeferredInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
+/**
+ * Synchronous inline <head> script that captures `beforeinstallprompt` even if
+ * the browser fires it before React hydrates and registers its React listeners.
+ */
+export const PWA_INSTALL_CAPTURE_SCRIPT = `(function(){try{window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__f1DeferredInstallPrompt=e;});window.addEventListener('appinstalled',function(){window.__f1DeferredInstallPrompt=null;});}catch(e){}})();`;
+
 export type PushPermissionState = "unsupported" | "default" | "granted" | "denied";
 
 interface PwaSnapshot {
   canInstall: boolean;
+  isAndroid: boolean;
   isIosSafari: boolean;
   isInAppBrowser: boolean;
   isStandalone: boolean;
@@ -24,6 +37,7 @@ const DISMISS_KEY = "f1-pwa-install-dismissed";
 
 const SERVER_SNAPSHOT: PwaSnapshot = {
   canInstall: false,
+  isAndroid: false,
   isIosSafari: false,
   isInAppBrowser: false,
   isStandalone: false,
@@ -107,8 +121,14 @@ function ensureInitialized() {
       ? (Notification.permission as PushPermissionState)
       : "unsupported";
 
+  const preCapturedPrompt = window.__f1DeferredInstallPrompt ?? null;
+  if (preCapturedPrompt) {
+    deferredPrompt = preCapturedPrompt;
+  }
+
   snapshot = {
-    canInstall: false,
+    canInstall: Boolean(deferredPrompt),
+    isAndroid: /Android/i.test(window.navigator.userAgent),
     isIosSafari: detectIosSafari(),
     isInAppBrowser: detectInAppBrowser(),
     isStandalone: detectStandalone(),
@@ -121,11 +141,13 @@ function ensureInitialized() {
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     deferredPrompt = event as BeforeInstallPromptEvent;
+    window.__f1DeferredInstallPrompt = deferredPrompt;
     updateSnapshot({ canInstall: true });
   });
 
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
+    window.__f1DeferredInstallPrompt = null;
     updateSnapshot({ canInstall: false, isStandalone: true, isDismissed: true });
   });
 
@@ -190,15 +212,34 @@ function getServerSnapshot(): PwaSnapshot {
 }
 
 export async function promptPwaInstall(): Promise<boolean> {
-  if (!deferredPrompt) return false;
-  await deferredPrompt.prompt();
-  const choice = await deferredPrompt.userChoice;
+  const promptEvent =
+    deferredPrompt ??
+    (typeof window !== "undefined"
+      ? window.__f1DeferredInstallPrompt ?? null
+      : null);
+  if (!promptEvent) return false;
+  await promptEvent.prompt();
+  const choice = await promptEvent.userChoice;
   deferredPrompt = null;
+  if (typeof window !== "undefined") {
+    window.__f1DeferredInstallPrompt = null;
+  }
   updateSnapshot({
     canInstall: false,
     isDismissed: choice.outcome === "accepted",
   });
   return choice.outcome === "accepted";
+}
+
+/**
+ * Builds an Android Chrome Intent URI so users trapped in KakaoTalk / Custom Tabs
+ * can jump straight into the full Chrome browser where PWA installation is enabled.
+ */
+export function openCurrentPageInAndroidChrome() {
+  if (typeof window === "undefined") return;
+  const { host, pathname, search, hash } = window.location;
+  const intentUrl = `intent://${host}${pathname}${search}${hash}#Intent;scheme=https;package=com.android.chrome;end`;
+  window.location.href = intentUrl;
 }
 
 export function dismissPwaInstallBanner() {

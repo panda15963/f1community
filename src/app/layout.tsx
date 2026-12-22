@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Titillium_Web } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { siteConfig } from "@/config/site";
+import { PWA_INSTALL_CAPTURE_SCRIPT } from "@/lib/pwa/pwaClient";
 import { THEME_INIT_SCRIPT } from "@/stores/themeStore";
 import "./globals.css";
 
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: PWA_INSTALL_CAPTURE_SCRIPT }} />
       </head>
       <body className="min-h-full bg-f1-bg font-sans text-f1-text">
         <AppProviders>{children}</AppProviders>
