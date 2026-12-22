@@ -1,4 +1,4 @@
-const CACHE_VERSION = "f1community-v6";
+const CACHE_VERSION = "f1community-v7";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const IS_LOCALHOST =

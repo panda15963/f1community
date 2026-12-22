@@ -60,7 +60,7 @@ export function PwaInstallButton({
         : t.pwa.browserInstallHint;
 
   const handleClick = async () => {
-    if (!isStandalone && canInstall) {
+    if (canInstall) {
       const accepted = await promptInstall();
       if (accepted) return;
     }
@@ -114,7 +114,7 @@ export function PwaInstallButton({
           <p className="mt-1.5 leading-relaxed text-f1-text-muted dark:text-zinc-300">
             {hintText}
           </p>
-          {isAndroid && isInAppBrowser && !isStandalone ? (
+          {isAndroid ? (
             <button
               type="button"
               onClick={openCurrentPageInAndroidChrome}
