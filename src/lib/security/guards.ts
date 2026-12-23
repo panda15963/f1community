@@ -162,3 +162,6 @@ export function sanitizeRelativeRedirect(
     return fallback;
   }
 }
+
+export const NATIVE_OAUTH_COOKIE = "f1_native_oauth";
+export const NATIVE_OAUTH_NEXT_COOKIE = "f1_native_next";

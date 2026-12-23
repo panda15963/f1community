@@ -125,6 +125,11 @@ function buildOAuthOptions(
   };
 }
 
+function buildNativeStartUrl(authorizeUrl: string, nextPath: string): string {
+  const safeNext = nextPath.startsWith("/") ? nextPath : "/";
+  return `${window.location.origin}/auth/native-start?url=${encodeURIComponent(authorizeUrl)}&next=${encodeURIComponent(safeNext)}`;
+}
+
 export async function linkOAuthProvider(
   provider: SocialOAuthProvider,
   nextPath = "/profile"
@@ -139,7 +144,7 @@ export async function linkOAuthProvider(
   if (error) return { error: error.message };
   if (useNativeFlow && data?.url) {
     try {
-      await openInAppAuthBrowser(data.url);
+      await openInAppAuthBrowser(buildNativeStartUrl(data.url, nextPath));
     } catch (err) {
       return {
         error:
@@ -164,7 +169,7 @@ export async function signInWithOAuthProvider(
   if (error) return { error: error.message };
   if (useNativeFlow && data?.url) {
     try {
-      await openInAppAuthBrowser(data.url);
+      await openInAppAuthBrowser(buildNativeStartUrl(data.url, nextPath));
     } catch (err) {
       return {
         error:

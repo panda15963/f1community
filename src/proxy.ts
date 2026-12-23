@@ -3,6 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isOwnerAdminEmail } from "@/config/admin";
 import { env, hasSupabaseEnv } from "@/config/env";
 import {
+  NATIVE_OAUTH_COOKIE,
+  NATIVE_OAUTH_NEXT_COOKIE,
+  sanitizeRelativeRedirect,
+} from "@/lib/security/guards";
+import {
   COUNTRY_COOKIE_NAME,
   GEO_SIGNED_COOKIE_NAME,
   resolveTrustedGeoFromRequest,
@@ -77,8 +82,46 @@ async function attachGeoCookies(
  * and keeping Supabase Auth session cookies refreshed.
  */
 export async function proxy(request: NextRequest) {
+  const { pathname, searchParams } = request.nextUrl;
+
+  // Catch native Capacitor OAuth returns even if Supabase falls back to Site URL (/?code=...)
+  if (
+    request.cookies.get(NATIVE_OAUTH_COOKIE)?.value === "1" &&
+    pathname !== "/auth/native-start" &&
+    pathname !== "/auth/callback" &&
+    (searchParams.has("code") || searchParams.has("error"))
+  ) {
+    const code = searchParams.get("code");
+    const oauthError = searchParams.get("error");
+    const oauthErrorDescription = searchParams.get("error_description");
+    const safeNext = sanitizeRelativeRedirect(
+      request.cookies.get(NATIVE_OAUTH_NEXT_COOKIE)?.value,
+      request.url,
+      "/"
+    );
+    const deepLinkParams = new URLSearchParams({
+      flow: "oauth",
+      next: safeNext,
+    });
+    if (code) deepLinkParams.set("code", code);
+    if (oauthError) deepLinkParams.set("error", oauthError);
+    if (oauthErrorDescription) {
+      deepLinkParams.set("error_description", oauthErrorDescription);
+    }
+
+    const bounce = new NextResponse(null, {
+      status: 302,
+      headers: {
+        Location: `com.f1community.app://auth/callback?${deepLinkParams.toString()}`,
+        "Cache-Control": "no-store",
+      },
+    });
+    bounce.cookies.delete(NATIVE_OAUTH_COOKIE);
+    bounce.cookies.delete(NATIVE_OAUTH_NEXT_COOKIE);
+    return bounce;
+  }
+
   const geo = await resolveTrustedGeoFromRequest(request);
-  const { pathname } = request.nextUrl;
   const isAdminPath =
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||

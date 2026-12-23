@@ -1,19 +1,30 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { hasSupabaseEnv } from "@/config/env";
-import { sanitizeRelativeRedirect } from "@/lib/security/guards";
+import {
+  NATIVE_OAUTH_COOKIE,
+  NATIVE_OAUTH_NEXT_COOKIE,
+  sanitizeRelativeRedirect,
+} from "@/lib/security/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
+  const cookieStore = await cookies();
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const flow = searchParams.get("flow");
-  const isNative = searchParams.get("native") === "1";
+  const isNative =
+    searchParams.get("native") === "1" ||
+    cookieStore.get(NATIVE_OAUTH_COOKIE)?.value === "1";
   const oauthError = searchParams.get("error");
   const oauthErrorDescription = searchParams.get("error_description");
-  const safeNext = sanitizeRelativeRedirect(searchParams.get("next"), origin, "/");
+  const rawNext =
+    searchParams.get("next") ??
+    (isNative ? cookieStore.get(NATIVE_OAUTH_NEXT_COOKIE)?.value : null);
+  const safeNext = sanitizeRelativeRedirect(rawNext, origin, "/");
 
   // Native Capacitor app OAuth bounce:
   // Do NOT exchange the PKCE code inside the Chrome Custom Tab / ASWebAuthenticationSession,
@@ -29,13 +40,16 @@ export async function GET(request: Request) {
       deepLinkParams.set("error_description", oauthErrorDescription);
     }
     const deepLinkUrl = `com.f1community.app://auth/callback?${deepLinkParams.toString()}`;
-    return new Response(null, {
+    const bounce = new NextResponse(null, {
       status: 302,
       headers: {
         Location: deepLinkUrl,
         "Cache-Control": "no-store",
       },
     });
+    bounce.cookies.delete(NATIVE_OAUTH_COOKIE);
+    bounce.cookies.delete(NATIVE_OAUTH_NEXT_COOKIE);
+    return bounce;
   }
 
   if (hasSupabaseEnv()) {

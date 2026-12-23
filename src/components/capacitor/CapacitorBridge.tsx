@@ -3,8 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
-import { NATIVE_OAUTH_FINISHED_EVENT } from "@/features/auth/services/authService";
+import { setAuthUser } from "@/features/auth/hooks/useAuth";
+import {
+  fetchEnrichedAuthUser,
+  NATIVE_OAUTH_FINISHED_EVENT,
+} from "@/features/auth/services/authService";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { setFavoriteTeamFlair } from "@/stores/flairStore";
 import { useTheme } from "@/stores/themeStore";
+import { uiStoreActions } from "@/stores/uiStore";
 
 const HANDLED_DEEP_LINK_KEY = "f1community.handledAuthDeepLink";
 
@@ -90,17 +97,41 @@ export function CapacitorBridge() {
       }
 
       // 1. Supabase OAuth callback (Google / Kakao login & account linking)
+      // Exchange the PKCE code directly in the WebView via fetch() instead of
+      // navigating to /auth/callback, because Capacitor's WebViewLocalServer
+      // HttpURLConnection proxy drops Set-Cookie headers on 302 redirects.
       if (parsed.pathname === "/callback") {
         const code = parsed.searchParams.get("code");
         const flow = parsed.searchParams.get("flow") || "oauth";
         const next = sanitizeAppNextPath(parsed.searchParams.get("next"));
 
         if (code) {
-          const callbackParams = new URLSearchParams({ code, flow, next });
-          window.location.replace(
-            `${window.location.origin}/auth/callback?${callbackParams.toString()}`
-          );
-          return;
+          try {
+            const supabase = createSupabaseBrowserClient();
+            const { data, error } =
+              await supabase.auth.exchangeCodeForSession(code);
+
+            if (!error && data.user) {
+              const enriched = await fetchEnrichedAuthUser(data.user);
+              setAuthUser(enriched);
+              if (enriched.favoriteTeamId) {
+                setFavoriteTeamFlair(enriched.favoriteTeamId);
+              }
+              uiStoreActions.closeAuthModal();
+              window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_FINISHED_EVENT));
+
+              const linkedCount = data.user.identities?.length ?? 0;
+              const destPath =
+                flow === "oauth" && linkedCount >= 2
+                  ? `${next}${next.includes("?") ? "&" : "?"}auth=linked`
+                  : next;
+              router.push(destPath);
+              router.refresh();
+              return;
+            }
+          } catch {
+            // Fall through and reset button loading state
+          }
         }
 
         window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_FINISHED_EVENT));
@@ -108,13 +139,25 @@ export function CapacitorBridge() {
       }
 
       // 2. Spotify OAuth handoff callback
+      // Use fetch() with ?format=json so Set-Cookie is applied directly to the
+      // WebView cookie jar without triggering WebViewLocalServer's 302 HTML proxy.
       if (parsed.pathname === "/spotify") {
         const token = parsed.searchParams.get("token");
         if (token) {
-          window.location.replace(
-            `${window.location.origin}/api/spotify/complete?token=${encodeURIComponent(token)}`
-          );
-          return;
+          try {
+            const res = await fetch(
+              `/api/spotify/complete?token=${encodeURIComponent(token)}&format=json`,
+              { credentials: "same-origin", cache: "no-store" }
+            );
+            window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_FINISHED_EVENT));
+            if (res.ok) {
+              router.push("/?spotify=connected");
+              router.refresh();
+              return;
+            }
+          } catch {
+            // Fall through and reset button loading state
+          }
         }
         window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_FINISHED_EVENT));
       }
@@ -150,7 +193,7 @@ export function CapacitorBridge() {
         void removeUrlListener();
       }
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;

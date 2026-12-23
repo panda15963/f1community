@@ -19,29 +19,43 @@ export async function GET(request: Request) {
   const origin = getRequestOrigin(request);
   const { searchParams } = new URL(request.url);
   const token = searchParams.get("token");
+  const wantsJson = searchParams.get("format") === "json";
+
+  const fail = (reason: string, status = 400) =>
+    wantsJson
+      ? NextResponse.json(
+          { connected: false, error: reason },
+          { status, headers: { "Cache-Control": "no-store" } }
+        )
+      : NextResponse.redirect(`${origin}/?spotify=${reason}`);
 
   if (!token || !hasSpotifyEnv()) {
-    return NextResponse.redirect(`${origin}/?spotify=error`);
+    return fail("error");
   }
 
   const payload = consumeSpotifyHandoff(token, env.spotifyClientSecret);
   if (!payload) {
-    return NextResponse.redirect(`${origin}/?spotify=state_mismatch`);
+    return fail("state_mismatch", 403);
   }
 
   const isAllowedLoopback =
     process.env.NODE_ENV !== "production" && isLoopbackOrigin(origin);
   if (!payload.native && !isAllowedLoopback) {
-    return NextResponse.redirect(`${origin}/?spotify=error`);
+    return fail("error", 403);
   }
 
   const cookieStore = await cookies();
   const savedNonce = cookieStore.get("f1_spotify_oauth_state")?.value;
   if (!savedNonce || savedNonce !== payload.nonce) {
-    return NextResponse.redirect(`${origin}/?spotify=state_mismatch`);
+    return fail("state_mismatch", 403);
   }
 
-  const response = NextResponse.redirect(`${origin}/?spotify=connected`);
+  const response = wantsJson
+    ? NextResponse.json(
+        { connected: true },
+        { headers: { "Cache-Control": "no-store" } }
+      )
+    : NextResponse.redirect(`${origin}/?spotify=connected`);
   applySpotifySessionCookies(response, {
     accessToken: payload.accessToken,
     refreshToken: payload.refreshToken,
