@@ -24,6 +24,7 @@ const GEO_COOKIE_MAX_AGE = 60 * 60 * 6; // 6 hours
 const CACHEABLE_PUBLIC_API_PREFIXES = [
   "/api/f1/races",
   "/api/f1/standings",
+  "/api/f1/videos",
   "/api/radio/countries",
   "/api/radio/stations",
 ];

@@ -22,6 +22,7 @@ export interface Messages {
     standings: string;
     regulations: string;
     guide: string;
+    history: string;
     drivers: string;
     teams: string;
     circuits: string;
@@ -46,6 +47,7 @@ export interface Messages {
       standings: string;
       regulations: string;
       guide: string;
+      history: string;
       circuits: string;
       drivers: string;
       teams: string;
@@ -714,6 +716,7 @@ export const messages: Record<Locale, Messages> = {
       standings: "Standings",
       regulations: "Regulations",
       guide: "F1 Guide",
+      history: "History & Safety",
       drivers: "Drivers",
       teams: "Teams",
       circuits: "Circuits",
@@ -738,6 +741,7 @@ export const messages: Record<Locale, Messages> = {
         standings: "1950–2026 decade archive & WDC/WCC",
         regulations: "1950–2026 FIA rules & 2026 reset",
         guide: "F1 101 basics, tyres, strategy & glossary",
+        history: "F1 history, all accidents & auto heritage",
         circuits: "Global tracks & interactive map",
         drivers: "Official 2026 22-driver lineup",
         teams: "2026 constructors & 11 team cars",
@@ -1456,6 +1460,7 @@ export const messages: Record<Locale, Messages> = {
       standings: "순위 · 기록",
       regulations: "규정 · 변천사",
       guide: "F1 입문 가이드",
+      history: "역사 · 사고 · 자동차",
       drivers: "드라이버",
       teams: "팀",
       circuits: "서킷",
@@ -1480,6 +1485,7 @@ export const messages: Record<Locale, Messages> = {
         standings: "1950–2026 10년별 기록 · WDC/WCC",
         regulations: "1950–2026 FIA 규정 변천사 · 2026 대개편",
         guide: "F1 기본 정보 · 타이어 · 전략 · 용어 사전",
+        history: "F1 역사 · 역대 모든 사고 · 자동차 변천사",
         circuits: "전세계 F1 서킷 · 구글 지도",
         drivers: "2026 공식 드라이버 22명 프로필",
         teams: "2026 컨스트럭터 11개 팀 · 차량",

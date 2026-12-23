@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
 import type { Race } from "../types/race";
+import { RaceVideosSection } from "./RaceVideosSection";
 
 interface RaceDetailViewProps {
   race: Race;
@@ -239,6 +240,9 @@ export function RaceDetailView({ race, circuit }: RaceDetailViewProps) {
           <LiveRaceChat roomId={`race-${race.id}`} />
         </div>
       </div>
+
+      {/* Official Race Highlights, Archive Videos & Live Broadcast Watch Hub */}
+      <RaceVideosSection race={race} />
     </div>
   );
 }

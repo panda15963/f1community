@@ -13,6 +13,7 @@ export const env = {
   tossClientKey: process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "",
   tossSecretKey: process.env.TOSS_SECRET_KEY ?? "",
   googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "",
+  youtubeApiKey: process.env.YOUTUBE_API_KEY ?? "",
 } as const;
 
 export function hasSupabaseEnv(): boolean {
@@ -29,6 +30,10 @@ export function hasTossClientEnv(): boolean {
 
 export function hasTossServerEnv(): boolean {
   return Boolean(env.tossClientKey && env.tossSecretKey);
+}
+
+export function hasYouTubeEnv(): boolean {
+  return Boolean(env.youtubeApiKey);
 }
 
 export function assertSupabaseEnv(): { url: string; key: string } {

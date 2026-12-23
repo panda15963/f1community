@@ -13,8 +13,8 @@ const CONTENT_SECURITY_POLICY = [
   "media-src 'self' blob: https: http:",
   // APIs & WebSockets: Supabase, Spotify (incl. Web Playback SDK), Toss Payments, Google Maps, OpenF1, Jolpica
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://*.tosspayments.com https://maps.googleapis.com https://maps.gstatic.com https://api.openf1.org https://api.jolpi.ca",
-  // Embedded players & maps: Spotify IFrame, Google Maps, Toss Payments checkout
-  "frame-src 'self' https://open.spotify.com https://maps.google.com https://www.google.com https://*.tosspayments.com",
+  // Embedded players & maps: Spotify IFrame, YouTube official F1 embeds, Google Maps, Toss Payments checkout
+  "frame-src 'self' https://open.spotify.com https://www.youtube.com https://www.youtube-nocookie.com https://maps.google.com https://www.google.com https://*.tosspayments.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self' https://accounts.spotify.com https://*.supabase.co https://*.tosspayments.com",
