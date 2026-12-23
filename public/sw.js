@@ -1,4 +1,4 @@
-const CACHE_VERSION = "f1community-v11";
+const CACHE_VERSION = "f1community-v12";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const IS_LOCALHOST =
@@ -47,7 +47,9 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/auth/") ||
-    url.pathname.startsWith("/downloads/")
+    url.pathname.startsWith("/downloads/") ||
+    url.searchParams.has("code") ||
+    url.searchParams.has("error")
   ) {
     return;
   }

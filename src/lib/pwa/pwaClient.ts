@@ -228,8 +228,9 @@ function ensureInitialized() {
   if ("serviceWorker" in navigator) {
     const isProd = process.env.NODE_ENV === "production";
 
-    if (!isProd) {
-      // Unregister stale dev Service Workers & clear cached Next.js dev chunks
+    if (!isProd || isNativeApp) {
+      // Unregister stale dev or native WebView Service Workers so the native app
+      // always runs the latest deployed JS bundle and never intercepts OAuth callbacks.
       navigator.serviceWorker
         .getRegistrations()
         .then((registrations) =>

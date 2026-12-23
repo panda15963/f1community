@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { env, hasSpotifyEnv } from "@/config/env";
+import { createNativeAppReturnResponse } from "@/lib/security/nativeReturnHtml";
 import {
   applySpotifySessionCookies,
   encryptSpotifyHandoff,
@@ -47,12 +48,9 @@ export async function GET(request: Request) {
 
   const isNativeHandoff = Boolean(verifiedState.native);
   const redirectNativeError = (codeStr: string) =>
-    new Response(null, {
-      status: 302,
-      headers: {
-        Location: `com.f1community.app://auth/spotify?error=${encodeURIComponent(codeStr)}`,
-        "Cache-Control": "no-store",
-      },
+    createNativeAppReturnResponse({
+      path: "/spotify",
+      params: new URLSearchParams({ error: codeStr }),
     });
 
   if (error || !code) {
@@ -128,12 +126,9 @@ export async function GET(request: Request) {
       },
       env.spotifyClientSecret
     );
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: `com.f1community.app://auth/spotify?token=${encodeURIComponent(handoffToken)}`,
-        "Cache-Control": "no-store",
-      },
+    return createNativeAppReturnResponse({
+      path: "/spotify",
+      params: new URLSearchParams({ token: handoffToken }),
     });
   }
 

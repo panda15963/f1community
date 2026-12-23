@@ -85,9 +85,12 @@ export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
   // Catch native Capacitor OAuth returns even if Supabase falls back to Site URL (/?code=...)
+  // Redirect to same-origin /auth/native-return (HTTPS) so Chrome Service Workers never crash
+  // trying to follow a custom scheme 302, and /auth/native-return serves the intent:// handoff page.
   if (
     request.cookies.get(NATIVE_OAUTH_COOKIE)?.value === "1" &&
     pathname !== "/auth/native-start" &&
+    pathname !== "/auth/native-return" &&
     pathname !== "/auth/callback" &&
     (searchParams.has("code") || searchParams.has("error"))
   ) {
@@ -99,23 +102,17 @@ export async function proxy(request: NextRequest) {
       request.url,
       "/"
     );
-    const deepLinkParams = new URLSearchParams({
-      flow: "oauth",
-      next: safeNext,
-    });
-    if (code) deepLinkParams.set("code", code);
-    if (oauthError) deepLinkParams.set("error", oauthError);
+    const returnUrl = new URL("/auth/native-return", request.url);
+    returnUrl.searchParams.set("flow", "oauth");
+    returnUrl.searchParams.set("next", safeNext);
+    if (code) returnUrl.searchParams.set("code", code);
+    if (oauthError) returnUrl.searchParams.set("error", oauthError);
     if (oauthErrorDescription) {
-      deepLinkParams.set("error_description", oauthErrorDescription);
+      returnUrl.searchParams.set("error_description", oauthErrorDescription);
     }
 
-    const bounce = new NextResponse(null, {
-      status: 302,
-      headers: {
-        Location: `com.f1community.app://auth/callback?${deepLinkParams.toString()}`,
-        "Cache-Control": "no-store",
-      },
-    });
+    const bounce = NextResponse.redirect(returnUrl, { status: 302 });
+    bounce.headers.set("Cache-Control", "no-store");
     bounce.cookies.delete(NATIVE_OAUTH_COOKIE);
     bounce.cookies.delete(NATIVE_OAUTH_NEXT_COOKIE);
     return bounce;

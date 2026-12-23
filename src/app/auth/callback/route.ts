@@ -7,6 +7,7 @@ import {
   NATIVE_OAUTH_NEXT_COOKIE,
   sanitizeRelativeRedirect,
 } from "@/lib/security/guards";
+import { createNativeAppReturnResponse } from "@/lib/security/nativeReturnHtml";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -39,17 +40,11 @@ export async function GET(request: Request) {
     if (oauthErrorDescription) {
       deepLinkParams.set("error_description", oauthErrorDescription);
     }
-    const deepLinkUrl = `com.f1community.app://auth/callback?${deepLinkParams.toString()}`;
-    const bounce = new NextResponse(null, {
-      status: 302,
-      headers: {
-        Location: deepLinkUrl,
-        "Cache-Control": "no-store",
-      },
+    return createNativeAppReturnResponse({
+      path: "/callback",
+      params: deepLinkParams,
+      clearCookies: [NATIVE_OAUTH_COOKIE, NATIVE_OAUTH_NEXT_COOKIE],
     });
-    bounce.cookies.delete(NATIVE_OAUTH_COOKIE);
-    bounce.cookies.delete(NATIVE_OAUTH_NEXT_COOKIE);
-    return bounce;
   }
 
   if (hasSupabaseEnv()) {

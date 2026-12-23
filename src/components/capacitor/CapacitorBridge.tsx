@@ -7,6 +7,7 @@ import { setAuthUser } from "@/features/auth/hooks/useAuth";
 import {
   fetchEnrichedAuthUser,
   NATIVE_OAUTH_FINISHED_EVENT,
+  supportsNativeInAppOAuth,
 } from "@/features/auth/services/authService";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { setFavoriteTeamFlair } from "@/stores/flairStore";
@@ -50,10 +51,7 @@ export function CapacitorBridge() {
   }, []);
 
   useEffect(() => {
-    if (
-      !Capacitor.isNativePlatform() ||
-      !Capacitor.isPluginAvailable("App")
-    ) {
+    if (!supportsNativeInAppOAuth()) {
       return;
     }
 
@@ -87,12 +85,15 @@ export function CapacitorBridge() {
         // Ignore storage restrictions
       }
 
-      if (Capacitor.isPluginAvailable("Browser")) {
+      if (
+        Capacitor.getPlatform() === "ios" &&
+        Capacitor.isPluginAvailable("Browser")
+      ) {
         try {
           const { Browser } = await import("@capacitor/browser");
           await Browser.close();
         } catch {
-          // On Android singleTask already brings MainActivity back to foreground
+          // Ignore if browser sheet is already dismissed
         }
       }
 

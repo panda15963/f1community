@@ -22,12 +22,30 @@ export type SocialOAuthProvider = "google" | "kakao";
 export const NATIVE_OAUTH_FINISHED_EVENT = "f1:native-oauth-finished";
 
 export function supportsNativeInAppOAuth(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    Capacitor.isNativePlatform() &&
-    Capacitor.isPluginAvailable("Browser") &&
-    Capacitor.isPluginAvailable("App")
+  if (typeof window === "undefined") return false;
+  const win = window as Window & {
+    androidBridge?: unknown;
+    Capacitor?: {
+      isNativePlatform?: () => boolean;
+      isPluginAvailable?: (name: string) => boolean;
+      Plugins?: Record<string, unknown>;
+      PluginHeaders?: Array<{ name?: string }>;
+    };
+  };
+  const isNative = Boolean(
+    Capacitor.isNativePlatform() ||
+      win.Capacitor?.isNativePlatform?.() ||
+      win.androidBridge
   );
+  if (!isNative) return false;
+
+  const hasPlugin = (name: string) =>
+    Capacitor.isPluginAvailable(name) ||
+    Boolean(win.Capacitor?.isPluginAvailable?.(name)) ||
+    Boolean(win.Capacitor?.Plugins?.[name]) ||
+    Boolean(win.Capacitor?.PluginHeaders?.some((h) => h.name === name));
+
+  return hasPlugin("Browser") && hasPlugin("App");
 }
 
 export async function openInAppAuthBrowser(url: string): Promise<void> {
