@@ -10,7 +10,33 @@ export async function GET(request: Request) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const flow = searchParams.get("flow");
+  const isNative = searchParams.get("native") === "1";
+  const oauthError = searchParams.get("error");
+  const oauthErrorDescription = searchParams.get("error_description");
   const safeNext = sanitizeRelativeRedirect(searchParams.get("next"), origin, "/");
+
+  // Native Capacitor app OAuth bounce:
+  // Do NOT exchange the PKCE code inside the Chrome Custom Tab / ASWebAuthenticationSession,
+  // because the PKCE code_verifier cookie lives in the app's WebView. Hand the code back
+  // via the app's custom URL scheme so the WebView completes the exchange & stores the session.
+  if (isNative) {
+    const deepLinkParams = new URLSearchParams();
+    if (code) deepLinkParams.set("code", code);
+    if (flow) deepLinkParams.set("flow", flow);
+    deepLinkParams.set("next", safeNext);
+    if (oauthError) deepLinkParams.set("error", oauthError);
+    if (oauthErrorDescription) {
+      deepLinkParams.set("error_description", oauthErrorDescription);
+    }
+    const deepLinkUrl = `com.f1community.app://auth/callback?${deepLinkParams.toString()}`;
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: deepLinkUrl,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
 
   if (hasSupabaseEnv()) {
     const supabase = await createSupabaseServerClient();

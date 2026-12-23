@@ -1,3 +1,5 @@
+import { Capacitor } from "@capacitor/core";
+
 export type TossPaymentMethod = "CARD" | "TRANSFER";
 
 interface TossPaymentRequestParams {
@@ -10,6 +12,7 @@ interface TossPaymentRequestParams {
   orderName: string;
   successUrl: string;
   failUrl: string;
+  windowTarget?: "self" | "iframe";
   customerEmail?: string;
   customerName?: string;
   card?: {
@@ -99,6 +102,9 @@ export async function launchTossCheckout(params: {
   const tossPayments = window.TossPayments(params.clientKey);
   const payment = tossPayments.payment({ customerKey: params.customerKey });
 
+  const isNativeApp =
+    typeof window !== "undefined" && Capacitor.isNativePlatform();
+
   await payment.requestPayment({
     method: params.method,
     amount: {
@@ -109,6 +115,7 @@ export async function launchTossCheckout(params: {
     orderName: params.orderName,
     successUrl: params.successUrl,
     failUrl: params.failUrl,
+    ...(isNativeApp ? { windowTarget: "self" as const } : {}),
     customerEmail: params.customerEmail,
     customerName: params.customerName,
     ...(params.method === "CARD"

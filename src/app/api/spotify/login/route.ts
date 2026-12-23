@@ -16,9 +16,18 @@ const SPOTIFY_SCOPES = [
 ].join(" ");
 
 export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
   const origin = getRequestOrigin(request);
+  const isNative = searchParams.get("native") === "1";
+  const wantsJson = searchParams.get("format") === "json";
 
   if (!hasSpotifyEnv()) {
+    if (wantsJson) {
+      return NextResponse.json(
+        { error: "unconfigured" },
+        { status: 503, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     return NextResponse.redirect(`${origin}/?spotify=unconfigured`);
   }
 
@@ -27,7 +36,8 @@ export async function GET(request: Request) {
 
   const { state, nonce } = createSignedSpotifyState(
     origin,
-    env.spotifyClientSecret
+    env.spotifyClientSecret,
+    { native: isNative }
   );
 
   const params = new URLSearchParams({
@@ -39,9 +49,13 @@ export async function GET(request: Request) {
     show_dialog: "true",
   });
 
-  const response = NextResponse.redirect(
-    `https://accounts.spotify.com/authorize?${params.toString()}`
-  );
+  const authorizeUrl = `https://accounts.spotify.com/authorize?${params.toString()}`;
+  const response = wantsJson
+    ? NextResponse.json(
+        { authorizeUrl },
+        { headers: { "Cache-Control": "no-store" } }
+      )
+    : NextResponse.redirect(authorizeUrl);
 
   response.cookies.set("f1_spotify_oauth_state", nonce, {
     httpOnly: true,

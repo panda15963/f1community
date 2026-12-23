@@ -16,6 +16,7 @@ const HANDOFF_TTL_MS = 60 * 1000;
 export interface SpotifyStatePayload {
   nonce: string;
   returnOrigin: string;
+  native?: boolean;
   exp: number;
 }
 
@@ -24,6 +25,7 @@ export interface SpotifyHandoffPayload {
   accessToken: string;
   refreshToken?: string;
   expiresIn: number;
+  native?: boolean;
   exp: number;
 }
 
@@ -65,12 +67,14 @@ export function isLoopbackOrigin(origin: string): boolean {
 
 export function createSignedSpotifyState(
   returnOrigin: string,
-  secret: string
+  secret: string,
+  options?: { native?: boolean }
 ): { state: string; nonce: string } {
   const nonce = randomBytes(16).toString("hex");
   const payload: SpotifyStatePayload = {
     nonce,
     returnOrigin,
+    ...(options?.native ? { native: true } : {}),
     exp: Date.now() + STATE_TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
@@ -113,6 +117,7 @@ export function verifySignedSpotifyState(
     return {
       nonce: parsed.nonce,
       returnOrigin: parsed.returnOrigin,
+      native: Boolean(parsed.native),
       exp: parsed.exp,
     };
   } catch {
@@ -189,6 +194,7 @@ export function consumeSpotifyHandoff(
           ? parsed.refreshToken
           : undefined,
       expiresIn: parsed.expiresIn,
+      native: Boolean(parsed.native),
       exp: parsed.exp,
     };
   } catch {

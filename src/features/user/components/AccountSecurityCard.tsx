@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import {
   linkOAuthProvider,
+  NATIVE_OAUTH_FINISHED_EVENT,
   updatePassword,
   type SocialOAuthProvider,
 } from "@/features/auth/services/authService";
@@ -26,6 +27,15 @@ export function AccountSecurityCard({
   const { t, isKoreaRegion } = useI18n();
   const [linkingProvider, setLinkingProvider] =
     useState<SocialOAuthProvider | null>(null);
+
+  useEffect(() => {
+    if (!linkingProvider) return;
+    const resetLinking = () => setLinkingProvider(null);
+    window.addEventListener(NATIVE_OAUTH_FINISHED_EVENT, resetLinking);
+    return () => {
+      window.removeEventListener(NATIVE_OAUTH_FINISHED_EVENT, resetLinking);
+    };
+  }, [linkingProvider]);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);

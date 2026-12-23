@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { isOwnerAdminEmail } from "@/config/admin";
 import { hasSupabaseEnv } from "@/config/env";
@@ -18,6 +19,31 @@ const MISSING_ENV_ERROR =
   "Supabase environment variables are not configured yet. Copy .env.example to .env.local and add your Supabase URL and key.";
 
 export type SocialOAuthProvider = "google" | "kakao";
+export const NATIVE_OAUTH_FINISHED_EVENT = "f1:native-oauth-finished";
+
+export function supportsNativeInAppOAuth(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    Capacitor.isNativePlatform() &&
+    Capacitor.isPluginAvailable("Browser") &&
+    Capacitor.isPluginAvailable("App")
+  );
+}
+
+export async function openInAppAuthBrowser(url: string): Promise<void> {
+  const { Browser } = await import("@capacitor/browser");
+  const handle = await Browser.addListener("browserFinished", () => {
+    void handle.remove();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_FINISHED_EVENT));
+    }
+  });
+  await Browser.open({
+    url,
+    toolbarColor: "#15151E",
+    presentationStyle: "popover",
+  });
+}
 
 export function mapSupabaseUser(user: User): AuthUser {
   const metadata = user.user_metadata as
@@ -79,14 +105,20 @@ export function mapSupabaseUser(user: User): AuthUser {
   };
 }
 
-function buildOAuthOptions(provider: SocialOAuthProvider, nextPath: string) {
+function buildOAuthOptions(
+  provider: SocialOAuthProvider,
+  nextPath: string,
+  useNativeFlow: boolean
+) {
   const safeNext = nextPath.startsWith("/") ? nextPath : "/";
+  const nativeQuery = useNativeFlow ? "&native=1" : "";
   const redirectTo =
     typeof window !== "undefined"
-      ? `${window.location.origin}/auth/callback?flow=oauth&next=${encodeURIComponent(safeNext)}`
+      ? `${window.location.origin}/auth/callback?flow=oauth${nativeQuery}&next=${encodeURIComponent(safeNext)}`
       : undefined;
   return {
     redirectTo,
+    ...(useNativeFlow ? { skipBrowserRedirect: true } : {}),
     ...(provider === "google"
       ? { queryParams: { prompt: "select_account" } }
       : {}),
@@ -99,11 +131,23 @@ export async function linkOAuthProvider(
 ): Promise<ActionResult<null>> {
   if (!hasSupabaseEnv()) return { error: MISSING_ENV_ERROR };
   const supabase = createSupabaseBrowserClient();
-  const { error } = await supabase.auth.linkIdentity({
+  const useNativeFlow = supportsNativeInAppOAuth();
+  const { data, error } = await supabase.auth.linkIdentity({
     provider,
-    options: buildOAuthOptions(provider, nextPath),
+    options: buildOAuthOptions(provider, nextPath, useNativeFlow),
   });
-  return error ? { error: error.message } : { data: null };
+  if (error) return { error: error.message };
+  if (useNativeFlow && data?.url) {
+    try {
+      await openInAppAuthBrowser(data.url);
+    } catch (err) {
+      return {
+        error:
+          err instanceof Error ? err.message : "Failed to open auth browser.",
+      };
+    }
+  }
+  return { data: null };
 }
 
 export async function signInWithOAuthProvider(
@@ -112,11 +156,23 @@ export async function signInWithOAuthProvider(
 ): Promise<ActionResult<null>> {
   if (!hasSupabaseEnv()) return { error: MISSING_ENV_ERROR };
   const supabase = createSupabaseBrowserClient();
-  const { error } = await supabase.auth.signInWithOAuth({
+  const useNativeFlow = supportsNativeInAppOAuth();
+  const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
-    options: buildOAuthOptions(provider, nextPath),
+    options: buildOAuthOptions(provider, nextPath, useNativeFlow),
   });
-  return error ? { error: error.message } : { data: null };
+  if (error) return { error: error.message };
+  if (useNativeFlow && data?.url) {
+    try {
+      await openInAppAuthBrowser(data.url);
+    } catch (err) {
+      return {
+        error:
+          err instanceof Error ? err.message : "Failed to open auth browser.",
+      };
+    }
+  }
+  return { data: null };
 }
 
 export async function checkNicknameAvailable(

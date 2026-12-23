@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   const state = searchParams.get("state");
   const error = searchParams.get("error");
 
-  if (error || !code || !state || !hasSpotifyEnv()) {
+  if (!state || !hasSpotifyEnv()) {
     return NextResponse.redirect(`${callbackOrigin}/?spotify=error`);
   }
 
@@ -43,6 +43,22 @@ export async function GET(request: Request) {
   );
   if (!verifiedState) {
     return NextResponse.redirect(`${callbackOrigin}/?spotify=state_mismatch`);
+  }
+
+  const isNativeHandoff = Boolean(verifiedState.native);
+  const redirectNativeError = (codeStr: string) =>
+    new Response(null, {
+      status: 302,
+      headers: {
+        Location: `com.f1community.app://auth/spotify?error=${encodeURIComponent(codeStr)}`,
+        "Cache-Control": "no-store",
+      },
+    });
+
+  if (error || !code) {
+    return isNativeHandoff
+      ? redirectNativeError(error || "cancelled")
+      : NextResponse.redirect(`${callbackOrigin}/?spotify=error`);
   }
 
   const isDevLoopbackBridge =
@@ -55,7 +71,7 @@ export async function GET(request: Request) {
     ? verifiedState.returnOrigin
     : callbackOrigin;
 
-  if (!isDevLoopbackBridge) {
+  if (!isDevLoopbackBridge && !isNativeHandoff) {
     const cookieStore = await cookies();
     const savedNonce = cookieStore.get("f1_spotify_oauth_state")?.value;
     if (!savedNonce || savedNonce !== verifiedState.nonce) {
@@ -86,12 +102,39 @@ export async function GET(request: Request) {
   });
 
   if (!tokenResponse.ok) {
-    return NextResponse.redirect(`${safeReturnOrigin}/?spotify=token_error`);
+    return isNativeHandoff
+      ? redirectNativeError("token_error")
+      : NextResponse.redirect(`${safeReturnOrigin}/?spotify=token_error`);
   }
 
   const tokenData = (await tokenResponse.json()) as SpotifyTokenResponse;
   if (!tokenData.access_token) {
-    return NextResponse.redirect(`${safeReturnOrigin}/?spotify=token_error`);
+    return isNativeHandoff
+      ? redirectNativeError("token_error")
+      : NextResponse.redirect(`${safeReturnOrigin}/?spotify=token_error`);
+  }
+
+  // Native Capacitor app handoff:
+  // Bounce encrypted single-use tokens back to the app WebView via custom URL scheme,
+  // where /api/spotify/complete verifies the WebView's httpOnly state cookie.
+  if (isNativeHandoff) {
+    const handoffToken = encryptSpotifyHandoff(
+      {
+        nonce: verifiedState.nonce,
+        accessToken: tokenData.access_token,
+        refreshToken: tokenData.refresh_token,
+        expiresIn: tokenData.expires_in ?? 3600,
+        native: true,
+      },
+      env.spotifyClientSecret
+    );
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: `com.f1community.app://auth/spotify?token=${encodeURIComponent(handoffToken)}`,
+        "Cache-Control": "no-store",
+      },
+    });
   }
 
   // In local dev, if user started on http://localhost:3000 while Spotify called back

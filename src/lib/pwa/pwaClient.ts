@@ -2,6 +2,7 @@
 
 import { Capacitor } from "@capacitor/core";
 import { useSyncExternalStore } from "react";
+import { SEED_RACES } from "@/lib/data/f1SeedData";
 
 export const ANDROID_APK_DOWNLOAD_URL =
   process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim() ||
@@ -40,6 +41,27 @@ interface PwaSnapshot {
 }
 
 const DISMISS_KEY = "f1-pwa-install-dismissed";
+const NATIVE_PUSH_ENABLED_KEY = "f1-native-notifications-enabled";
+
+function mapCapacitorPermission(
+  state: string | undefined
+): PushPermissionState {
+  if (state === "granted") return "granted";
+  if (state === "denied") return "denied";
+  return "default";
+}
+
+function supportsNativeLocalNotifications(): boolean {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      Capacitor.isNativePlatform() &&
+      Capacitor.isPluginAvailable("LocalNotifications")
+    );
+  } catch {
+    return false;
+  }
+}
 
 const SERVER_SNAPSHOT: PwaSnapshot = {
   canInstall: false,
@@ -140,6 +162,23 @@ function ensureInitialized() {
     isNativeApp = false;
   }
 
+  let nativePushEnabled = false;
+  try {
+    nativePushEnabled =
+      window.localStorage.getItem(NATIVE_PUSH_ENABLED_KEY) === "1";
+  } catch {
+    nativePushEnabled = false;
+  }
+
+  const hasNativeLocalNotifications =
+    isNativeApp && Capacitor.isPluginAvailable("LocalNotifications");
+
+  const initialPushPermission: PushPermissionState = hasNativeLocalNotifications
+    ? nativePushEnabled
+      ? "granted"
+      : "default"
+    : pushPermission;
+
   snapshot = {
     canInstall: Boolean(deferredPrompt),
     isAndroid: /Android/i.test(window.navigator.userAgent),
@@ -149,9 +188,26 @@ function ensureInitialized() {
     isStandalone: isNativeApp || detectStandalone(),
     isDismissed,
     isOnline: window.navigator.onLine,
-    pushPermission,
-    isPushSubscribed: pushPermission === "granted",
+    pushPermission: initialPushPermission,
+    isPushSubscribed: hasNativeLocalNotifications
+      ? nativePushEnabled
+      : pushPermission === "granted",
   };
+
+  if (hasNativeLocalNotifications) {
+    void import("@capacitor/local-notifications")
+      .then(({ LocalNotifications }) => LocalNotifications.checkPermissions())
+      .then((res) => {
+        const mapped = mapCapacitorPermission(res.display);
+        updateSnapshot({
+          pushPermission: mapped,
+          isPushSubscribed: mapped === "granted" && nativePushEnabled,
+        });
+      })
+      .catch(() => {
+        // Ignore if plugin check fails
+      });
+  }
 
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
@@ -270,7 +326,80 @@ export async function enablePushNotifications(
   title: string,
   body: string
 ): Promise<{ ok: boolean; reason?: string }> {
-  if (typeof window === "undefined" || !("Notification" in window)) {
+  if (typeof window === "undefined") {
+    return { ok: false, reason: "unsupported" };
+  }
+
+  // Native Android / iOS app notifications powered by @capacitor/local-notifications
+  if (supportsNativeLocalNotifications()) {
+    try {
+      const { LocalNotifications } = await import(
+        "@capacitor/local-notifications"
+      );
+      const permResult = await LocalNotifications.requestPermissions();
+      const mapped = mapCapacitorPermission(permResult.display);
+      updateSnapshot({ pushPermission: mapped });
+
+      if (mapped !== "granted") {
+        return { ok: false, reason: mapped };
+      }
+
+      const channelId = "f1-race-alerts";
+      if (Capacitor.getPlatform() === "android") {
+        await LocalNotifications.createChannel({
+          id: channelId,
+          name: "F1 Race Alerts",
+          description: "Grand Prix start reminders and paddock alerts",
+          importance: 4,
+          vibration: true,
+        }).catch(() => {});
+      }
+
+      const now = Date.now();
+      const upcomingRaces = SEED_RACES.filter((race) => {
+        const startMs = Date.parse(`${race.raceDate}T12:00:00Z`);
+        return Number.isFinite(startMs) && startMs > now + 60_000;
+      })
+        .sort((a, b) => a.raceDate.localeCompare(b.raceDate))
+        .slice(0, 3);
+
+      const notifications = [
+        {
+          id: 1001,
+          title,
+          body,
+          channelId,
+          schedule: { at: new Date(now + 800) },
+          extra: { url: "/races" },
+        },
+        ...upcomingRaces.map((race, idx) => ({
+          id: 2001 + idx,
+          title: `🏁 ${race.name}`,
+          body: `Round ${race.round} · ${race.circuitName} — Lights out in 1 hour!`,
+          channelId,
+          schedule: { at: new Date(`${race.raceDate}T12:00:00Z`) },
+          extra: { url: `/races/${race.id}` },
+        })),
+      ];
+
+      await LocalNotifications.cancel({
+        notifications: [{ id: 1001 }, { id: 2001 }, { id: 2002 }, { id: 2003 }],
+      }).catch(() => {});
+      await LocalNotifications.schedule({ notifications });
+
+      try {
+        window.localStorage.setItem(NATIVE_PUSH_ENABLED_KEY, "1");
+      } catch {
+        // Ignore storage errors
+      }
+      updateSnapshot({ isPushSubscribed: true });
+      return { ok: true };
+    } catch {
+      return { ok: false, reason: "error" };
+    }
+  }
+
+  if (!("Notification" in window)) {
     return { ok: false, reason: "unsupported" };
   }
 

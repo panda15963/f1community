@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useI18n } from "@/stores/localeStore";
 import {
+  NATIVE_OAUTH_FINISHED_EVENT,
   signInWithOAuthProvider,
   type SocialOAuthProvider,
 } from "../services/authService";
@@ -21,6 +22,15 @@ export function SocialLoginButtons({
   const { isKoreaRegion, t } = useI18n();
   const [loadingProvider, setLoadingProvider] =
     useState<SocialOAuthProvider | null>(null);
+
+  useEffect(() => {
+    if (!loadingProvider) return;
+    const resetLoading = () => setLoadingProvider(null);
+    window.addEventListener(NATIVE_OAUTH_FINISHED_EVENT, resetLoading);
+    return () => {
+      window.removeEventListener(NATIVE_OAUTH_FINISHED_EVENT, resetLoading);
+    };
+  }, [loadingProvider]);
 
   const isKorea = isKoreaRegion;
   const isBusy = disabled || loadingProvider !== null;

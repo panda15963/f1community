@@ -6,6 +6,7 @@ import { Card } from "@/components/common/Card";
 import type { AuditCategory, AuditLogRow } from "@/lib/audit/writeAuditLog";
 import type { LogLevel } from "@/lib/logger";
 import { cn } from "@/lib/utils/cn";
+import { exportTextFile } from "@/lib/utils/nativeFileExport";
 import { useI18n } from "@/stores/localeStore";
 
 interface AdminAuditLogsTabProps {
@@ -89,13 +90,12 @@ export function AdminAuditLogsTab({
     );
 
     const csv = `\uFEFF${headers.join(",")}\n${rows.join("\n")}`;
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `f1community-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    void exportTextFile({
+      filename: `f1community-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`,
+      content: csv,
+      mimeType: "text/csv;charset=utf-8;",
+      shareTitle: isKo ? "F1 Community 감사 로그" : "F1 Community Audit Logs",
+    });
   };
 
   const categories: Array<{ id: "all" | AuditCategory; label: string }> = [

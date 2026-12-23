@@ -22,6 +22,10 @@ import {
   type SpotifyEmbedItem,
 } from "@/lib/spotify/spotifyUtils";
 import { useSpotifySdk } from "@/lib/spotify/useSpotifySdk";
+import {
+  openInAppAuthBrowser,
+  supportsNativeInAppOAuth,
+} from "@/features/auth/services/authService";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import { useSpotifyStore } from "@/stores/spotifyStore";
@@ -1191,6 +1195,28 @@ export function SpotifyTopRadio() {
                       ) : (
                         <a
                           href="/api/spotify/login"
+                          onClick={(event) => {
+                            if (!supportsNativeInAppOAuth()) return;
+                            event.preventDefault();
+                            void (async () => {
+                              try {
+                                const res = await fetch(
+                                  "/api/spotify/login?native=1&format=json",
+                                  { cache: "no-store" }
+                                );
+                                const data = (await res.json()) as {
+                                  authorizeUrl?: string;
+                                };
+                                if (data.authorizeUrl) {
+                                  await openInAppAuthBrowser(data.authorizeUrl);
+                                }
+                              } catch {
+                                window.location.replace(
+                                  `${window.location.origin}/api/spotify/login`
+                                );
+                              }
+                            })();
+                          }}
                           className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#1DB954] px-4 py-2 font-display text-xs font-black tracking-wider text-black uppercase transition-opacity hover:opacity-90"
                         >
                           {t.spotify.connectButton}

@@ -13,6 +13,27 @@ const config: CapacitorConfig = {
         server: {
           url: serverUrl,
           cleartext: serverUrl.startsWith("http://"),
+          allowNavigation: [
+            "*.tosspayments.com",
+            "pay.toss.im",
+            "*.toss.im",
+            "*.kakaopay.com",
+            "*.nicepay.co.kr",
+            "*.inicis.com",
+            "*.kcp.co.kr",
+            "*.nhnkcp.co.kr",
+            "*.payco.com",
+            "*.samsungcard.co.kr",
+            "*.shinhancard.com",
+            "*.kbcard.com",
+            "*.hyundaicard.com",
+            "*.lottecard.co.kr",
+            "*.hanacard.co.kr",
+            "*.wooricard.com",
+            "*.bccard.com",
+            "*.nhcard.co.kr",
+            "*.vguard.co.kr",
+          ],
         },
       }
     : {
@@ -45,6 +66,9 @@ const config: CapacitorConfig = {
     },
     PushNotifications: {
       presentationOptions: ["badge", "sound", "alert"],
+    },
+    LocalNotifications: {
+      iconColor: "#E10600",
     },
   },
 };

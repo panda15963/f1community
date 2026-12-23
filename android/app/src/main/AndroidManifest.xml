@@ -22,6 +22,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.f1community.app" android:host="auth" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -38,4 +45,28 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Android 11+ package visibility for Korean card / EasyPay payment apps -->
+    <queries>
+        <package android:name="viva.republica.toss" />
+        <package android:name="com.kakao.talk" />
+        <package android:name="com.kakaopay.app" />
+        <package android:name="com.nhn.android.search" />
+        <package android:name="com.nhnent.payapp" />
+        <package android:name="com.samsung.android.spay" />
+        <package android:name="kvp.jjy.MispAndroid320" />
+        <package android:name="com.shcard.smartpay" />
+        <package android:name="com.kbcard.cxh.appcard" />
+        <package android:name="com.hyundaicard.appcard" />
+        <package android:name="com.lcacApp" />
+        <package android:name="com.hanaskcard.paycla" />
+        <package android:name="com.wooricard.smartapp" />
+        <package android:name="nh.smart.nhallonepay" />
+        <package android:name="com.kftc.bankpay.android" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
 </manifest>

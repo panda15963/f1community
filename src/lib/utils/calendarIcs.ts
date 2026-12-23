@@ -1,4 +1,5 @@
 import type { Race } from "@/features/race/types/race";
+import { exportTextFile } from "./nativeFileExport";
 
 export interface RaceSessionSlot {
   id: string;
@@ -73,13 +74,10 @@ export function generateRaceIcs(race: Race): string {
 
 export function downloadRaceIcs(race: Race) {
   const icsContent = generateRaceIcs(race);
-  const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `f1-${race.season}-round-${race.round}-${race.id}.ics`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  void exportTextFile({
+    filename: `f1-${race.season}-round-${race.round}-${race.id}.ics`,
+    content: icsContent,
+    mimeType: "text/calendar;charset=utf-8",
+    shareTitle: `F1 ${race.name}`,
+  });
 }
