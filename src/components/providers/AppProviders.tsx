@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { CapacitorBridge } from "@/components/capacitor/CapacitorBridge";
 import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
 import { SpotifyTopRadio } from "@/components/spotify/SpotifyTopRadio";
@@ -24,7 +24,9 @@ export function AppProviders({ children }: AppProvidersProps) {
       <AuthModal />
       <AuthVerifiedToast />
       <SessionIdleGuard />
-      <SpotifyTopRadio />
+      <Suspense fallback={null}>
+        <SpotifyTopRadio />
+      </Suspense>
       <PwaInstallBanner />
     </>
   );

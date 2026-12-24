@@ -388,38 +388,67 @@ export async function adminCreateNoticePost(
 ): Promise<ActionResult<{ id: string }>> {
   const cleanTitle = title.trim();
   const cleanContent = content.trim();
-  if (cleanTitle.length < 2 || cleanContent.length < 2) {
-    return { error: "Title and content are required." };
+  if (cleanTitle.length < 2) {
+    return { error: "공지 제목은 최소 2자 이상 입력해 주세요. (Title must be at least 2 characters.)" };
+  }
+  if (cleanContent.length < 5) {
+    return { error: "공지 내용은 최소 5자 이상 입력해 주세요. (Content must be at least 5 characters.)" };
   }
   if (!hasSupabaseEnv()) return { data: { id: `notice-${Date.now()}` } };
 
-  const { supabase, user, error: authError } = await getAuthorizedAdminClient();
-  if (!supabase || !user || authError) return { error: authError ?? "Forbidden" };
+  try {
+    const { supabase, user, error: authError } = await getAuthorizedAdminClient();
+    if (!supabase || !user || authError) {
+      return { error: authError ?? "Forbidden" };
+    }
 
-  const { data, error } = await supabase
-    .from("posts")
-    .insert({
-      title: cleanTitle,
-      content: cleanContent,
-      category: "news",
-      author_id: user.id,
-      author_name: authorName || "Race Control",
-      is_pinned: true,
-    })
-    .select("id")
-    .single();
+    const { data, error } = await supabase
+      .from("posts")
+      .insert({
+        title: cleanTitle,
+        content: cleanContent,
+        category: "news",
+        author_id: user.id,
+        author_name: authorName || "Race Control",
+        is_pinned: true,
+      })
+      .select("id")
+      .single();
 
-  if (error || !data) return { error: error?.message ?? "Failed to post notice." };
+    if (error || !data) {
+      if (error?.message.includes("posts_content_check")) {
+        return {
+          error: "공지 내용은 최소 5자 이상 입력해 주세요.",
+        };
+      }
+      if (error?.message.includes("posts_title_check")) {
+        return {
+          error: "공지 제목은 최소 2자 이상 입력해 주세요.",
+        };
+      }
+      if (error?.message.includes("is_pinned")) {
+        return {
+          error:
+            "posts 테이블에 is_pinned 컬럼이 없습니다. Supabase SQL Editor에서 20261214000002_extended_features.sql을 실행해 주세요.",
+        };
+      }
+      return { error: error?.message ?? "공지 등록에 실패했습니다." };
+    }
 
-  await writeAuditLog(supabase, {
-    category: "moderation",
-    action: "post.notice_created",
-    actorId: user.id,
-    actorEmail: user.email,
-    targetId: data.id,
-    summary: `고정 공지 등록: ${cleanTitle}`,
-  });
-  return { data: { id: data.id } };
+    await writeAuditLog(supabase, {
+      category: "moderation",
+      action: "post.notice_created",
+      actorId: user.id,
+      actorEmail: user.email,
+      targetId: data.id,
+      summary: `고정 공지 등록: ${cleanTitle}`,
+    });
+    return { data: { id: data.id } };
+  } catch (err) {
+    return {
+      error: err instanceof Error ? err.message : "공지 등록 중 오류가 발생했습니다.",
+    };
+  }
 }
 
 export async function adminDeleteComment(

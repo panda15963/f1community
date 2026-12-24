@@ -153,6 +153,12 @@ export async function submitRacePrediction(
   );
 
   if (error) {
+    if (error.message.includes("race_predictions_race_id_fkey")) {
+      return {
+        error:
+          "2027 season races are not seeded in Supabase yet. Run supabase/migrations/20261216000004_2027_season_calendar.sql in Supabase SQL Editor.",
+      };
+    }
     return { error: error.message };
   }
 

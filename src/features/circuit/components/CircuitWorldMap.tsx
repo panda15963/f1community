@@ -4,14 +4,19 @@ import { useState } from "react";
 import { Card } from "@/components/common/Card";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
-import { getCircuitTrackPath } from "../constants/trackPaths";
 import type { Circuit } from "../types/circuit";
+import {
+  CircuitTrackVisualizer,
+  type TrackRenderMode,
+} from "./CircuitTrackVisualizer";
 import { InteractiveCircuitMap } from "./InteractiveCircuitMap";
 
 interface CircuitWorldMapProps {
   circuits: Circuit[];
   selectedCircuitId: string | null;
   onSelectCircuit: (id: string) => void;
+  trackMode?: TrackRenderMode;
+  onChangeTrackMode?: (mode: TrackRenderMode) => void;
 }
 
 /**
@@ -123,8 +128,11 @@ export function CircuitWorldMap({
   circuits,
   selectedCircuitId,
   onSelectCircuit,
+  trackMode = "gps",
+  onChangeTrackMode,
 }: CircuitWorldMapProps) {
   const { t, locale } = useI18n();
+  const isKo = locale === "ko";
   const [viewMode, setViewMode] = useState<"google" | "global" | "europe">(
     "google"
   );
@@ -145,7 +153,6 @@ export function CircuitWorldMap({
   const ringRadius = isEuropeZoom ? 5.2 : 12;
   const labelSize = isEuropeZoom ? 4.4 : 11;
 
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${activeCircuit.latitude},${activeCircuit.longitude}`;
   const raceDistance = (activeCircuit.lengthKm * activeCircuit.laps).toFixed(1);
 
   return (
@@ -352,22 +359,40 @@ export function CircuitWorldMap({
               {activeCircuit.name}
             </h3>
 
-            {/* Track Silhouette */}
-            <div className="f1-telemetry-grid mt-4 flex items-center justify-center rounded-lg border border-f1-border bg-f1-surface px-4 py-4">
-              <svg
-                viewBox="0 0 156 88"
-                className="h-20 w-full max-w-[180px]"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d={getCircuitTrackPath(activeCircuit.id)}
-                  stroke="#E10600"
-                  strokeWidth="4.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+            {/* 3-Mode Interactive Track Graphic */}
+            <div className="mt-4 space-y-2">
+              {onChangeTrackMode ? (
+                <div className="grid grid-cols-3 gap-1 rounded-md border border-f1-border bg-f1-surface p-0.5 font-mono text-[10px] font-bold uppercase">
+                  {(
+                    [
+                      { id: "gps", label: isKo ? "GPS 중계" : "GPS" },
+                      { id: "isometric", label: isKo ? "3D" : "3D ISO" },
+                      { id: "openf1", label: isKo ? "OpenF1" : "OPENF1" },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onChangeTrackMode(item.id)}
+                      className={cn(
+                        "cursor-pointer rounded py-1 transition-colors",
+                        trackMode === item.id
+                          ? "bg-f1-red text-white"
+                          : "text-f1-text-secondary hover:text-f1-text"
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <CircuitTrackVisualizer
+                circuitId={activeCircuit.id}
+                mode={trackMode}
+                size="detail"
+                animateCar
+              />
             </div>
 
             {/* Specs */}
@@ -419,16 +444,6 @@ export function CircuitWorldMap({
               </div>
             ) : null}
           </div>
-
-          <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-f1-red px-4 py-2.5 font-display text-xs font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
-          >
-            <span>{t.circuits.openGoogleMaps}</span>
-            <span aria-hidden="true">&nearr;</span>
-          </a>
         </div>
       </div>
     </Card>

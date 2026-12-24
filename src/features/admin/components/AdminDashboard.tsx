@@ -115,6 +115,11 @@ export function AdminDashboard({
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeContent, setNoticeContent] = useState("");
   const [postingNotice, setPostingNotice] = useState(false);
+  const [noticeFeedback, setNoticeFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+    postId?: string;
+  } | null>(null);
 
   // Sync & feedback banner
   const [apiSnapshot, setApiSnapshot] = useState<LiveF1Snapshot | null>(null);
@@ -127,6 +132,39 @@ export function AdminDashboard({
   const isClientOwner = Boolean(user && isOwnerAdminEmail(user.email));
   const isAuthorized =
     !supabaseEnabled || (serverAuthorized && user?.role === "admin" && isClientOwner);
+
+  // Auto-dismiss top admin notice after 5 seconds
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => {
+      setNotice(null);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // Auto-dismiss inline Quick Pinned Notice feedback after 5 seconds
+  useEffect(() => {
+    if (!noticeFeedback) return;
+    const timer = window.setTimeout(() => {
+      setNoticeFeedback(null);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [noticeFeedback]);
+
+  // Always reset to Overview and clear stale notices if restored from browser back/forward cache
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setActiveTab("overview");
+        setMobileMenuOpen(false);
+        setNotice(null);
+        setNoticeFeedback(null);
+        window.scrollTo({ top: 0 });
+      }
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
 
   // If the owner signs back in while viewing the full-screen restricted screen,
   // refresh the server component so protected admin data loads immediately.
@@ -322,23 +360,48 @@ export function AdminDashboard({
 
   const handleCreateNotice = async (e: FormEvent) => {
     e.preventDefault();
+    setNoticeFeedback(null);
+
+    const trimmedTitle = noticeTitle.trim();
+    const trimmedContent = noticeContent.trim();
+    if (trimmedTitle.length < 2) {
+      setNoticeFeedback({
+        type: "error",
+        text: isKo
+          ? "공지 제목은 최소 2자 이상 입력해 주세요."
+          : "Notice title must be at least 2 characters.",
+      });
+      return;
+    }
+    if (trimmedContent.length < 5) {
+      setNoticeFeedback({
+        type: "error",
+        text: isKo
+          ? "공지 내용은 최소 5자 이상 입력해 주세요."
+          : "Notice content must be at least 5 characters.",
+      });
+      return;
+    }
+
     setPostingNotice(true);
     try {
       const authorName = user?.nickname || "Race Control";
       const res = await adminCreateNoticePost(
-        noticeTitle,
-        noticeContent,
+        trimmedTitle,
+        trimmedContent,
         authorName
       );
       if (res.error || !res.data) {
-        setNotice(res.error ?? "Failed to publish notice.");
+        const msg = res.error ?? "Failed to publish notice.";
+        setNotice(msg);
+        setNoticeFeedback({ type: "error", text: msg });
         return;
       }
       const nowIso = new Date().toISOString();
       const newPost: Post = {
         id: res.data.id,
-        title: noticeTitle.trim(),
-        content: noticeContent.trim(),
+        title: trimmedTitle,
+        content: trimmedContent,
         category: "news",
         authorId: user?.id ?? "admin",
         authorName,
@@ -352,11 +415,21 @@ export function AdminDashboard({
       setPosts((prev) => [newPost, ...prev]);
       setNoticeTitle("");
       setNoticeContent("");
-      setNotice(
-        isKo
-          ? "고정 공지 게시글을 등록했습니다."
-          : "Pinned notice published to community."
-      );
+      const okMsg = isKo
+        ? "고정 공지 게시글을 등록했습니다."
+        : "Pinned notice published to community.";
+      setNotice(okMsg);
+      setNoticeFeedback({ type: "success", text: okMsg, postId: res.data.id });
+      void handleRefreshAuditLogs();
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : isKo
+            ? "공지 등록 중 오류가 발생했습니다."
+            : "Error publishing notice.";
+      setNotice(msg);
+      setNoticeFeedback({ type: "error", text: msg });
     } finally {
       setPostingNotice(false);
     }
@@ -421,6 +494,8 @@ export function AdminDashboard({
 
   const handleSelectAdminTab = (tab: AdminTabId) => {
     setActiveTab(tab);
+    setNotice(null);
+    setNoticeFeedback(null);
     if (tab === "logs") {
       void handleRefreshAuditLogs();
     }
@@ -765,27 +840,73 @@ export function AdminDashboard({
                     <input
                       type="text"
                       required
+                      minLength={2}
                       value={noticeTitle}
-                      onChange={(e) => setNoticeTitle(e.target.value)}
+                      onChange={(e) => {
+                        setNoticeTitle(e.target.value);
+                        if (noticeFeedback) setNoticeFeedback(null);
+                      }}
                       placeholder={
                         isKo
-                          ? "공지 제목 (예: [공지] 모나코 GP 승부 예측 마감 안내)"
-                          : "Notice title (e.g. [Notice] Monaco GP Prediction Lock)"
+                          ? "공지 제목 (최소 2자 · 예: [공지] 모나코 GP 승부 예측 마감 안내)"
+                          : "Notice title (min 2 chars · e.g. [Notice] Monaco GP Prediction Lock)"
                       }
                       className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
                     />
-                    <textarea
-                      required
-                      rows={3}
-                      value={noticeContent}
-                      onChange={(e) => setNoticeContent(e.target.value)}
-                      placeholder={
-                        isKo
-                          ? "공지 내용을 입력하세요..."
-                          : "Write announcement details..."
-                      }
-                      className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
-                    />
+                    <div className="space-y-1">
+                      <textarea
+                        required
+                        minLength={5}
+                        rows={3}
+                        value={noticeContent}
+                        onChange={(e) => {
+                          setNoticeContent(e.target.value);
+                          if (noticeFeedback) setNoticeFeedback(null);
+                        }}
+                        placeholder={
+                          isKo
+                            ? "공지 내용을 입력하세요 (최소 5자 이상)..."
+                            : "Write announcement details (min 5 characters)..."
+                        }
+                        className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+                      />
+                      <div className="flex items-center justify-between font-mono text-[10px] text-f1-text-muted">
+                        <span>
+                          {isKo ? "내용 최소 5자 필수" : "Minimum 5 characters"}
+                        </span>
+                        <span
+                          className={cn(
+                            noticeContent.trim().length > 0 &&
+                              noticeContent.trim().length < 5
+                              ? "text-f1-red"
+                              : ""
+                          )}
+                        >
+                          {noticeContent.trim().length} / 5+
+                        </span>
+                      </div>
+                    </div>
+                    {noticeFeedback ? (
+                      <div
+                        className={cn(
+                          "flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs font-semibold",
+                          noticeFeedback.type === "error"
+                            ? "border-f1-red/40 bg-f1-red/10 text-f1-red"
+                            : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        )}
+                      >
+                        <span>{noticeFeedback.text}</span>
+                        {noticeFeedback.type === "success" &&
+                        noticeFeedback.postId ? (
+                          <Link
+                            href={`${ROUTES.community}/${noticeFeedback.postId}`}
+                            className="shrink-0 font-mono text-[11px] underline"
+                          >
+                            {isKo ? "게시글 보기 ↗" : "View Post ↗"}
+                          </Link>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <div className="flex justify-end">
                       <Button
                         type="submit"

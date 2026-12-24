@@ -10,7 +10,7 @@ export function Footer() {
   const { t } = useI18n();
 
   return (
-    <footer className="border-t-2 border-f1-red bg-f1-surface pb-[calc(4.5rem+env(safe-area-inset-bottom))] text-f1-text-secondary transition-colors md:pb-0 dark:bg-f1-carbon dark:text-zinc-300">
+    <footer className="border-t-2 border-f1-red bg-f1-surface pb-[calc(5.25rem+max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)))] text-f1-text-secondary transition-colors md:pb-0 dark:bg-f1-carbon dark:text-zinc-300">
       <div className="flex w-full flex-col items-start justify-between gap-6 px-4 py-8 sm:flex-row sm:items-center sm:px-6 lg:px-10">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5">

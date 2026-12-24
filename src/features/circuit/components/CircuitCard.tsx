@@ -3,23 +3,27 @@
 import { Card } from "@/components/common/Card";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
-import { getCircuitTrackPath } from "../constants/trackPaths";
 import type { Circuit } from "../types/circuit";
+import {
+  CircuitTrackVisualizer,
+  type TrackRenderMode,
+} from "./CircuitTrackVisualizer";
 
 interface CircuitCardProps {
   circuit: Circuit;
   isSelected?: boolean;
+  trackMode?: TrackRenderMode;
   onSelect?: () => void;
 }
 
 export function CircuitCard({
   circuit,
   isSelected = false,
+  trackMode = "gps",
   onSelect,
 }: CircuitCardProps) {
   const { t } = useI18n();
   const raceDistance = (circuit.lengthKm * circuit.laps).toFixed(1);
-  const trackPath = getCircuitTrackPath(circuit.id);
 
   return (
     <Card
@@ -48,23 +52,14 @@ export function CircuitCard({
           ) : null}
         </div>
 
-        {/* Circuit Silhouette Preview */}
-        <div className="f1-telemetry-grid mt-4 flex items-center justify-center rounded-lg border border-f1-border bg-f1-bg-alt px-4 py-3">
-          <svg
-            viewBox="0 0 156 88"
-            className="h-16 w-full max-w-[160px]"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d={trackPath}
-              stroke="#E10600"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
+        {/* 3-Mode Precision Circuit Visualizer */}
+        <CircuitTrackVisualizer
+          circuitId={circuit.id}
+          mode={trackMode}
+          size="card"
+          animateCar={isSelected}
+          className="mt-4"
+        />
 
         {/* Telemetry Specs */}
         <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-f1-border pt-3.5 text-xs">

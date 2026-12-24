@@ -48,6 +48,10 @@ function ensureInitialized() {
 
   if (window.location.search.includes("spotify=connected")) {
     snapshot = { ...snapshot, isCollapsed: false, isPickerOpen: true };
+  } else if (window.matchMedia("(max-width: 767px)").matches) {
+    // On mobile web / Capacitor / PWA apps, start collapsed as a compact FAB
+    // so it never crowds or covers MobileBottomNav on first load.
+    snapshot = { ...snapshot, isCollapsed: true, isPickerOpen: false };
   }
 }
 

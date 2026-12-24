@@ -70,7 +70,7 @@ async function AdminContent() {
 
   return (
     <AdminDashboard
-      key="authorized"
+      key={`authorized-${serverNowIso}`}
       bundle={bundle}
       initialPosts={posts}
       initialRaces={races}
