@@ -201,6 +201,7 @@ export interface Database {
           author_id: string | null;
           author_name: string;
           author_team_id: string | null;
+          image_url: string | null;
           is_pinned: boolean;
           view_count: number;
           like_count: number;
@@ -216,6 +217,7 @@ export interface Database {
           author_id?: string | null;
           author_name: string;
           author_team_id?: string | null;
+          image_url?: string | null;
           is_pinned?: boolean;
           view_count?: number;
           like_count?: number;
@@ -228,6 +230,7 @@ export interface Database {
           content?: string;
           category?: "general" | "race" | "news" | "tech";
           author_team_id?: string | null;
+          image_url?: string | null;
           is_pinned?: boolean;
           view_count?: number;
           like_count?: number;
@@ -456,6 +459,65 @@ export interface Database {
           created_at?: string;
         };
         Update: never;
+        Relationships: [];
+      };
+      dotd_votes: {
+        Row: {
+          race_id: string;
+          user_id: string;
+          driver_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          race_id: string;
+          user_id: string;
+          driver_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          driver_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      post_bookmarks: {
+        Row: {
+          user_id: string;
+          post_id: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          post_id: string;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: "comment" | "like" | "system";
+          actor_name: string;
+          title: string;
+          link: string;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          type?: "comment" | "like" | "system";
+          actor_name: string;
+          title: string;
+          link?: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          is_read?: boolean;
+        };
         Relationships: [];
       };
     };

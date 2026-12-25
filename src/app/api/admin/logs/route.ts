@@ -23,7 +23,9 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabase
     .from("audit_logs")
-    .select("*")
+    .select(
+      "id, category, level, action, actor_id, actor_email, target_id, summary, metadata, created_at"
+    )
     .order("created_at", { ascending: false })
     .limit(150);
 

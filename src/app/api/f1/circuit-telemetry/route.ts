@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCircuitTrackSpec } from "@/features/circuit/constants/trackPaths";
 import { logger } from "@/lib/logger";
+import { enforceRateLimit } from "@/lib/security/guards";
 
 const OPENF1_BASE = "https://api.openf1.org/v1";
 
@@ -75,6 +76,14 @@ function speedRatioToColor(ratio: number): string {
 }
 
 export async function GET(request: NextRequest) {
+  const rateLimited = enforceRateLimit(
+    request,
+    "f1-circuit-telemetry",
+    40,
+    60_000
+  );
+  if (rateLimited) return rateLimited;
+
   const { searchParams } = new URL(request.url);
   const circuitId = (searchParams.get("circuitId") ?? "").trim().toLowerCase();
 

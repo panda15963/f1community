@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
 import type { Race } from "../types/race";
+import { DotdVoteWidget } from "./DotdVoteWidget";
+import { RaceTelemetrySection } from "./RaceTelemetrySection";
 import { RaceVideosSection } from "./RaceVideosSection";
 
 interface RaceDetailViewProps {
@@ -240,6 +242,12 @@ export function RaceDetailView({ race, circuit }: RaceDetailViewProps) {
           <LiveRaceChat roomId={`race-${race.id}`} />
         </div>
       </div>
+
+      {/* OpenF1 Tyre Strategy, Lap Pace Comparison & Race Control Telemetry */}
+      <RaceTelemetrySection circuitId={race.circuitId} />
+
+      {/* Driver of the Day Fan Vote */}
+      <DotdVoteWidget raceId={race.id} raceName={race.name} />
 
       {/* Official Race Highlights, Archive Videos & Live Broadcast Watch Hub */}
       <RaceVideosSection race={race} />

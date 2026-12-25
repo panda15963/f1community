@@ -10,6 +10,8 @@ export type NavKey =
   | "drivers"
   | "teams"
   | "circuits"
+  | "compare"
+  | "simulator"
   | "predictions"
   | "radio";
 
@@ -47,6 +49,8 @@ export const siteConfig = {
     { key: "predictions", label: "Predictions", href: ROUTES.predictions },
     { key: "drivers", label: "Drivers", href: ROUTES.drivers },
     { key: "teams", label: "Teams", href: ROUTES.teams },
+    { key: "compare", label: "H2H Compare", href: ROUTES.compare },
+    { key: "simulator", label: "Simulator", href: ROUTES.simulator },
     { key: "circuits", label: "Circuits", href: ROUTES.circuits },
     { key: "radio", label: "Radio", href: ROUTES.radio },
   ] satisfies NavItem[],
@@ -74,6 +78,7 @@ export const siteConfig = {
       items: [
         { key: "drivers", label: "Drivers", href: ROUTES.drivers },
         { key: "teams", label: "Teams", href: ROUTES.teams },
+        { key: "compare", label: "H2H Compare", href: ROUTES.compare },
       ],
     },
     {
@@ -81,6 +86,7 @@ export const siteConfig = {
       groupKey: "fanZone",
       items: [
         { key: "predictions", label: "Predictions", href: ROUTES.predictions },
+        { key: "simulator", label: "Simulator", href: ROUTES.simulator },
         { key: "radio", label: "Radio", href: ROUTES.radio },
       ],
     },

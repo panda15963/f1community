@@ -26,6 +26,8 @@ export interface Messages {
     drivers: string;
     teams: string;
     circuits: string;
+    compare: string;
+    simulator: string;
     predictions: string;
     radio: string;
     pricing: string;
@@ -51,6 +53,8 @@ export interface Messages {
       circuits: string;
       drivers: string;
       teams: string;
+      compare: string;
+      simulator: string;
       predictions: string;
       radio: string;
     };
@@ -720,6 +724,8 @@ export const messages: Record<Locale, Messages> = {
       drivers: "Drivers",
       teams: "Teams",
       circuits: "Circuits",
+      compare: "1v1 Compare",
+      simulator: "Title Simulator",
       predictions: "Predictions",
       radio: "Radio",
       pricing: "Membership",
@@ -745,6 +751,8 @@ export const messages: Record<Locale, Messages> = {
         circuits: "Global tracks & interactive map",
         drivers: "Official 2026 22-driver lineup",
         teams: "2026 constructors & 11 team cars",
+        compare: "Head-to-head driver & team radar stats",
+        simulator: "2026 WDC & WCC points permutation calculator",
         predictions: "Grand Prix podium predictions",
         radio: "Live F1 & worldwide radio streams",
       },
@@ -1464,6 +1472,8 @@ export const messages: Record<Locale, Messages> = {
       drivers: "드라이버",
       teams: "팀",
       circuits: "서킷",
+      compare: "1:1 비교",
+      simulator: "우승 시뮬레이터",
       predictions: "승부 예측",
       radio: "라디오",
       pricing: "멤버십",
@@ -1489,6 +1499,8 @@ export const messages: Record<Locale, Messages> = {
         circuits: "전세계 F1 서킷 · 구글 지도",
         drivers: "2026 공식 드라이버 22명 프로필",
         teams: "2026 컨스트럭터 11개 팀 · 차량",
+        compare: "드라이버 · 팀 1:1 레이더 스탯 비교",
+        simulator: "2026 월드 챔피언 경우의 수 계산기",
         predictions: "그랑프리 포디움 승부 예측",
         radio: "실시간 F1 · 글로벌 라디오",
       },

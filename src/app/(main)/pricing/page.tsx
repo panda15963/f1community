@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { hasPaddleServerEnv } from "@/config/env";
 import { PricingView } from "@/features/pricing/components/PricingView";
 
 export const metadata: Metadata = {
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function PricingPage() {
-  return <PricingView />;
+  return <PricingView paddleReady={hasPaddleServerEnv()} />;
 }

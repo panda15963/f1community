@@ -8,6 +8,7 @@ export interface Post extends BaseEntity {
   authorId: string;
   authorName: string;
   authorTeamId?: string;
+  imageUrl?: string;
   isPinned?: boolean;
   viewCount: number;
   likeCount: number;
@@ -26,4 +27,5 @@ export interface CreatePostInput {
   title: string;
   content: string;
   category: PostCategory;
+  imageUrl?: string | null;
 }

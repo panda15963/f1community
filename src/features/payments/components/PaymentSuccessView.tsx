@@ -9,7 +9,7 @@ import { PlanBadge } from "@/components/common/PlanBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { getCurrentAuthUser } from "@/features/auth/services/authService";
 import {
-  formatKrw,
+  formatOrderAmount,
   type PaidMembershipPlanId,
 } from "@/features/payments/constants/plans";
 import { ROUTES } from "@/lib/constants/routes";
@@ -21,6 +21,7 @@ interface ConfirmedOrder {
   plan: PaidMembershipPlanId;
   billingCycle: "monthly" | "yearly";
   amount: number;
+  currency?: string;
   method: string | null;
   receiptUrl: string | null;
   approvedAt: string | null;
@@ -34,11 +35,13 @@ export function PaymentSuccessView() {
   const isKo = locale === "ko";
   const { setUser } = useAuth();
 
+  const provider = searchParams.get("provider");
   const paymentKey = searchParams.get("paymentKey");
   const orderId = searchParams.get("orderId");
   const amount = searchParams.get("amount");
 
-  const hasValidParams = Boolean(paymentKey && orderId && amount);
+  const isPaddleFlow = provider === "paddle" && Boolean(orderId);
+  const hasValidParams = isPaddleFlow || Boolean(paymentKey && orderId && amount);
 
   const [state, setState] = useState<"confirming" | "success" | "error">(
     hasValidParams ? "confirming" : "error"
@@ -48,7 +51,7 @@ export function PaymentSuccessView() {
     hasValidParams
       ? null
       : isKo
-        ? "결제 승인 파라미터(paymentKey, orderId, amount)가 누락되었습니다."
+        ? "결제 승인 파라미터가 누락되었습니다."
         : "Missing payment confirmation parameters."
   );
 
@@ -58,7 +61,54 @@ export function PaymentSuccessView() {
     if (!hasValidParams || confirmedRef.current) return;
     confirmedRef.current = true;
 
-    async function confirmPayment() {
+    async function confirmPaddleOrder() {
+      try {
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          const res = await fetch(
+            `/api/payments/paddle/status?orderId=${encodeURIComponent(orderId ?? "")}`,
+            { cache: "no-store" }
+          );
+          const data = (await res.json().catch(() => ({}))) as {
+            status?: string;
+            order?: ConfirmedOrder;
+            error?: string;
+          };
+
+          if (res.ok && data.order && data.status === "DONE") {
+            setOrder(data.order);
+            setState("success");
+            const refreshedUser = await getCurrentAuthUser();
+            if (refreshedUser) setUser(refreshedUser);
+            router.refresh();
+            return;
+          }
+
+          if (attempt < 5) {
+            await new Promise((r) => window.setTimeout(r, 1500));
+          } else if (res.ok && data.order) {
+            setOrder(data.order);
+            setState("success");
+            router.refresh();
+            return;
+          }
+        }
+        setState("error");
+        setErrorMessage(
+          isKo
+            ? "글로벌 결제 상태를 확인하지 못했습니다. 마이페이지 결제 내역을 확인해 주세요."
+            : "Could not verify Paddle order yet. Please check My Paddock billing history."
+        );
+      } catch {
+        setState("error");
+        setErrorMessage(
+          isKo
+            ? "네트워크 오류로 결제 상태를 확인하지 못했습니다."
+            : "Network error checking payment status."
+        );
+      }
+    }
+
+    async function confirmTossPayment() {
       try {
         const res = await fetch("/api/payments/toss/confirm", {
           method: "POST",
@@ -104,8 +154,12 @@ export function PaymentSuccessView() {
       }
     }
 
-    void confirmPayment();
-  }, [hasValidParams, paymentKey, orderId, amount, isKo, setUser, router]);
+    if (isPaddleFlow) {
+      void confirmPaddleOrder();
+    } else {
+      void confirmTossPayment();
+    }
+  }, [hasValidParams, isPaddleFlow, paymentKey, orderId, amount, isKo, setUser, router]);
 
   if (state === "confirming") {
     return (
@@ -165,7 +219,9 @@ export function PaymentSuccessView() {
             ✓
           </div>
           <div className="mt-4 font-mono text-xs font-bold tracking-[0.22em] text-emerald-600 uppercase dark:text-emerald-400">
-            PAYMENT APPROVED · TOSS PAYMENTS
+            {isPaddleFlow
+              ? "PAYMENT APPROVED · PADDLE BILLING"
+              : "PAYMENT APPROVED · TOSS PAYMENTS"}
           </div>
           <h1 className="mt-1 font-display text-2xl font-black text-f1-text sm:text-3xl">
             {isKo ? "멤버십 결제가 완료되었습니다!" : "Membership Activated!"}
@@ -188,7 +244,7 @@ export function PaymentSuccessView() {
           <div className="flex items-center justify-between gap-2 border-b border-f1-border pb-2">
             <dt className="text-f1-text-muted">{isKo ? "결제 금액" : "Amount"}</dt>
             <dd className="font-mono text-sm font-black text-f1-red tabular-nums">
-              {formatKrw(order.amount)}
+              {formatOrderAmount(order.amount, order.currency)}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2 border-b border-f1-border pb-2">

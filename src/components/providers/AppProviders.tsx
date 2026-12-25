@@ -21,7 +21,9 @@ export function AppProviders({ children }: AppProvidersProps) {
       <LocaleSyncEffect />
       <CapacitorBridge />
       {children}
-      <AuthModal />
+      <Suspense fallback={null}>
+        <AuthModal />
+      </Suspense>
       <AuthVerifiedToast />
       <SessionIdleGuard />
       <Suspense fallback={null}>

@@ -96,6 +96,15 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  if (order.status !== "READY") {
+    return NextResponse.json(
+      {
+        error: `Order is not eligible for confirmation (status: ${order.status}).`,
+      },
+      { status: 409 }
+    );
+  }
+
   if (order.amount !== numericAmount) {
     await supabase
       .from("payment_orders")
@@ -186,7 +195,7 @@ export async function POST(request: NextRequest) {
   const receiptUrl = tossData.receipt?.url ?? null;
 
   // 3. Mark order DONE and upgrade user's membership plan
-  await Promise.all([
+  const [orderUpdateRes, profileUpdateRes, authUpdateRes] = await Promise.all([
     supabase
       .from("payment_orders")
       .update({
@@ -214,6 +223,42 @@ export async function POST(request: NextRequest) {
       },
     }),
   ]);
+
+  if (orderUpdateRes.error || profileUpdateRes.error || authUpdateRes.error) {
+    const dbErrors = {
+      orderError: orderUpdateRes.error?.message ?? null,
+      profileError: profileUpdateRes.error?.message ?? null,
+      authError: authUpdateRes.error?.message ?? null,
+    };
+
+    await writeAuditLog(supabase, {
+      category: "payment",
+      level: "error",
+      action: "payment.post_confirm_sync_failed",
+      actorId: user.id,
+      actorEmail: user.email,
+      targetId: order.order_id,
+      summary: `결제 승인 후 DB 반영 일부 실패: ${order.order_name}`,
+      metadata: {
+        paymentKey,
+        plan: order.plan,
+        amount: order.amount,
+        ...dbErrors,
+      },
+    });
+
+    if (orderUpdateRes.error || profileUpdateRes.error) {
+      return NextResponse.json(
+        {
+          error:
+            "Payment was approved by Toss Payments, but updating your membership record failed. Please contact support with your order ID.",
+          code: "POST_CONFIRM_DB_SYNC_FAILED",
+          orderId: order.order_id,
+        },
+        { status: 500 }
+      );
+    }
+  }
 
   await writeAuditLog(supabase, {
     category: "payment",

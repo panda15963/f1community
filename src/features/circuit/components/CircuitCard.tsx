@@ -57,7 +57,7 @@ export function CircuitCard({
           circuitId={circuit.id}
           mode={trackMode}
           size="card"
-          animateCar={isSelected}
+          animateCar
           className="mt-4"
         />
 

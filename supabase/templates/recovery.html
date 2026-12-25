@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F1 Community — 비밀번호 재설정 / Reset Password</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0b0c10;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#f4f4f6;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0b0c10;padding:32px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#14161d;border:1px solid #262936;border-radius:14px;overflow:hidden;">
+          <!-- F1 Red Racing Stripe -->
+          <tr>
+            <td style="height:4px;background-color:#e10600;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+
+          <!-- Header -->
+          <tr>
+            <td style="padding:26px 28px 20px;border-bottom:1px solid #232634;">
+              <span style="display:inline-block;background-color:#e10600;color:#ffffff;font-size:11px;font-weight:900;letter-spacing:1.6px;padding:4px 9px;border-radius:4px;text-transform:uppercase;">F1 COMMUNITY</span>
+              <span style="display:inline-block;margin-left:8px;color:#8e95a8;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;">ACCOUNT SECURITY</span>
+              <h1 style="margin:14px 0 0;font-size:22px;line-height:1.3;font-weight:900;color:#ffffff;letter-spacing:-0.3px;">
+                비밀번호 재설정 안내
+              </h1>
+              <p style="margin:6px 0 0;font-size:13px;line-height:1.5;color:#9ea5b8;">
+                Reset your F1 Community account password securely.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:26px 28px;">
+              <p style="margin:0 0 18px;font-size:14px;line-height:1.65;color:#d6d9e2;">
+                <strong style="color:#ffffff;">{{ .Email }}</strong> 계정의 비밀번호 재설정이 요청되었습니다.<br />
+                아래 버튼을 눌러 새로운 비밀번호를 설정해 주세요.
+              </p>
+
+              <!-- Primary CTA -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0;">
+                <tr>
+                  <td align="center">
+                    <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;background-color:#e10600;color:#ffffff;text-decoration:none;font-size:14px;font-weight:800;letter-spacing:0.6px;padding:14px 30px;border-radius:8px;text-transform:uppercase;">
+                      비밀번호 재설정하기 · Reset Password
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Security Callout -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0;background-color:#0e1016;border-left:3px solid #e10600;border-radius:6px;">
+                <tr>
+                  <td style="padding:14px 16px;font-size:12px;line-height:1.6;color:#a5acbe;">
+                    보안을 위해 이 링크는 1회만 사용 가능하며 일정 시간이 지나면 자동 만료됩니다.<br />
+                    본인이 요청하지 않았다면 이 메일을 무시해 주세요. 기존 비밀번호는 변경되지 않습니다.
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:16px 0 0;font-size:12px;line-height:1.6;color:#8e95a8;">
+                버튼이 작동하지 않으면 아래 링크를 브라우저에 붙여 넣어 주세요:<br />
+                <a href="{{ .ConfirmationURL }}" style="color:#ff5b54;word-break:break-all;text-decoration:underline;">{{ .ConfirmationURL }}</a>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 28px;background-color:#101218;border-top:1px solid #232634;">
+              <p style="margin:0;font-size:11px;line-height:1.6;color:#72788a;">
+                F1 Community Account Security · Automated security email
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

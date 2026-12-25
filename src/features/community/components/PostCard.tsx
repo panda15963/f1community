@@ -1,13 +1,17 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { Card } from "@/components/common/Card";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
+import { hasSupabaseEnv } from "@/config/env";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
+import { useUiStore } from "@/stores/uiStore";
 import { togglePostLike } from "../services/postService";
 import type { Post } from "../types/post";
 
@@ -25,6 +29,8 @@ const CATEGORY_COLORS: Record<Post["category"], string> = {
 
 export function PostCard({ post, isHot }: PostCardProps) {
   const { t, dateLocale } = useI18n();
+  const { isAuthenticated } = useAuth();
+  const { openAuthModal } = useUiStore();
   const [liked, setLiked] = useState(false);
 
   const likeCount = post.likeCount + (liked ? 1 : 0);
@@ -75,6 +81,18 @@ export function PostCard({ post, isHot }: PostCardProps) {
           <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-f1-text-secondary">
             {post.content}
           </p>
+          {post.imageUrl ? (
+            <div className="mt-2.5 overflow-hidden rounded-lg border border-f1-border bg-f1-bg-alt">
+              <Image
+                src={post.imageUrl}
+                alt={post.title}
+                width={480}
+                height={240}
+                unoptimized
+                className="max-h-44 w-full object-cover"
+              />
+            </div>
+          ) : null}
         </Link>
 
         <div className="mt-3.5 flex flex-wrap items-center gap-4 font-mono text-xs text-f1-text-muted tabular-nums">
@@ -90,6 +108,10 @@ export function PostCard({ post, isHot }: PostCardProps) {
       <button
         type="button"
         onClick={() => {
+          if (hasSupabaseEnv() && !isAuthenticated) {
+            openAuthModal("login");
+            return;
+          }
           const prev = liked;
           setLiked(!prev);
           void togglePostLike(post.id, prev).then((res) => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
@@ -16,10 +17,37 @@ interface LiveRaceChatProps {
   roomId?: string;
 }
 
+const CHAT_SELECT_COLUMNS =
+  "id, room_id, author_id, author_name, author_team_id, content, created_at";
+const SEND_COOLDOWN_MS = 3_000;
+const MAX_VISIBLE_MESSAGES = 40;
+
+function isValidBroadcastMessage(
+  value: unknown,
+  expectedRoomId: string
+): value is LiveChatMessage {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.id === "string" &&
+    candidate.id.length > 0 &&
+    candidate.roomId === expectedRoomId &&
+    typeof candidate.authorName === "string" &&
+    candidate.authorName.length > 0 &&
+    candidate.authorName.length <= 80 &&
+    typeof candidate.content === "string" &&
+    candidate.content.trim().length > 0 &&
+    candidate.content.length <= 400 &&
+    typeof candidate.createdAt === "string" &&
+    candidate.createdAt.length > 0
+  );
+}
+
 export function LiveRaceChat({
   roomId = "global-race-weekend",
 }: LiveRaceChatProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const isKo = locale === "ko";
   const { user, isAuthenticated } = useAuth();
   const { favoriteTeamId } = useTeamFlair();
   const { openAuthModal } = useUiStore();
@@ -27,6 +55,27 @@ export function LiveRaceChat({
   const [messages, setMessages] = useState<LiveChatMessage[]>(SEED_LIVE_CHAT);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(0);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const cooldownUntilRef = useRef<number>(0);
+
+  const appendMessage = useCallback((incoming: LiveChatMessage) => {
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === incoming.id)) return prev;
+      return [...prev.slice(-(MAX_VISIBLE_MESSAGES - 1)), incoming];
+    });
+  }, []);
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      const remaining = Math.ceil((cooldownUntilRef.current - Date.now()) / 1000);
+      setCooldownSec(remaining > 0 ? remaining : 0);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [cooldownSec]);
 
   useEffect(() => {
     if (!hasSupabaseEnv()) return;
@@ -34,91 +83,116 @@ export function LiveRaceChat({
     let active = true;
     const supabase = createSupabaseBrowserClient();
 
-    supabase
-      .from("live_chat_messages")
-      .select("*")
-      .eq("room_id", roomId)
-      .order("created_at", { ascending: false })
-      .limit(30)
-      .then(({ data }) => {
-        if (!active || !data || data.length === 0) return;
-        const mapped: LiveChatMessage[] = data.reverse().map((row) => ({
-          id: row.id,
-          roomId: row.room_id,
-          authorId: row.author_id ?? undefined,
-          authorName: row.author_name,
-          authorTeamId: row.author_team_id ?? undefined,
-          content: row.content,
-          createdAt: row.created_at,
-        }));
-        setMessages(mapped);
-      });
+    const fetchRecentMessages = async () => {
+      const { data } = await supabase
+        .from("live_chat_messages")
+        .select(CHAT_SELECT_COLUMNS)
+        .eq("room_id", roomId)
+        .order("created_at", { ascending: false })
+        .limit(30);
 
-    const channel = supabase
-      .channel(`live-chat:${roomId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "live_chat_messages",
-          filter: `room_id=eq.${roomId}`,
-        },
-        (payload) => {
-          const row = payload.new as {
-            id: string;
-            room_id: string;
-            author_id: string | null;
-            author_name: string;
-            author_team_id: string | null;
-            content: string;
-            created_at: string;
-          };
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === row.id)) return prev;
-            return [
-              ...prev.slice(-39),
-              {
-                id: row.id,
-                roomId: row.room_id,
-                authorId: row.author_id ?? undefined,
-                authorName: row.author_name,
-                authorTeamId: row.author_team_id ?? undefined,
-                content: row.content,
-                createdAt: row.created_at,
-              },
-            ];
+      if (!active || !data || data.length === 0) return;
+      const mapped: LiveChatMessage[] = data.reverse().map((row) => ({
+        id: row.id,
+        roomId: row.room_id,
+        authorId: row.author_id ?? undefined,
+        authorName: row.author_name,
+        authorTeamId: row.author_team_id ?? undefined,
+        content: row.content,
+        createdAt: row.created_at,
+      }));
+      setMessages(mapped);
+    };
+
+    const detachChannel = () => {
+      if (channelRef.current) {
+        const current = channelRef.current;
+        channelRef.current = null;
+        void supabase.removeChannel(current);
+      }
+    };
+
+    const attachChannel = () => {
+      if (!active || channelRef.current) return;
+      // Use Realtime Broadcast instead of postgres_changes to avoid per-subscriber DB RLS fan-out
+      const channel = supabase
+        .channel(`live-chat:${roomId}`, {
+          config: { broadcast: { self: false } },
+        })
+        .on("broadcast", { event: "chat_message" }, ({ payload }) => {
+          if (!active || !isValidBroadcastMessage(payload, roomId)) return;
+          appendMessage({
+            id: payload.id,
+            roomId: payload.roomId,
+            authorId:
+              typeof payload.authorId === "string"
+                ? payload.authorId
+                : undefined,
+            authorName: payload.authorName,
+            authorTeamId:
+              typeof payload.authorTeamId === "string"
+                ? payload.authorTeamId
+                : undefined,
+            content: payload.content,
+            createdAt: payload.createdAt,
           });
-        }
-      )
-      .subscribe();
+        })
+        .subscribe();
+
+      channelRef.current = channel;
+    };
+
+    void fetchRecentMessages();
+    if (!document.hidden) {
+      attachChannel();
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        detachChannel();
+      } else {
+        attachChannel();
+        void fetchRecentMessages();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       active = false;
-      void supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      detachChannel();
     };
-  }, [roomId]);
+  }, [roomId, appendMessage]);
+
+  const startCooldown = () => {
+    cooldownUntilRef.current = Date.now() + SEND_COOLDOWN_MS;
+    setCooldownSec(Math.ceil(SEND_COOLDOWN_MS / 1000));
+  };
 
   const handleSend = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = draft.trim();
     if (!trimmed) return;
 
+    if (Date.now() < cooldownUntilRef.current) {
+      return;
+    }
+
+    setSendError(null);
     const activeFlair = user?.favoriteTeamId ?? favoriteTeamId;
 
     if (!hasSupabaseEnv()) {
-      setMessages((prev) => [
-        ...prev.slice(-39),
-        {
-          id: `local-${Date.now()}`,
-          roomId,
-          authorName: user?.nickname ?? "PaddockFan",
-          authorTeamId: activeFlair ?? undefined,
-          content: trimmed,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
+      appendMessage({
+        id: `local-${Date.now()}`,
+        roomId,
+        authorName: user?.nickname ?? "PaddockFan",
+        authorTeamId: activeFlair ?? undefined,
+        content: trimmed,
+        createdAt: new Date().toISOString(),
+      });
       setDraft("");
+      startCooldown();
       return;
     }
 
@@ -138,30 +212,43 @@ export function LiveRaceChat({
         author_team_id: activeFlair ?? null,
         content: trimmed,
       })
-      .select("*")
+      .select(CHAT_SELECT_COLUMNS)
       .single();
     setSending(false);
 
-    if (!error && data) {
-      setMessages((prev) =>
-        prev.some((m) => m.id === data.id)
-          ? prev
-          : [
-              ...prev.slice(-39),
-              {
-                id: data.id,
-                roomId: data.room_id,
-                authorId: data.author_id ?? undefined,
-                authorName: data.author_name,
-                authorTeamId: data.author_team_id ?? undefined,
-                content: data.content,
-                createdAt: data.created_at,
-              },
-            ]
+    if (error || !data) {
+      setSendError(
+        isKo
+          ? "메시지 전송에 실패했습니다. 잠시 후 다시 시도해 주세요."
+          : "Failed to send message. Please try again."
       );
-      setDraft("");
+      return;
+    }
+
+    const newMessage: LiveChatMessage = {
+      id: data.id,
+      roomId: data.room_id,
+      authorId: data.author_id ?? undefined,
+      authorName: data.author_name,
+      authorTeamId: data.author_team_id ?? undefined,
+      content: data.content,
+      createdAt: data.created_at,
+    };
+
+    appendMessage(newMessage);
+    setDraft("");
+    startCooldown();
+
+    if (channelRef.current) {
+      void channelRef.current.send({
+        type: "broadcast",
+        event: "chat_message",
+        payload: newMessage,
+      });
     }
   };
+
+  const isDisabled = sending || cooldownSec > 0;
 
   return (
     <Card variant="red" className="flex flex-col p-5">
@@ -225,10 +312,18 @@ export function LiveRaceChat({
           placeholder={t.liveChat.placeholder}
           className="min-w-0 flex-1 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
         />
-        <Button type="submit" size="sm" disabled={sending} className="uppercase">
-          {t.liveChat.send}
+        <Button
+          type="submit"
+          size="sm"
+          disabled={isDisabled}
+          className="min-w-[60px] uppercase tabular-nums"
+        >
+          {cooldownSec > 0 ? `${cooldownSec}s` : t.liveChat.send}
         </Button>
       </form>
+      {sendError ? (
+        <p className="mt-1.5 text-[11px] font-medium text-f1-red">{sendError}</p>
+      ) : null}
       <p className="mt-2 font-mono text-[10px] text-f1-text-muted">
         {t.liveChat.realtimeHint}
       </p>

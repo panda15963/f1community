@@ -12,6 +12,17 @@ export const env = {
   spotifyRedirectUri: process.env.SPOTIFY_REDIRECT_URI ?? "",
   tossClientKey: process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "",
   tossSecretKey: process.env.TOSS_SECRET_KEY ?? "",
+  paddleEnv:
+    process.env.NEXT_PUBLIC_PADDLE_ENV === "production"
+      ? ("production" as const)
+      : ("sandbox" as const),
+  paddleClientToken: process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? "",
+  paddleApiKey: process.env.PADDLE_API_KEY ?? "",
+  paddleWebhookSecret: process.env.PADDLE_WEBHOOK_SECRET ?? "",
+  paddlePriceProMonthly: process.env.PADDLE_PRICE_PRO_MONTHLY ?? "",
+  paddlePriceProYearly: process.env.PADDLE_PRICE_PRO_YEARLY ?? "",
+  paddlePriceVipMonthly: process.env.PADDLE_PRICE_VIP_MONTHLY ?? "",
+  paddlePriceVipYearly: process.env.PADDLE_PRICE_VIP_YEARLY ?? "",
   googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "",
   youtubeApiKey: process.env.YOUTUBE_API_KEY ?? "",
 } as const;
@@ -30,6 +41,17 @@ export function hasTossClientEnv(): boolean {
 
 export function hasTossServerEnv(): boolean {
   return Boolean(env.tossClientKey && env.tossSecretKey);
+}
+
+export function hasPaddleServerEnv(): boolean {
+  return Boolean(
+    env.paddleClientToken &&
+      env.paddleApiKey &&
+      (env.paddlePriceProMonthly ||
+        env.paddlePriceProYearly ||
+        env.paddlePriceVipMonthly ||
+        env.paddlePriceVipYearly)
+  );
 }
 
 export function hasYouTubeEnv(): boolean {

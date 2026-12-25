@@ -1,9 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/common/Card";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
+import { hasSupabaseEnv } from "@/config/env";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { ROUTES } from "@/lib/constants/routes";
 import {
   buildSpotifyEmbedUrl,
@@ -13,6 +16,11 @@ import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
 import { useTheme } from "@/stores/themeStore";
+import { useUiStore } from "@/stores/uiStore";
+import {
+  getMyBookmarkedPostIds,
+  togglePostBookmark,
+} from "../services/engagementService";
 import { incrementPostView, togglePostLike } from "../services/postService";
 import type { Comment, Post } from "../types/post";
 import { CommentList } from "./CommentList";
@@ -30,14 +38,25 @@ const CATEGORY_COLORS: Record<Post["category"], string> = {
 };
 
 export function PostDetailView({ post, initialComments }: PostDetailViewProps) {
-  const { t, dateLocale } = useI18n();
+  const { locale, t, dateLocale } = useI18n();
+  const isKo = locale === "ko";
   const { resolvedTheme } = useTheme();
+  const { isAuthenticated } = useAuth();
+  const { openAuthModal } = useUiStore();
   const [liked, setLiked] = useState(false);
+  const [bookmarked, setBookmarked] = useState(false);
   const likeCount = post.likeCount + (liked ? 1 : 0);
   const spotifyEmbeds = extractSpotifyEmbedsFromText(post.content);
 
   useEffect(() => {
     void incrementPostView(post.id);
+    let active = true;
+    void getMyBookmarkedPostIds().then((ids) => {
+      if (active) setBookmarked(ids.includes(post.id));
+    });
+    return () => {
+      active = false;
+    };
   }, [post.id]);
 
   return (
@@ -90,6 +109,34 @@ export function PostDetailView({ post, initialComments }: PostDetailViewProps) {
             <button
               type="button"
               onClick={() => {
+                if (hasSupabaseEnv() && !isAuthenticated) {
+                  openAuthModal("login");
+                  return;
+                }
+                const prev = bookmarked;
+                setBookmarked(!prev);
+                void togglePostBookmark(post.id, prev).then((res) => {
+                  if (res.data) setBookmarked(res.data.bookmarked);
+                });
+              }}
+              aria-pressed={bookmarked}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 font-mono text-xs font-bold transition-colors",
+                bookmarked
+                  ? "border-amber-500 bg-amber-500/12 text-amber-600 dark:text-amber-300"
+                  : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-amber-500 hover:text-f1-text"
+              )}
+            >
+              <span>{bookmarked ? "★" : "☆"}</span>
+              <span>{isKo ? (bookmarked ? "저장됨" : "북마크") : bookmarked ? "Saved" : "Save"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (hasSupabaseEnv() && !isAuthenticated) {
+                  openAuthModal("login");
+                  return;
+                }
                 const prev = liked;
                 setLiked(!prev);
                 void togglePostLike(post.id, prev).then((res) => {
@@ -109,6 +156,19 @@ export function PostDetailView({ post, initialComments }: PostDetailViewProps) {
             </button>
           </div>
         </div>
+
+        {post.imageUrl ? (
+          <div className="mt-6 overflow-hidden rounded-xl border border-f1-border bg-f1-bg-alt">
+            <Image
+              src={post.imageUrl}
+              alt={post.title}
+              width={960}
+              height={540}
+              unoptimized
+              className="max-h-[480px] w-full object-contain"
+            />
+          </div>
+        ) : null}
 
         <div className="mt-6 whitespace-pre-line text-sm leading-relaxed text-f1-text sm:text-base">
           {post.content}

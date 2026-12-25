@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { PlanBadge } from "@/components/common/PlanBadge";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { hasSupabaseEnv } from "@/config/env";
 import { updateUserProfile } from "@/features/auth/services/authService";
 import { uploadAvatarFile } from "@/features/auth/services/avatarService";
 import type { PredictionLeaderboardEntry } from "@/features/predictions/types/prediction";
@@ -24,6 +25,7 @@ import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
 import { AccountSecurityCard } from "./AccountSecurityCard";
+import { ProfileActivityCard } from "./ProfileActivityCard";
 import { BillingHistoryCard } from "@/features/payments/components/BillingHistoryCard";
 
 interface ProfileViewProps {
@@ -34,7 +36,7 @@ interface ProfileViewProps {
 export function ProfileView({ teams, leaderboard = [] }: ProfileViewProps) {
   const { locale, t } = useI18n();
   const isKo = locale === "ko";
-  const { user, isAuthenticated, setUser } = useAuth();
+  const { user, isAuthenticated, isLoading, setUser } = useAuth();
   const { openAuthModal } = useUiStore();
   const { favoriteTeamId, setFavoriteTeamId } = useTeamFlair();
 
@@ -108,6 +110,41 @@ export function ProfileView({ teams, leaderboard = [] }: ProfileViewProps) {
     setStatusMessage(t.profile.saved);
     setSaving(false);
   };
+
+  if (hasSupabaseEnv() && !isLoading && !isAuthenticated) {
+    return (
+      <div className="mx-auto max-w-md py-14 text-center">
+        <Card variant="red" className="space-y-4 p-8">
+          <div className="font-mono text-xs font-bold tracking-[0.2em] text-f1-red uppercase">
+            MEMBERS ONLY
+          </div>
+          <h1 className="font-display text-2xl font-black text-f1-text">
+            {isKo ? "로그인이 필요합니다" : "Sign In Required"}
+          </h1>
+          <p className="text-xs leading-relaxed text-f1-text-secondary">
+            {isKo
+              ? "마이페이지(프로필, 결제 내역, 북마크, 보안 설정)는 로그인한 회원만 이용할 수 있습니다."
+              : "My Paddock (profile, billing history, bookmarks, and security settings) is restricted to signed-in members."}
+          </p>
+          <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-center">
+            <Button
+              variant="primary"
+              onClick={() => openAuthModal("login")}
+              className="uppercase"
+            >
+              {t.auth.loginTab}
+            </Button>
+            <Link
+              href={ROUTES.home}
+              className="inline-flex h-10 items-center justify-center rounded-md border border-f1-border px-4 font-display text-xs font-bold text-f1-text uppercase hover:border-f1-red"
+            >
+              {isKo ? "홈으로" : "Back Home"}
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -385,6 +422,7 @@ export function ProfileView({ teams, leaderboard = [] }: ProfileViewProps) {
 
           {isAuthenticated && user ? (
             <>
+              <ProfileActivityCard />
               <BillingHistoryCard />
               <AccountSecurityCard user={user} onUserUpdated={setUser} />
             </>

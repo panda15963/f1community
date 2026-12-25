@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -15,6 +16,7 @@ import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
 import { validatePostInput } from "../schemas/postSchema";
+import { uploadPostImage } from "../services/engagementService";
 import { createPost } from "../services/postService";
 import type { Post } from "../types/post";
 import { PostCard } from "./PostCard";
@@ -54,8 +56,28 @@ export function PostList({ posts: initialPosts }: PostListProps) {
   const [draftCategory, setDraftCategory] = useState<PostCategory>("race");
   const [draftTitle, setDraftTitle] = useState("");
   const [draftContent, setDraftContent] = useState("");
+  const [draftImageUrl, setDraftImageUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [composerError, setComposerError] = useState<string | null>(null);
   const [isPosting, setIsPosting] = useState(false);
+
+  const handleImagePick = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setComposerError(null);
+    setUploadingImage(true);
+    const res = await uploadPostImage(file);
+    setUploadingImage(false);
+    if (res.error) {
+      setComposerError(res.error);
+      return;
+    }
+    if (res.data?.url) {
+      setDraftImageUrl(res.data.url);
+    }
+  };
 
   const filteredPosts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -106,6 +128,7 @@ export function PostList({ posts: initialPosts }: PostListProps) {
         title: draftTitle,
         content: draftContent,
         category: draftCategory,
+        imageUrl: draftImageUrl,
       },
       user?.favoriteTeamId ?? favoriteTeamId
     );
@@ -120,6 +143,7 @@ export function PostList({ posts: initialPosts }: PostListProps) {
       setPosts((prev) => [result.data!, ...prev]);
       setDraftTitle("");
       setDraftContent("");
+      setDraftImageUrl(null);
       setIsComposerOpen(false);
     }
   };
@@ -178,6 +202,45 @@ export function PostList({ posts: initialPosts }: PostListProps) {
               placeholder={t.community.description}
               className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
             />
+
+            {/* Optional Image Attachment */}
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(e) => void handleImagePick(e)}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={uploadingImage}
+                onClick={() => imageInputRef.current?.click()}
+              >
+                {uploadingImage ? "업로드 중..." : "📷 이미지 첨부 (최대 5MB)"}
+              </Button>
+              {draftImageUrl ? (
+                <div className="flex items-center gap-2">
+                  <Image
+                    src={draftImageUrl}
+                    alt="Attachment preview"
+                    width={48}
+                    height={36}
+                    unoptimized
+                    className="h-9 w-12 rounded border border-f1-border object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setDraftImageUrl(null)}
+                    className="cursor-pointer font-mono text-xs font-bold text-f1-red hover:underline"
+                  >
+                    ✕ 제거
+                  </button>
+                </div>
+              ) : null}
+            </div>
 
             {composerError ? (
               <p className="text-xs font-medium text-f1-red">{composerError}</p>

@@ -13,6 +13,7 @@ import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
 import { MobileNavigation, Navigation } from "./Navigation";
+import { NotificationBell } from "./NotificationBell";
 
 export function Header() {
   const { t } = useI18n();
@@ -97,6 +98,7 @@ export function Header() {
 
           {isAuthenticated && user ? (
             <div ref={accountMenuRef} className="relative flex items-center gap-2">
+              <NotificationBell />
               {user.role === "admin" ? (
                 <Link
                   href={ROUTES.admin}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/common/Button";
 import { EmptyState } from "@/components/common/EmptyState";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
@@ -19,6 +20,24 @@ interface CommentListProps {
   initialComments: Comment[];
 }
 
+function isValidBroadcastComment(
+  value: unknown,
+  expectedPostId: string
+): value is Comment {
+  if (!value || typeof value !== "object") return false;
+  const c = value as Record<string, unknown>;
+  return (
+    typeof c.id === "string" &&
+    c.id.length > 0 &&
+    c.postId === expectedPostId &&
+    typeof c.authorName === "string" &&
+    c.authorName.length > 0 &&
+    typeof c.content === "string" &&
+    c.content.trim().length > 0 &&
+    typeof c.createdAt === "string"
+  );
+}
+
 export function CommentList({ postId, initialComments }: CommentListProps) {
   const { t, dateLocale } = useI18n();
   const { user, isAuthenticated } = useAuth();
@@ -30,68 +49,68 @@ export function CommentList({ postId, initialComments }: CommentListProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Realtime subscription to Supabase comments table when configured
+  const channelRef = useRef<RealtimeChannel | null>(null);
+
+  // Realtime Broadcast subscription (zero PostgreSQL WAL / RLS fan-out overhead)
   useEffect(() => {
     if (!hasSupabaseEnv()) return;
 
+    let active = true;
     const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`comments:${postId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "comments",
-          filter: `post_id=eq.${postId}`,
-        },
-        (payload) => {
-          const row = payload.new as {
-            id: string;
-            post_id: string;
-            author_id: string | null;
-            author_name: string;
-            author_team_id: string | null;
-            content: string;
-            created_at: string;
-            updated_at: string;
-          };
-          setComments((prev) => {
-            if (prev.some((c) => c.id === row.id)) return prev;
-            return [
-              ...prev,
-              {
-                id: row.id,
-                postId: row.post_id,
-                authorId: row.author_id ?? "",
-                authorName: row.author_name,
-                authorTeamId: row.author_team_id ?? undefined,
-                content: row.content,
-                createdAt: row.created_at,
-                updatedAt: row.updated_at,
-              },
-            ];
-          });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "DELETE",
-          schema: "public",
-          table: "comments",
-          filter: `post_id=eq.${postId}`,
-        },
-        (payload) => {
-          const oldRow = payload.old as { id?: string };
-          if (!oldRow.id) return;
-          setComments((prev) => prev.filter((c) => c.id !== oldRow.id));
-        }
-      )
-      .subscribe();
+
+    const detachChannel = () => {
+      if (channelRef.current) {
+        const current = channelRef.current;
+        channelRef.current = null;
+        void supabase.removeChannel(current);
+      }
+    };
+
+    const attachChannel = () => {
+      if (!active || channelRef.current) return;
+      const channel = supabase
+        .channel(`comments:${postId}`, {
+          config: { broadcast: { self: false } },
+        })
+        .on("broadcast", { event: "comment_created" }, ({ payload }) => {
+          if (!active || !isValidBroadcastComment(payload, postId)) return;
+          setComments((prev) =>
+            prev.some((c) => c.id === payload.id) ? prev : [...prev, payload]
+          );
+        })
+        .on("broadcast", { event: "comment_deleted" }, ({ payload }) => {
+          const id =
+            payload &&
+            typeof payload === "object" &&
+            typeof (payload as { id?: unknown }).id === "string"
+              ? (payload as { id: string }).id
+              : null;
+          if (!active || !id) return;
+          setComments((prev) => prev.filter((c) => c.id !== id));
+        })
+        .subscribe();
+
+      channelRef.current = channel;
+    };
+
+    if (!document.hidden) {
+      attachChannel();
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        detachChannel();
+      } else {
+        attachChannel();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      void supabase.removeChannel(channel);
+      active = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      detachChannel();
     };
   }, [postId]);
 
@@ -121,12 +140,18 @@ export function CommentList({ postId, initialComments }: CommentListProps) {
     }
 
     if (result.data) {
+      const created = result.data;
       setComments((prev) =>
-        prev.some((c) => c.id === result.data!.id)
-          ? prev
-          : [...prev, result.data!]
+        prev.some((c) => c.id === created.id) ? prev : [...prev, created]
       );
       setDraft("");
+      if (channelRef.current) {
+        void channelRef.current.send({
+          type: "broadcast",
+          event: "comment_created",
+          payload: created,
+        });
+      }
     }
   };
 
@@ -134,6 +159,13 @@ export function CommentList({ postId, initialComments }: CommentListProps) {
     const result = await deleteComment(commentId);
     if (!result.error) {
       setComments((prev) => prev.filter((c) => c.id !== commentId));
+      if (channelRef.current) {
+        void channelRef.current.send({
+          type: "broadcast",
+          event: "comment_deleted",
+          payload: { id: commentId },
+        });
+      }
     }
   };
 

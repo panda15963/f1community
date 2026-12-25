@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -15,15 +15,18 @@ import type {
 } from "@/features/auth/types/auth";
 import {
   formatKrw,
+  formatUsdCents,
   getPlanCheckoutSpec,
   isPaidPlan,
 } from "@/features/payments/constants/plans";
+import { launchPaddleCheckout } from "@/lib/payments/paddleSdk";
 import {
   launchTossCheckout,
   type TossPaymentMethod,
 } from "@/lib/payments/tossSdk";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
+import { useTheme } from "@/stores/themeStore";
 import { useUiStore } from "@/stores/uiStore";
 
 interface PlanDefinition {
@@ -208,19 +211,27 @@ const FAQ_ITEMS = [
   {
     qEn: "Which payment methods are supported?",
     qKo: "어떤 결제 수단을 지원하나요?",
-    aEn: "Paid PRO and VIP passes are processed securely via Toss Payments, supporting Korean credit/debit cards, KakaoPay, TossPay, NaverPay, and bank transfer.",
-    aKo: "유료 PRO · VIP 멤버십은 토스페이먼츠를 통해 신용·체크카드, 카카오페이, 토스페이, 네이버페이, 계좌이체 결제를 안전하게 지원합니다.",
+    aEn: "South Korea users pay in KRW via Toss Payments (Korean cards, KakaoPay, TossPay, NaverPay, Bank Transfer). International users pay in USD via Paddle (Visa, Mastercard, Apple Pay, Google Pay, PayPal).",
+    aKo: "한국 사용자는 토스페이먼츠(KRW · 국내 카드, 카카오페이, 토스페이, 네이버페이, 계좌이체)로, 해외 사용자는 Paddle(USD · Visa/Mastercard, Apple Pay, Google Pay, PayPal)로 자동 분기 결제됩니다.",
   },
 ];
 
-export function PricingView() {
+interface PricingViewProps {
+  paddleReady?: boolean;
+}
+
+export function PricingView({ paddleReady = false }: PricingViewProps) {
   const router = useRouter();
   const { t, locale } = useI18n();
+  const { resolvedTheme } = useTheme();
   const { user, isAuthenticated, setUser } = useAuth();
   const { openAuthModal } = useUiStore();
 
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(
     user?.billingCycle ?? "yearly"
+  );
+  const [checkoutRegion, setCheckoutRegion] = useState<"kr" | "global">(
+    locale === "ko" ? "kr" : "global"
   );
   const [pendingPlan, setPendingPlan] = useState<PlanDefinition | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<TossPaymentMethod>("CARD");
@@ -231,10 +242,27 @@ export function PricingView() {
   } | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
+  // Sync default payment gateway to verified IP region (/api/geo): Korea -> Toss (KRW), Overseas -> Lemon Squeezy (USD)
+  useEffect(() => {
+    let active = true;
+    fetch("/api/geo", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { isKorea?: boolean } | null) => {
+        if (!active || !data || typeof data.isKorea !== "boolean") return;
+        setCheckoutRegion(data.isKorea ? "kr" : "global");
+      })
+      .catch(() => {
+        // Keep locale-based default
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const currentPlanId: MembershipPlanId = user?.plan ?? "free";
 
   const formatPrice = (plan: PlanDefinition) => {
-    if (locale === "ko") {
+    if (checkoutRegion === "kr") {
       const amount =
         billingCycle === "yearly" ? plan.priceKrwYearly : plan.priceKrwMonthly;
       return `₩${amount.toLocaleString("ko-KR")}`;
@@ -267,8 +295,70 @@ export function PricingView() {
       return;
     }
 
-    // Paid PRO / VIP plans go through Toss Payments Checkout when Toss keys are configured
-    if (isPaidPlan(pendingPlan.id) && tossReady) {
+    // Paid PRO / VIP plans: Korea -> Toss Payments (KRW), Global -> Paddle Billing (USD)
+    if (isPaidPlan(pendingPlan.id) && checkoutRegion === "global" && paddleReady) {
+      try {
+        const res = await fetch("/api/payments/paddle/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            plan: pendingPlan.id,
+            billingCycle,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          transactionId?: string;
+          orderId?: string;
+          clientToken?: string;
+          environment?: "sandbox" | "production";
+          customerEmail?: string;
+          error?: string;
+        };
+        if (
+          !res.ok ||
+          !data.transactionId ||
+          !data.orderId ||
+          !data.clientToken
+        ) {
+          setSubmitting(false);
+          setFeedback({
+            type: "error",
+            text:
+              data.error ??
+              (locale === "ko"
+                ? "글로벌 결제창 생성에 실패했습니다."
+                : "Failed to start Paddle checkout."),
+          });
+          return;
+        }
+
+        const origin = window.location.origin;
+        await launchPaddleCheckout({
+          environment: data.environment ?? "sandbox",
+          clientToken: data.clientToken,
+          transactionId: data.transactionId,
+          customerEmail: data.customerEmail,
+          successUrl: `${origin}/pricing/success?provider=paddle&orderId=${encodeURIComponent(data.orderId)}`,
+          theme: resolvedTheme,
+          locale,
+        });
+        setPendingPlan(null);
+        setSubmitting(false);
+        return;
+      } catch (err) {
+        setSubmitting(false);
+        setFeedback({
+          type: "error",
+          text:
+            err instanceof Error
+              ? err.message
+              : "Could not open Paddle global checkout.",
+        });
+        return;
+      }
+    }
+
+    if (isPaidPlan(pendingPlan.id) && checkoutRegion === "kr" && tossReady) {
       try {
         const prepareRes = await fetch("/api/payments/toss/prepare", {
           method: "POST",
@@ -667,9 +757,14 @@ export function PricingView() {
                 <div className="text-right font-mono">
                   <div className="text-base font-black text-f1-text">
                     {isPaidPlan(pendingPlan.id)
-                      ? formatKrw(
-                          getPlanCheckoutSpec(pendingPlan.id, billingCycle).amount
-                        )
+                      ? checkoutRegion === "kr"
+                        ? formatKrw(
+                            getPlanCheckoutSpec(pendingPlan.id, billingCycle).amount
+                          )
+                        : formatUsdCents(
+                            getPlanCheckoutSpec(pendingPlan.id, billingCycle)
+                              .amountUsdCents
+                          )
                       : formatPrice(pendingPlan)}
                   </div>
                   <div className="text-[10px] text-f1-text-muted">
@@ -689,48 +784,108 @@ export function PricingView() {
               </div>
 
               {isPaidPlan(pendingPlan.id) ? (
-                <div className="space-y-2">
-                  <p className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
-                    {locale === "ko" ? "토스페이먼츠 결제 수단" : "Toss Payment Method"}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(
-                      [
-                        {
-                          id: "CARD",
-                          label:
-                            locale === "ko"
-                              ? "카드 · 간편결제"
-                              : "Card / EasyPay",
-                        },
-                        {
-                          id: "TRANSFER",
-                          label: locale === "ko" ? "계좌이체" : "Bank Transfer",
-                        },
-                      ] as const
-                    ).map((opt) => (
+                <div className="space-y-3">
+                  {/* Region / Currency Gateway Switcher (auto-detected via /api/geo) */}
+                  <div className="space-y-1.5">
+                    <p className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                      {locale === "ko" ? "결제 지역 / 통화" : "Payment Region & Currency"}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
                       <button
-                        key={opt.id}
                         type="button"
-                        onClick={() => setPaymentMethod(opt.id)}
+                        onClick={() => setCheckoutRegion("kr")}
                         className={cn(
                           "cursor-pointer rounded-md border px-3 py-2 font-display text-xs font-bold transition-colors",
-                          paymentMethod === opt.id
+                          checkoutRegion === "kr"
                             ? "border-f1-red bg-f1-red/10 text-f1-red"
                             : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:text-f1-text"
                         )}
                       >
-                        {opt.label}
+                        🇰🇷 한국 (KRW · 토스)
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutRegion("global")}
+                        className={cn(
+                          "cursor-pointer rounded-md border px-3 py-2 font-display text-xs font-bold transition-colors",
+                          checkoutRegion === "global"
+                            ? "border-f1-red bg-f1-red/10 text-f1-red"
+                            : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:text-f1-text"
+                        )}
+                      >
+                        🌍 Global (USD)
+                      </button>
+                    </div>
                   </div>
-                  {!tossReady ? (
-                    <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
-                      {locale === "ko"
-                        ? ".env.local에 NEXT_PUBLIC_TOSS_CLIENT_KEY와 TOSS_SECRET_KEY를 추가하면 실제 토스페이먼츠 결제창이 열립니다. 현재는 체험 모드로 플랜만 전환됩니다."
-                        : "Add NEXT_PUBLIC_TOSS_CLIENT_KEY and TOSS_SECRET_KEY in .env.local to launch Toss Payments checkout. Running in preview switch mode."}
-                    </p>
-                  ) : null}
+
+                  {checkoutRegion === "kr" ? (
+                    <div className="space-y-2">
+                      <p className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                        {locale === "ko"
+                          ? "토스페이먼츠 결제 수단"
+                          : "Toss Payment Method"}
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(
+                          [
+                            {
+                              id: "CARD",
+                              label:
+                                locale === "ko"
+                                  ? "카드 · 간편결제"
+                                  : "Card / EasyPay",
+                            },
+                            {
+                              id: "TRANSFER",
+                              label:
+                                locale === "ko" ? "계좌이체" : "Bank Transfer",
+                            },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setPaymentMethod(opt.id)}
+                            className={cn(
+                              "cursor-pointer rounded-md border px-3 py-2 font-display text-xs font-bold transition-colors",
+                              paymentMethod === opt.id
+                                ? "border-f1-red bg-f1-red/10 text-f1-red"
+                                : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:text-f1-text"
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {!tossReady ? (
+                        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                          {locale === "ko"
+                            ? ".env.local에 NEXT_PUBLIC_TOSS_CLIENT_KEY와 TOSS_SECRET_KEY를 추가하면 실제 토스페이먼츠 결제창이 열립니다. 현재는 체험 모드로 플랜만 전환됩니다."
+                            : "Add NEXT_PUBLIC_TOSS_CLIENT_KEY and TOSS_SECRET_KEY in .env.local to launch Toss Payments checkout. Running in preview switch mode."}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2.5 text-[11px] leading-relaxed text-f1-text-secondary">
+                        <div className="font-display font-bold text-f1-text">
+                          Paddle Global Checkout (USD)
+                        </div>
+                        <p className="mt-0.5">
+                          {locale === "ko"
+                            ? "해외 Visa/Mastercard · Apple Pay · Google Pay · PayPal 및 글로벌 부가세(VAT) 자동 처리 지원"
+                            : "Supports Visa/Mastercard, Apple Pay, Google Pay, PayPal & automatic global VAT."}
+                        </p>
+                      </div>
+                      {!paddleReady ? (
+                        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                          {locale === "ko"
+                            ? "NEXT_PUBLIC_PADDLE_CLIENT_TOKEN, PADDLE_API_KEY 및 Price ID를 설정하면 실제 글로벌 결제창이 열립니다. 현재는 체험 모드로 플랜만 전환됩니다."
+                            : "Add NEXT_PUBLIC_PADDLE_CLIENT_TOKEN, PADDLE_API_KEY & Price IDs to launch Paddle checkout. Running in preview switch mode."}
+                        </p>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-xs leading-relaxed text-f1-text-secondary">
@@ -750,11 +905,19 @@ export function PricingView() {
                 >
                   {submitting
                     ? t.pricing.updating
-                    : isPaidPlan(pendingPlan.id) && tossReady
+                    : isPaidPlan(pendingPlan.id) &&
+                        checkoutRegion === "kr" &&
+                        tossReady
                       ? locale === "ko"
                         ? "토스페이먼츠로 결제하기"
                         : "Pay with Toss Payments"
-                      : t.pricing.confirmButton}
+                      : isPaidPlan(pendingPlan.id) &&
+                          checkoutRegion === "global" &&
+                          paddleReady
+                        ? locale === "ko"
+                          ? "글로벌 결제하기 (Paddle · USD)"
+                          : "Pay with Paddle (Card / PayPal)"
+                        : t.pricing.confirmButton}
                 </Button>
                 <Button
                   variant="secondary"

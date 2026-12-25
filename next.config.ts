@@ -4,17 +4,18 @@ const isProd = process.env.NODE_ENV === "production";
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  // Next.js hydration, theme init script, Spotify Web Playback SDK, Toss Payments SDK, Google Maps JS API
-  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} https://sdk.scdn.co https://js.tosspayments.com https://*.tosspayments.com https://maps.googleapis.com`,
+  // Next.js hydration, theme init script, Spotify Web Playback SDK, Toss Payments SDK, Paddle.js, Google Maps JS API
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} https://sdk.scdn.co https://js.tosspayments.com https://*.tosspayments.com https://cdn.paddle.com https://maps.googleapis.com https://maps.gstatic.com`,
+  "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https:",
   // Audio streams for global radio proxy/direct + Spotify SDK + OpenF1 team radio
   "media-src 'self' blob: https: http:",
-  // APIs & WebSockets: Supabase, Spotify (incl. Web Playback SDK), Toss Payments, Google Maps, OpenF1, Jolpica
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://*.tosspayments.com https://maps.googleapis.com https://maps.gstatic.com https://api.openf1.org https://api.jolpi.ca",
-  // Embedded players & maps: Spotify IFrame, YouTube official F1 embeds, Google Maps, Toss Payments checkout
-  "frame-src 'self' https://open.spotify.com https://www.youtube.com https://www.youtube-nocookie.com https://maps.google.com https://www.google.com https://*.tosspayments.com",
+  // APIs & WebSockets: Supabase, Spotify (incl. Web Playback SDK), Toss Payments, Paddle Billing, Google Maps, OpenF1, Jolpica
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://*.tosspayments.com https://*.paddle.com https://maps.googleapis.com https://maps.gstatic.com https://api.openf1.org https://api.jolpi.ca",
+  // Embedded players & maps: Spotify IFrame, YouTube official F1 embeds, Google Maps, Toss Payments & Paddle checkout
+  "frame-src 'self' https://open.spotify.com https://www.youtube.com https://www.youtube-nocookie.com https://maps.google.com https://www.google.com https://*.tosspayments.com https://*.paddle.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self' https://accounts.spotify.com https://*.supabase.co https://*.tosspayments.com",

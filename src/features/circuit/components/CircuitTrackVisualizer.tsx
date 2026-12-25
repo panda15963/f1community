@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CircuitTelemetryResponse } from "@/app/api/f1/circuit-telemetry/route";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
@@ -86,6 +86,75 @@ function formatLapTime(seconds?: number): string {
   return `${m}:${s}`;
 }
 
+function CheckeredStartStrip({
+  x,
+  y,
+  angleDeg,
+}: {
+  x: number;
+  y: number;
+  angleDeg: number;
+}) {
+  return (
+    <g transform={`translate(${x}, ${y}) rotate(${angleDeg})`}>
+      <rect
+        x="-3"
+        y="-7.5"
+        width="6"
+        height="15"
+        rx="1"
+        fill="#0B0B10"
+        stroke="#FFFFFF"
+        strokeWidth="1"
+      />
+      <rect x="-2.2" y="-6.7" width="2.2" height="2.7" fill="#FFFFFF" />
+      <rect x="0" y="-4" width="2.2" height="2.7" fill="#FFFFFF" />
+      <rect x="-2.2" y="-1.3" width="2.2" height="2.6" fill="#FFFFFF" />
+      <rect x="0" y="1.3" width="2.2" height="2.7" fill="#FFFFFF" />
+      <rect x="-2.2" y="4" width="2.2" height="2.7" fill="#FFFFFF" />
+    </g>
+  );
+}
+
+function FlowingTrackArrows({
+  path,
+  active,
+  size = "md",
+}: {
+  path: string;
+  active: boolean;
+  size?: "md" | "lg";
+}) {
+  if (!active || !path) return null;
+  const arrowPath =
+    size === "lg"
+      ? "M-4.8 -3.6 L5.2 0 L-4.8 3.6 L-2.1 0 Z"
+      : "M-4.6 -3.5 L5 0 L-4.6 3.5 L-2 0 Z";
+
+  return (
+    <>
+      {[0, 1, 2].map((idx) => (
+        <g key={idx}>
+          <path
+            d={arrowPath}
+            fill="#FFFFFF"
+            stroke="#0B0B10"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          <animateMotion
+            dur="9s"
+            begin={`${-(idx * 3)}s`}
+            repeatCount="indefinite"
+            rotate="auto"
+            path={path}
+          />
+        </g>
+      ))}
+    </>
+  );
+}
+
 export function CircuitTrackVisualizer({
   circuitId,
   mode,
@@ -103,6 +172,39 @@ export function CircuitTrackVisualizer({
     () => telemetryCache.get(circuitId) ?? null
   );
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [isVisible, setIsVisible] = useState(true);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  // Pause SVG SMIL animations when scrolled offscreen or when user prefers reduced motion
+  useEffect(() => {
+    if (!animateCar) return;
+
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const syncMotion = () => setPrefersReducedMotion(Boolean(mq?.matches));
+    syncMotion();
+    mq?.addEventListener?.("change", syncMotion);
+
+    const el = containerRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) setIsVisible(entry.isIntersecting);
+        },
+        { rootMargin: "120px" }
+      );
+      observer.observe(el);
+    }
+
+    return () => {
+      mq?.removeEventListener?.("change", syncMotion);
+      observer?.disconnect();
+    };
+  }, [animateCar]);
+
+  const shouldAnimate = animateCar && isVisible && !prefersReducedMotion;
 
   useEffect(() => {
     if (mode !== "openf1") return;
@@ -149,6 +251,7 @@ export function CircuitTrackVisualizer({
   if (mode === "isometric") {
     return (
       <div
+        ref={containerRef}
         className={cn(
           "relative flex flex-col justify-between overflow-hidden rounded-lg border border-f1-border p-3 text-white",
           biome.bgClass,
@@ -264,46 +367,17 @@ export function CircuitTrackVisualizer({
               />
 
               {/* 3D Checkered Start/Finish Gantry Strip */}
-              <g
-                transform={`translate(${spec.startX}, ${spec.startY}) rotate(${spec.angleDeg})`}
-              >
-                <rect
-                  x="-3"
-                  y="-7.5"
-                  width="6"
-                  height="15"
-                  rx="1"
-                  fill="#0B0B10"
-                  stroke="#FFFFFF"
-                  strokeWidth="1"
-                />
-                <rect x="-2.2" y="-6.7" width="2.2" height="2.7" fill="#FFFFFF" />
-                <rect x="0" y="-4" width="2.2" height="2.7" fill="#FFFFFF" />
-                <rect x="-2.2" y="-1.3" width="2.2" height="2.6" fill="#FFFFFF" />
-                <rect x="0" y="1.3" width="2.2" height="2.7" fill="#FFFFFF" />
-                <rect x="-2.2" y="4" width="2.2" height="2.7" fill="#FFFFFF" />
-              </g>
+              <CheckeredStartStrip
+                x={spec.startX}
+                y={spec.startY}
+                angleDeg={spec.angleDeg}
+              />
 
-              {animateCar
-                ? [0, 1, 2].map((idx) => (
-                    <g key={idx}>
-                      <path
-                        d="M-4.8 -3.6 L5.2 0 L-4.8 3.6 L-2.1 0 Z"
-                        fill="#FFFFFF"
-                        stroke="#0B0B10"
-                        strokeWidth="1.3"
-                        strokeLinejoin="round"
-                      />
-                      <animateMotion
-                        dur="9s"
-                        begin={`${-(idx * 3)}s`}
-                        repeatCount="indefinite"
-                        rotate="auto"
-                        path={spec.d}
-                      />
-                    </g>
-                  ))
-                : null}
+              <FlowingTrackArrows
+                path={spec.d}
+                active={shouldAnimate}
+                size="lg"
+              />
             </svg>
           </div>
         </div>
@@ -324,6 +398,7 @@ export function CircuitTrackVisualizer({
 
     return (
       <div
+        ref={containerRef}
         className={cn(
           "f1-telemetry-grid relative flex flex-col justify-between overflow-hidden rounded-lg border border-f1-border bg-f1-bg-alt p-3",
           heightCls,
@@ -399,26 +474,10 @@ export function CircuitTrackVisualizer({
                     strokeWidth="1.6"
                   />
                 ) : null}
-                {animateCar && activeData.svgPath
-                  ? [0, 1, 2].map((idx) => (
-                      <g key={idx}>
-                        <path
-                          d="M-4.6 -3.5 L5 0 L-4.6 3.5 L-2 0 Z"
-                          fill="#FFFFFF"
-                          stroke="#0B0B10"
-                          strokeWidth="1.3"
-                          strokeLinejoin="round"
-                        />
-                        <animateMotion
-                          dur="9s"
-                          begin={`${-(idx * 3)}s`}
-                          repeatCount="indefinite"
-                          rotate="auto"
-                          path={activeData.svgPath}
-                        />
-                      </g>
-                    ))
-                  : null}
+                <FlowingTrackArrows
+                  path={activeData.svgPath ?? ""}
+                  active={shouldAnimate}
+                />
               </>
             ) : (
               <>
@@ -438,6 +497,12 @@ export function CircuitTrackVisualizer({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
+                <CheckeredStartStrip
+                  x={spec.startX}
+                  y={spec.startY}
+                  angleDeg={spec.angleDeg}
+                />
+                <FlowingTrackArrows path={spec.d} active={shouldAnimate} />
               </>
             )}
           </svg>
@@ -472,6 +537,7 @@ export function CircuitTrackVisualizer({
   // ---------------------------------------------------------------------------
   return (
     <div
+      ref={containerRef}
       className={cn(
         "f1-telemetry-grid relative flex flex-col justify-between overflow-hidden rounded-lg border border-f1-border bg-f1-bg-alt p-3",
         heightCls,
@@ -549,47 +615,14 @@ export function CircuitTrackVisualizer({
           />
 
           {/* Checkered Flag Pattern Start/Finish Strip */}
-          <g
-            transform={`translate(${spec.startX}, ${spec.startY}) rotate(${spec.angleDeg})`}
-          >
-            <rect
-              x="-3"
-              y="-7.5"
-              width="6"
-              height="15"
-              rx="1"
-              fill="#0B0B10"
-              stroke="#FFFFFF"
-              strokeWidth="1"
-            />
-            <rect x="-2.2" y="-6.7" width="2.2" height="2.7" fill="#FFFFFF" />
-            <rect x="0" y="-4" width="2.2" height="2.7" fill="#FFFFFF" />
-            <rect x="-2.2" y="-1.3" width="2.2" height="2.6" fill="#FFFFFF" />
-            <rect x="0" y="1.3" width="2.2" height="2.7" fill="#FFFFFF" />
-            <rect x="-2.2" y="4" width="2.2" height="2.7" fill="#FFFFFF" />
-          </g>
+          <CheckeredStartStrip
+            x={spec.startX}
+            y={spec.startY}
+            angleDeg={spec.angleDeg}
+          />
 
-          {/* Flowing Directional Arrows on active/selected circuit */}
-          {animateCar
-            ? [0, 1, 2].map((idx) => (
-                <g key={idx}>
-                  <path
-                    d="M-4.6 -3.5 L5 0 L-4.6 3.5 L-2 0 Z"
-                    fill="#FFFFFF"
-                    stroke="#0B0B10"
-                    strokeWidth="1.3"
-                    strokeLinejoin="round"
-                  />
-                  <animateMotion
-                    dur="9s"
-                    begin={`${-(idx * 3)}s`}
-                    repeatCount="indefinite"
-                    rotate="auto"
-                    path={spec.d}
-                  />
-                </g>
-              ))
-            : null}
+          {/* Flowing Directional Arrows */}
+          <FlowingTrackArrows path={spec.d} active={shouldAnimate} />
         </svg>
       </div>
 

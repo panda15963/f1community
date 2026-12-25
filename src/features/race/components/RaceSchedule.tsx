@@ -32,6 +32,7 @@ import type { SeasonCalendarBundle } from "../services/raceArchiveService";
 import type { Race } from "../types/race";
 import { RaceCalendarView } from "./RaceCalendarView";
 import { RaceCard } from "./RaceCard";
+import { SeasonRouteMap } from "./SeasonRouteMap";
 
 interface RaceScheduleProps {
   upcomingSeasonRaces: Race[];
@@ -39,7 +40,7 @@ interface RaceScheduleProps {
 }
 
 type RaceFilter = "all" | "upcoming" | "completed";
-type ScheduleViewMode = "calendar" | "list" | "archive";
+type ScheduleViewMode = "calendar" | "list" | "route" | "archive";
 
 const MAX_ROUNDS_BAR = 24;
 
@@ -487,6 +488,35 @@ export function RaceSchedule({
           <button
             type="button"
             role="tab"
+            aria-selected={viewMode === "route"}
+            onClick={() => setViewMode("route")}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 transition-colors",
+              viewMode === "route"
+                ? "bg-f1-red text-white"
+                : "text-f1-text-secondary hover:text-f1-text"
+            )}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="6" cy="19" r="3" />
+              <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+              <circle cx="18" cy="5" r="3" />
+            </svg>
+            {isKo ? "구글 지도 투어 (1→최종전)" : "Tour Route Map"}
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={viewMode === "archive"}
             onClick={() => setViewMode("archive")}
             className={cn(
@@ -822,6 +852,20 @@ export function RaceSchedule({
                 {selectedSeason} {t.races.loadingSeasonCalendar}
               </p>
             </Card>
+          ) : viewMode === "route" ? (
+            races.length === 0 ? (
+              <EmptyState
+                title={t.races.emptyTitle}
+                description={t.races.emptyDesc}
+              />
+            ) : (
+              <SeasonRouteMap
+                key={selectedSeason}
+                season={selectedSeason}
+                races={races}
+                isLoading={isLoadingSeason}
+              />
+            )
           ) : viewMode === "calendar" ? (
             races.length === 0 ? (
               <EmptyState

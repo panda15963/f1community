@@ -41,6 +41,7 @@ interface GoogleMarkerInstance {
 
 interface GooglePolylineInstance {
   setMap: (map: GoogleMapInstance | null) => void;
+  set: (key: string, value: unknown) => void;
 }
 
 interface GoogleMapsNamespace {
@@ -267,6 +268,7 @@ export function InteractiveCircuitMap({
   );
   const [showTrackLine, setShowTrackLine] = useState(true);
   const [embedResetTick, setEmbedResetTick] = useState(0);
+  const [googleFitTick, setGoogleFitTick] = useState(0);
 
   const geoPoly = useMemo(
     () => getCircuitGeoPolyline(activeCircuit.id),
@@ -347,6 +349,8 @@ export function InteractiveCircuitMap({
     startMarkerRef.current?.setMap(null);
     startMarkerRef.current = null;
 
+    let rafId: number | null = null;
+
     if (geoPoly && geoPoly.coords.length >= 3) {
       const path = [
         ...geoPoly.coords.map(([lat, lng]) => ({ lat, lng })),
@@ -363,6 +367,21 @@ export function InteractiveCircuitMap({
           zIndex: 10,
           map,
         });
+        const arrowIcon = {
+          // Google Maps SymbolPath.FORWARD_CLOSED_ARROW === 1
+          path: 1,
+          scale: 3.1,
+          fillColor: "#FFFFFF",
+          fillOpacity: 1,
+          strokeColor: "#0B0B10",
+          strokeWeight: 1.5,
+        };
+        const buildArrowIcons = (shiftPct: number) =>
+          [0, 20, 40, 60, 80].map((base) => ({
+            icon: arrowIcon,
+            offset: `${((base + shiftPct) % 100).toFixed(2)}%`,
+          }));
+
         const racingLine = new gmaps.Polyline({
           path,
           geodesic: true,
@@ -370,24 +389,28 @@ export function InteractiveCircuitMap({
           strokeOpacity: 1,
           strokeWeight: 4,
           zIndex: 11,
-          icons: [
-            {
-              icon: {
-                // Google Maps SymbolPath.FORWARD_CLOSED_ARROW === 1
-                path: 1,
-                scale: 3,
-                fillColor: "#FFFFFF",
-                fillOpacity: 1,
-                strokeColor: "#0B0B10",
-                strokeWeight: 1.5,
-              },
-              offset: "8%",
-              repeat: "20%",
-            },
-          ],
+          icons: buildArrowIcons(0),
           map,
         });
         polylinesRef.current = [casing, racingLine];
+
+        // Smoothly glide the 5 geo-locked directional arrows along the Google Maps polyline
+        const reducedMotion = window.matchMedia?.(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        if (!reducedMotion) {
+          const lapDurationMs = 12_000;
+          let lastFrameTs = 0;
+          const step = (ts: number) => {
+            if (ts - lastFrameTs >= 33) {
+              lastFrameTs = ts;
+              const pct = ((ts % lapDurationMs) / lapDurationMs) * 100;
+              racingLine.set("icons", buildArrowIcons(pct));
+            }
+            rafId = window.requestAnimationFrame(step);
+          };
+          rafId = window.requestAnimationFrame(step);
+        }
 
         // Distinct Checkered Start/Finish Strip (instead of a map pin)
         const angle = embedOverlay?.startAngleDeg ?? 0;
@@ -418,7 +441,11 @@ export function InteractiveCircuitMap({
       });
       map.setZoom(15);
     }
-  }, [engine, activeCircuit, geoPoly, embedOverlay, showTrackLine]);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [engine, activeCircuit, geoPoly, embedOverlay, showTrackLine, googleFitTick]);
 
   if (!apiKey || engine === "embed") {
     const centerLat = geoPoly?.centerLat ?? activeCircuit.latitude;
@@ -557,7 +584,7 @@ export function InteractiveCircuitMap({
         className="h-full min-h-[360px] w-full sm:min-h-[440px]"
       />
       {geoPoly ? (
-        <div className="absolute top-3 right-14 z-20">
+        <div className="absolute top-3 right-14 z-20 flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setShowTrackLine((prev) => !prev)}
@@ -575,6 +602,14 @@ export function InteractiveCircuitMap({
               : isKo
                 ? "트랙 선 OFF"
                 : "Track Line OFF"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setGoogleFitTick((n) => n + 1)}
+            title={isKo ? "서킷 전체 보기" : "Fit full circuit"}
+            className="cursor-pointer rounded-md border border-f1-border bg-f1-surface/95 px-2.5 py-1.5 font-mono text-[11px] font-bold text-f1-text shadow-md transition-colors hover:border-f1-red hover:text-f1-red"
+          >
+            {isKo ? "재정렬 ↻" : "Fit ↻"}
           </button>
         </div>
       ) : null}

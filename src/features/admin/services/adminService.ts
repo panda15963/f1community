@@ -181,7 +181,7 @@ export async function getAdminConsoleBundle(
       )
       .order("created_at", { ascending: false })
       .limit(100),
-    supabase.from("posts").select("*", { count: "exact", head: true }),
+    supabase.from("posts").select("id", { count: "exact", head: true }),
     supabase
       .from("comments")
       .select("id, post_id, author_name, content, created_at")
@@ -201,20 +201,24 @@ export async function getAdminConsoleBundle(
       .limit(200),
     supabase
       .from("payment_orders")
-      .select("*")
+      .select(
+        "id, order_id, user_id, user_email, user_nickname, plan, billing_cycle, order_name, amount, currency, status, payment_key, method, receipt_url, cancel_reason, approved_at, canceled_at, expires_at, created_at"
+      )
       .order("created_at", { ascending: false })
-      .limit(80),
+      .limit(50),
     supabase
       .from("audit_logs")
-      .select("*")
+      .select(
+        "id, category, level, action, actor_id, actor_email, target_id, summary, metadata, created_at"
+      )
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(30),
     supabase
       .from("push_subscriptions")
-      .select("*", { count: "exact", head: true }),
-    supabase.from("races").select("*", { count: "exact", head: true }),
-    supabase.from("drivers").select("*", { count: "exact", head: true }),
-    supabase.from("teams").select("*", { count: "exact", head: true }),
+      .select("id", { count: "exact", head: true }),
+    supabase.from("races").select("id", { count: "exact", head: true }),
+    supabase.from("drivers").select("id", { count: "exact", head: true }),
+    supabase.from("teams").select("id", { count: "exact", head: true }),
   ]);
 
   const members: AdminMemberRow[] = (profilesRes.data ?? []).map((row) => ({

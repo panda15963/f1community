@@ -21,10 +21,25 @@ import type { Database } from "@/types/database";
 export { COUNTRY_COOKIE_NAME, GEO_SIGNED_COOKIE_NAME };
 
 const GEO_COOKIE_MAX_AGE = 60 * 60 * 6; // 6 hours
+const AUTH_REQUIRED_PREFIXES = [
+  "/profile",
+  "/pricing/success",
+  "/pricing/fail",
+];
+
+const GUEST_ONLY_PATHS = new Set([
+  "/login",
+  "/signup",
+  "/forgot-password",
+]);
+
 const CACHEABLE_PUBLIC_API_PREFIXES = [
   "/api/f1/races",
   "/api/f1/standings",
   "/api/f1/videos",
+  "/api/f1/circuit-telemetry",
+  "/api/f1/race-telemetry",
+  "/api/f1/team-radio",
   "/api/radio/countries",
   "/api/radio/stations",
 ];
@@ -194,6 +209,39 @@ export async function proxy(request: NextRequest) {
       );
     }
     return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  // Require login for member-only pages (/profile, /pricing/success, /pricing/fail)
+  const requiresAuth = AUTH_REQUIRED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+  if (requiresAuth && !user) {
+    const loginUrl = new URL("/login", request.url);
+    const nextPath = sanitizeRelativeRedirect(
+      `${pathname}${request.nextUrl.search}`,
+      request.url,
+      "/"
+    );
+    loginUrl.searchParams.set("next", nextPath);
+    const redirectRes = NextResponse.redirect(loginUrl, { status: 302 });
+    redirectRes.headers.set("Cache-Control", "no-store");
+    await attachGeoCookies(request, redirectRes, geo);
+    return redirectRes;
+  }
+
+  // Redirect already-authenticated users away from guest-only auth pages
+  if (user && GUEST_ONLY_PATHS.has(pathname)) {
+    const nextTarget = sanitizeRelativeRedirect(
+      searchParams.get("next"),
+      request.url,
+      "/"
+    );
+    const redirectRes = NextResponse.redirect(new URL(nextTarget, request.url), {
+      status: 302,
+    });
+    redirectRes.headers.set("Cache-Control", "no-store");
+    await attachGeoCookies(request, redirectRes, geo);
+    return redirectRes;
   }
 
   await attachGeoCookies(request, response, geo);

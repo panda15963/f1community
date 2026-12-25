@@ -24,6 +24,7 @@ function mapPostRow(row: PostRow): Post {
     authorId: row.author_id ?? "",
     authorName: row.author_name,
     authorTeamId: row.author_team_id ?? undefined,
+    imageUrl: row.image_url ?? undefined,
     isPinned: row.is_pinned,
     viewCount: row.view_count,
     likeCount: row.like_count,
@@ -141,18 +142,38 @@ export async function createPost(
   const authorName =
     metadata?.nickname?.trim() || user.email?.split("@")[0] || "Driver";
 
-  const { data, error } = await supabase
+  const insertPayload = {
+    title: input.title.trim(),
+    content: input.content.trim(),
+    category: input.category,
+    author_id: user.id,
+    author_name: authorName,
+    author_team_id: authorTeamId ?? metadata?.favorite_team_id ?? null,
+    ...(input.imageUrl ? { image_url: input.imageUrl } : {}),
+  };
+
+  let { data, error } = await supabase
     .from("posts")
-    .insert({
-      title: input.title.trim(),
-      content: input.content.trim(),
-      category: input.category,
-      author_id: user.id,
-      author_name: authorName,
-      author_team_id: authorTeamId ?? metadata?.favorite_team_id ?? null,
-    })
+    .insert(insertPayload)
     .select("*")
     .single();
+
+  if (error && input.imageUrl && error.message.toLowerCase().includes("image_url")) {
+    const fallback = await supabase
+      .from("posts")
+      .insert({
+        title: insertPayload.title,
+        content: insertPayload.content,
+        category: insertPayload.category,
+        author_id: insertPayload.author_id,
+        author_name: insertPayload.author_name,
+        author_team_id: insertPayload.author_team_id,
+      })
+      .select("*")
+      .single();
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error || !data) {
     return { error: error?.message ?? "Failed to create post." };

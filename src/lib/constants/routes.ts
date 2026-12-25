@@ -9,6 +9,8 @@ export const ROUTES = {
   drivers: "/drivers",
   teams: "/teams",
   circuits: "/circuits",
+  compare: "/compare",
+  simulator: "/simulator",
   predictions: "/predictions",
   radio: "/radio",
   pricing: "/pricing",

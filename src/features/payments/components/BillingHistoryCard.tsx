@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/common/Card";
 import { PlanBadge } from "@/components/common/PlanBadge";
 import {
-  formatKrw,
+  formatOrderAmount,
   type PaymentOrderRow,
 } from "@/features/payments/constants/plans";
 import { ROUTES } from "@/lib/constants/routes";
@@ -145,7 +145,7 @@ export function BillingHistoryCard() {
 
                 <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
                   <span className="font-mono text-sm font-black text-f1-text tabular-nums">
-                    {formatKrw(order.amount)}
+                    {formatOrderAmount(order.amount, order.currency)}
                   </span>
                   {order.receiptUrl ? (
                     <a
