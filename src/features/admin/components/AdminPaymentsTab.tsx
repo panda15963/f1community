@@ -6,6 +6,7 @@ import { PlanBadge } from "@/components/common/PlanBadge";
 import {
   formatKrw,
   formatOrderAmount,
+  formatUsdCents,
   type PaymentOrderRow,
 } from "@/features/payments/constants/plans";
 import { cn } from "@/lib/utils/cn";
@@ -24,6 +25,14 @@ function formatShortDate(iso: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+function isPaddleOrder(order: PaymentOrderRow): boolean {
+  return (
+    (order.currency ?? "KRW").toUpperCase() !== "KRW" ||
+    order.orderId.startsWith("f1pd_") ||
+    (order.paymentKey?.startsWith("txn_") ?? false)
+  );
+}
+
 export function AdminPaymentsTab({
   payments,
   cancelingOrderId,
@@ -33,20 +42,25 @@ export function AdminPaymentsTab({
   const isKo = locale === "ko";
 
   const completedPayments = payments.filter((p) => p.status === "DONE");
-  const totalRevenueKrw = completedPayments.reduce(
-    (sum, p) => sum + p.amount,
-    0
-  );
+  const totalRevenueKrw = completedPayments
+    .filter((p) => (p.currency ?? "KRW").toUpperCase() === "KRW")
+    .reduce((sum, p) => sum + p.amount, 0);
+  const totalRevenueUsdCents = completedPayments
+    .filter((p) => (p.currency ?? "KRW").toUpperCase() === "USD")
+    .reduce((sum, p) => sum + p.amount, 0);
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card variant="bracket" className="p-4">
           <p className="font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
-            {isKo ? "총 승인 매출 (KRW)" : "Total Revenue (KRW)"}
+            {isKo ? "총 승인 매출 (KRW · USD)" : "Total Revenue (KRW · USD)"}
           </p>
           <p className="mt-1.5 font-mono text-2xl font-black text-f1-text tabular-nums">
             {formatKrw(totalRevenueKrw)}
+          </p>
+          <p className="mt-1 font-mono text-xs font-bold text-f1-text-secondary tabular-nums">
+            USD (Paddle): {formatUsdCents(totalRevenueUsdCents)}
           </p>
         </Card>
         <Card variant="bracket" className="p-4">
@@ -70,7 +84,9 @@ export function AdminPaymentsTab({
       <Card variant="default" className="overflow-hidden p-0">
         <div className="flex items-center justify-between border-b border-f1-border px-4 py-3 sm:px-5">
           <h2 className="font-display text-sm font-black tracking-wider text-f1-text uppercase">
-            {isKo ? "토스페이먼츠 결제 내역" : "Toss Payments Order History"}
+            {isKo
+              ? "결제 주문 내역 (Toss · Paddle)"
+              : "Payment Order History (Toss · Paddle)"}
           </h2>
           <span className="font-mono text-xs text-f1-text-muted">
             {payments.length}
@@ -124,21 +140,27 @@ export function AdminPaymentsTab({
                         </a>
                       ) : null}
                       {order.status === "DONE" ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={cancelingOrderId === order.orderId}
-                          className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
-                          onClick={() => void onCancelPaymentOrder(order)}
-                        >
-                          {cancelingOrderId === order.orderId
-                            ? isKo
-                              ? "취소 중..."
-                              : "Refunding..."
-                            : isKo
-                              ? "환불 취소"
-                              : "Refund"}
-                        </Button>
+                        isPaddleOrder(order) ? (
+                          <span className="rounded border border-f1-border bg-f1-bg-alt px-2 py-1 font-mono text-[10px] font-semibold text-f1-text-muted">
+                            {isKo ? "Paddle 대시보드 환불" : "Refund in Paddle"}
+                          </span>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={cancelingOrderId === order.orderId}
+                            className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
+                            onClick={() => void onCancelPaymentOrder(order)}
+                          >
+                            {cancelingOrderId === order.orderId
+                              ? isKo
+                                ? "취소 중..."
+                                : "Refunding..."
+                              : isKo
+                                ? "환불 취소"
+                                : "Refund"}
+                          </Button>
+                        )
                       ) : null}
                     </div>
                   </div>
@@ -220,21 +242,29 @@ export function AdminPaymentsTab({
                             </a>
                           ) : null}
                           {order.status === "DONE" ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={cancelingOrderId === order.orderId}
-                              className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
-                              onClick={() => void onCancelPaymentOrder(order)}
-                            >
-                              {cancelingOrderId === order.orderId
-                                ? isKo
-                                  ? "취소 중..."
-                                  : "Refunding..."
-                                : isKo
-                                  ? "환불 취소"
-                                  : "Refund"}
-                            </Button>
+                            isPaddleOrder(order) ? (
+                              <span className="rounded border border-f1-border bg-f1-bg-alt px-2 py-1 font-mono text-[10px] font-semibold text-f1-text-muted">
+                                {isKo
+                                  ? "Paddle 대시보드 환불"
+                                  : "Refund in Paddle"}
+                              </span>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={cancelingOrderId === order.orderId}
+                                className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
+                                onClick={() => void onCancelPaymentOrder(order)}
+                              >
+                                {cancelingOrderId === order.orderId
+                                  ? isKo
+                                    ? "취소 중..."
+                                    : "Refunding..."
+                                  : isKo
+                                    ? "환불 취소"
+                                    : "Refund"}
+                              </Button>
+                            )
                           ) : null}
                         </div>
                       </td>

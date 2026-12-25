@@ -2,14 +2,27 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { env } from "@/config/env";
+import {
+  loadGoogleMapsJsApi,
+  type GoogleMapsMapInstance,
+  type GoogleMapsMarkerInstance,
+  type GoogleMapsPolylineInstance,
+} from "@/lib/maps/googleMapsLoader";
 import { cn } from "@/lib/utils/cn";
 import {
   getCircuitGeoPolyline,
   type CircuitGeoPolyline,
 } from "../constants/circuitGeoPolylines";
+import {
+  buildCircuitSectorGeometry,
+  SECTOR_COLORS,
+  type GeoLatLng,
+} from "../constants/circuitMapMeta";
 import type { Circuit } from "../types/circuit";
+import { CircuitWeatherBadge } from "./CircuitWeatherBadge";
 
 type MappedCircuit = Circuit & { latitude: number; longitude: number };
+type SectorKey = "s1" | "s2" | "s3";
 
 interface InteractiveCircuitMapProps {
   circuits: MappedCircuit[];
@@ -19,115 +32,35 @@ interface InteractiveCircuitMapProps {
   onSelectCircuit: (circuitId: string) => void;
 }
 
-interface GoogleLatLngLiteral {
-  lat: number;
-  lng: number;
+function buildCheckeredStartDataUrl(angleDeg: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-16 -16 32 32"><g transform="rotate(${angleDeg})"><rect x="-4" y="-11" width="8" height="22" rx="1.5" fill="#0B0B10" stroke="#FFFFFF" stroke-width="1.4"/><rect x="-3" y="-10" width="3" height="3.3" fill="#FFFFFF"/><rect x="0" y="-6.7" width="3" height="3.3" fill="#FFFFFF"/><rect x="-3" y="-3.4" width="3" height="3.4" fill="#FFFFFF"/><rect x="0" y="0" width="3" height="3.4" fill="#FFFFFF"/><rect x="-3" y="3.4" width="3" height="3.3" fill="#FFFFFF"/><rect x="0" y="6.7" width="3" height="3.3" fill="#FFFFFF"/></g></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
-interface GoogleLatLngBoundsInstance {
-  extend: (pos: GoogleLatLngLiteral) => void;
+function buildSectorDividerDataUrl(color: string, label: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#0B0B10" stroke="${color}" stroke-width="2.2"/><text x="12" y="15.2" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" font-weight="900">${label}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
-interface GoogleMapInstance {
-  panTo: (pos: GoogleLatLngLiteral) => void;
-  setZoom: (zoom: number) => void;
-  setMapTypeId: (type: "hybrid" | "roadmap") => void;
-  fitBounds?: (bounds: GoogleLatLngBoundsInstance, padding?: number) => void;
+function buildDrsBadgeDataUrl(label: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="20" viewBox="0 0 44 20"><rect x="1" y="1" width="42" height="18" rx="5" fill="#052E16" fill-opacity="0.95" stroke="#22C55E" stroke-width="1.5"/><text x="22" y="13.2" text-anchor="middle" fill="#86EFAC" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" font-weight="900">${label}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
-interface GoogleMarkerInstance {
-  setMap: (map: GoogleMapInstance | null) => void;
+function buildCornerBadgeDataUrl(label: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="20" viewBox="0 0 28 20"><rect x="1" y="1" width="26" height="18" rx="9" fill="#0B0B10" fill-opacity="0.92" stroke="#E4E4E7" stroke-width="1.4"/><text x="14" y="13.2" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" font-weight="900">${label}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
-interface GooglePolylineInstance {
-  setMap: (map: GoogleMapInstance | null) => void;
-  set: (key: string, value: unknown) => void;
-}
-
-interface GoogleMapsNamespace {
-  Map: new (
-    el: HTMLElement,
-    opts: {
-      center: GoogleLatLngLiteral;
-      zoom: number;
-      mapTypeId: "hybrid" | "roadmap";
-      gestureHandling: "greedy";
-      scrollwheel: boolean;
-      mapTypeControl: boolean;
-      streetViewControl: boolean;
-      fullscreenControl: boolean;
-    }
-  ) => GoogleMapInstance;
-  Marker: new (opts: {
-    position: GoogleLatLngLiteral;
-    map: GoogleMapInstance;
-    title?: string;
-    icon?: {
-      url: string;
-      scaledSize?: unknown;
-      anchor?: unknown;
-    };
-  }) => GoogleMarkerInstance;
-  Polyline: new (opts: {
-    path: GoogleLatLngLiteral[];
-    geodesic?: boolean;
-    strokeColor: string;
-    strokeOpacity: number;
-    strokeWeight: number;
-    zIndex?: number;
-    icons?: Array<{
-      icon: {
-        path: number | string;
-        scale?: number;
-        fillColor?: string;
-        fillOpacity?: number;
-        strokeColor?: string;
-        strokeWeight?: number;
-      };
-      offset?: string;
-      repeat?: string;
-    }>;
-    map: GoogleMapInstance;
-  }) => GooglePolylineInstance;
-  LatLngBounds: new () => GoogleLatLngBoundsInstance;
-  Size?: new (w: number, h: number) => unknown;
-  Point?: new (x: number, y: number) => unknown;
-}
-
-declare global {
-  interface Window {
-    google?: { maps?: GoogleMapsNamespace };
-  }
-}
-
-let googleMapsPromise: Promise<GoogleMapsNamespace> | null = null;
-
-function loadGoogleMapsSdk(
-  apiKey: string,
-  locale: string
-): Promise<GoogleMapsNamespace> {
-  if (typeof window === "undefined") {
-    return Promise.reject(new Error("Browser required"));
-  }
-  if (window.google?.maps) return Promise.resolve(window.google.maps);
-  if (googleMapsPromise) return googleMapsPromise;
-
-  googleMapsPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(locale)}`;
-    script.async = true;
-    script.onload = () => {
-      if (window.google?.maps) resolve(window.google.maps);
-      else reject(new Error("Google Maps API failed to initialize."));
-    };
-    script.onerror = () => {
-      googleMapsPromise = null;
-      reject(new Error("Failed to load Google Maps API."));
-    };
-    document.head.appendChild(script);
-  });
-
-  return googleMapsPromise;
+function buildWorldCircuitPinDataUrl(
+  label: string,
+  isActive: boolean
+): string {
+  const bg = isActive ? "#FFFFFF" : "#E10600";
+  const fg = isActive ? "#E10600" : "#FFFFFF";
+  const stroke = isActive ? "#E10600" : "#0B0B10";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="38" height="24" viewBox="0 0 38 24"><rect x="1.5" y="1.5" width="35" height="21" rx="10.5" fill="${bg}" stroke="${stroke}" stroke-width="2"/><text x="19" y="15.2" text-anchor="middle" fill="${fg}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" font-weight="900">${label}</text></svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
 /** Standard Google / Web Mercator pixel coordinate at integer zoom level */
@@ -144,18 +77,11 @@ function latLngToWorldPx(
   return [x, y];
 }
 
-interface TrackArrowPoint {
-  x: number;
-  y: number;
-  angleDeg: number;
-}
-
 interface EmbedTrackOverlay {
   pathD: string;
   startX: number;
   startY: number;
   startAngleDeg: number;
-  arrows: TrackArrowPoint[];
 }
 
 function buildEmbedTrackOverlay(
@@ -168,23 +94,14 @@ function buildEmbedTrackOverlay(
     return [Number((x - cx).toFixed(1)), Number((y - cy).toFixed(1))] as const;
   });
 
-  // Closed loop points for cumulative distance sampling
   const closed = [...pts, pts[0]];
-  const segLengths: number[] = [];
-  let totalLen = 0;
+  let startAngleDeg = 0;
   for (let i = 0; i < closed.length - 1; i++) {
-    const len = Math.hypot(
+    const segLen = Math.hypot(
       closed[i + 1][0] - closed[i][0],
       closed[i + 1][1] - closed[i][1]
     );
-    segLengths.push(len);
-    totalLen += len;
-  }
-
-  // Find first segment with non-zero length for start/finish orientation
-  let startAngleDeg = 0;
-  for (let i = 0; i < closed.length - 1; i++) {
-    if (segLengths[i] > 1) {
+    if (segLen > 1) {
       startAngleDeg = Number(
         (
           (Math.atan2(
@@ -199,39 +116,6 @@ function buildEmbedTrackOverlay(
     }
   }
 
-  // Sample 5 directional arrows evenly along the closed circuit
-  const arrowFractions = [0.06, 0.25, 0.46, 0.68, 0.87];
-  const arrows: TrackArrowPoint[] = [];
-
-  if (totalLen > 20) {
-    for (const frac of arrowFractions) {
-      const targetDist = totalLen * frac;
-      let acc = 0;
-      for (let i = 0; i < segLengths.length; i++) {
-        const segLen = segLengths[i];
-        if (acc + segLen >= targetDist && segLen > 0.5) {
-          const t = (targetDist - acc) / segLen;
-          const x = closed[i][0] + (closed[i + 1][0] - closed[i][0]) * t;
-          const y = closed[i][1] + (closed[i + 1][1] - closed[i][1]) * t;
-          const angleDeg =
-            (Math.atan2(
-              closed[i + 1][1] - closed[i][1],
-              closed[i + 1][0] - closed[i][0]
-            ) *
-              180) /
-            Math.PI;
-          arrows.push({
-            x: Number(x.toFixed(1)),
-            y: Number(y.toFixed(1)),
-            angleDeg: Number(angleDeg.toFixed(1)),
-          });
-          break;
-        }
-        acc += segLen;
-      }
-    }
-  }
-
   const pathD =
     pts
       .map(([dx, dy], idx) => `${idx === 0 ? "M" : "L"}${dx} ${dy}`)
@@ -242,56 +126,110 @@ function buildEmbedTrackOverlay(
     startX: pts[0][0],
     startY: pts[0][1],
     startAngleDeg,
-    arrows,
   };
 }
 
-function buildCheckeredStartDataUrl(angleDeg: number): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-16 -16 32 32"><g transform="rotate(${angleDeg})"><rect x="-4" y="-11" width="8" height="22" rx="1.5" fill="#0B0B10" stroke="#FFFFFF" stroke-width="1.4"/><rect x="-3" y="-10" width="3" height="3.3" fill="#FFFFFF"/><rect x="0" y="-6.7" width="3" height="3.3" fill="#FFFFFF"/><rect x="-3" y="-3.4" width="3" height="3.4" fill="#FFFFFF"/><rect x="0" y="0" width="3" height="3.4" fill="#FFFFFF"/><rect x="-3" y="3.4" width="3" height="3.3" fill="#FFFFFF"/><rect x="0" y="6.7" width="3" height="3.3" fill="#FFFFFF"/></g></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+function buildShortCircuitCode(circuit: MappedCircuit): string {
+  const raw = circuit.country.replace(/[^A-Za-z]/g, "").toUpperCase();
+  if (raw.length >= 3) return raw.slice(0, 3);
+  return circuit.id.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3) || "GP";
 }
 
 export function InteractiveCircuitMap({
+  circuits,
   activeCircuit,
   mapType,
   locale,
+  onSelectCircuit,
 }: InteractiveCircuitMapProps) {
   const apiKey = env.googleMapsApiKey;
   const isKo = locale === "ko";
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const googleMapRef = useRef<GoogleMapInstance | null>(null);
-  const startMarkerRef = useRef<GoogleMarkerInstance | null>(null);
-  const polylinesRef = useRef<GooglePolylineInstance[]>([]);
+  const googleMapRef = useRef<GoogleMapsMapInstance | null>(null);
+  const markersRef = useRef<GoogleMapsMarkerInstance[]>([]);
+  const polylinesRef = useRef<GoogleMapsPolylineInstance[]>([]);
+  const worldMarkersRef = useRef<GoogleMapsMarkerInstance[]>([]);
+  const tourCarMarkerRef = useRef<GoogleMapsMarkerInstance | null>(null);
 
   const [engine, setEngine] = useState<"loading" | "google" | "embed">(
     apiKey ? "loading" : "embed"
   );
+  const [fallbackReason, setFallbackReason] = useState<
+    "no-key" | "auth" | "load" | null
+  >(apiKey ? null : "no-key");
   const [showTrackLine, setShowTrackLine] = useState(true);
+  const [showDrsCorners, setShowDrsCorners] = useState(true);
+  const [worldMode, setWorldMode] = useState(false);
+  const [focusedSectorState, setFocusedSectorState] = useState<{
+    circuitId: string;
+    sector: SectorKey;
+  } | null>(null);
+  const [lapTourCircuitId, setLapTourCircuitId] = useState<string | null>(null);
+  const [lapTourHud, setLapTourHud] = useState<{
+    pct: number;
+    sector: SectorKey;
+  }>({ pct: 0, sector: "s1" });
   const [embedResetTick, setEmbedResetTick] = useState(0);
   const [googleFitTick, setGoogleFitTick] = useState(0);
+  const lastFittedKeyRef = useRef<string | null>(null);
+
+  const focusedSector: SectorKey | null =
+    focusedSectorState?.circuitId === activeCircuit.id
+      ? focusedSectorState.sector
+      : null;
+  const isLapTourActive =
+    lapTourCircuitId === activeCircuit.id &&
+    !worldMode &&
+    engine === "google" &&
+    showTrackLine;
 
   const geoPoly = useMemo(
     () => getCircuitGeoPolyline(activeCircuit.id),
     [activeCircuit.id]
   );
 
+  const closedPath = useMemo<GeoLatLng[]>(() => {
+    if (!geoPoly || geoPoly.coords.length < 3) return [];
+    return [
+      ...geoPoly.coords.map(([lat, lng]) => ({ lat, lng })),
+      { lat: geoPoly.coords[0][0], lng: geoPoly.coords[0][1] },
+    ];
+  }, [geoPoly]);
+
+  const sectorGeo = useMemo(() => {
+    if (!geoPoly || closedPath.length < 4) return null;
+    return buildCircuitSectorGeometry(
+      activeCircuit.id,
+      closedPath,
+      geoPoly.centerLat
+    );
+  }, [activeCircuit.id, closedPath, geoPoly]);
+
   const embedOverlay = useMemo(
     () => buildEmbedTrackOverlay(geoPoly),
     [geoPoly]
   );
 
-  // Load official Google Maps JS API with gestureHandling: "greedy" when API key is configured
+  // 1. Load official Google Maps JS API
   useEffect(() => {
     if (!apiKey) return;
     const container = containerRef.current;
     if (!container) return;
 
     let cancelled = false;
+    const prevAuthFailure = window.gm_authFailure;
+    window.gm_authFailure = () => {
+      if (!cancelled) {
+        setFallbackReason("auth");
+        setEngine("embed");
+      }
+      prevAuthFailure?.();
+    };
 
     async function initGoogleMap() {
       if (!container) return;
       try {
-        const gmaps = await loadGoogleMapsSdk(apiKey, locale);
+        const gmaps = await loadGoogleMapsJsApi(apiKey, locale);
         if (cancelled) return;
 
         const map = new gmaps.Map(container, {
@@ -309,9 +247,14 @@ export function InteractiveCircuitMap({
         });
 
         googleMapRef.current = map;
+        lastFittedKeyRef.current = null;
+        setFallbackReason(null);
         setEngine("google");
       } catch {
-        if (!cancelled) setEngine("embed");
+        if (!cancelled) {
+          setFallbackReason("load");
+          setEngine("embed");
+        }
       }
     }
 
@@ -319,23 +262,29 @@ export function InteractiveCircuitMap({
 
     return () => {
       cancelled = true;
+      window.gm_authFailure = prevAuthFailure;
       polylinesRef.current.forEach((p) => p.setMap(null));
       polylinesRef.current = [];
-      startMarkerRef.current?.setMap(null);
-      startMarkerRef.current = null;
+      markersRef.current.forEach((m) => m.setMap(null));
+      markersRef.current = [];
+      worldMarkersRef.current.forEach((m) => m.setMap(null));
+      worldMarkersRef.current = [];
+      tourCarMarkerRef.current?.setMap(null);
+      tourCarMarkerRef.current = null;
       googleMapRef.current = null;
     };
     // Initialize once per API key / locale
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey, locale]);
 
+  // 2. Sync Google Maps Satellite / Standard map type
   useEffect(() => {
     if (engine === "google" && googleMapRef.current) {
       googleMapRef.current.setMapTypeId(mapType === "k" ? "hybrid" : "roadmap");
     }
   }, [engine, mapType]);
 
-  // Draw native geo-locked Google Maps Polyline with directional arrows + checkered start/finish strip (no pin!)
+  // 3. Draw S1/S2/S3 Sector Polylines, DRS Zones, Corner Markers, OR World 24-Circuit Pins
   useEffect(() => {
     if (engine !== "google" || !googleMapRef.current || !window.google?.maps) {
       return;
@@ -346,95 +295,273 @@ export function InteractiveCircuitMap({
 
     polylinesRef.current.forEach((p) => p.setMap(null));
     polylinesRef.current = [];
-    startMarkerRef.current?.setMap(null);
-    startMarkerRef.current = null;
+    markersRef.current.forEach((m) => m.setMap(null));
+    markersRef.current = [];
+    worldMarkersRef.current.forEach((m) => m.setMap(null));
+    worldMarkersRef.current = [];
 
     let rafId: number | null = null;
 
-    if (geoPoly && geoPoly.coords.length >= 3) {
-      const path = [
-        ...geoPoly.coords.map(([lat, lng]) => ({ lat, lng })),
-        { lat: geoPoly.coords[0][0], lng: geoPoly.coords[0][1] },
-      ];
+    // --- WORLD PIN MODE (All 24 F1 Circuits) ---
+    if (worldMode) {
+      map.setTilt?.(0);
+      const bounds = new gmaps.LatLngBounds();
+      const nextWorldMarkers: GoogleMapsMarkerInstance[] = [];
 
-      if (showTrackLine) {
-        const casing = new gmaps.Polyline({
-          path,
-          geodesic: true,
-          strokeColor: "#0B0B10",
-          strokeOpacity: 0.85,
-          strokeWeight: 7.5,
-          zIndex: 10,
+      circuits.forEach((circuit) => {
+        const pos = { lat: circuit.latitude, lng: circuit.longitude };
+        bounds.extend(pos);
+        const isActive = circuit.id === activeCircuit.id;
+        const code = buildShortCircuitCode(circuit);
+
+        const marker = new gmaps.Marker({
+          position: pos,
           map,
-        });
-        const arrowIcon = {
-          // Google Maps SymbolPath.FORWARD_CLOSED_ARROW === 1
-          path: 1,
-          scale: 3.1,
-          fillColor: "#FFFFFF",
-          fillOpacity: 1,
-          strokeColor: "#0B0B10",
-          strokeWeight: 1.5,
-        };
-        const buildArrowIcons = (shiftPct: number) =>
-          [0, 20, 40, 60, 80].map((base) => ({
-            icon: arrowIcon,
-            offset: `${((base + shiftPct) % 100).toFixed(2)}%`,
-          }));
-
-        const racingLine = new gmaps.Polyline({
-          path,
-          geodesic: true,
-          strokeColor: "#E10600",
-          strokeOpacity: 1,
-          strokeWeight: 4,
-          zIndex: 11,
-          icons: buildArrowIcons(0),
-          map,
-        });
-        polylinesRef.current = [casing, racingLine];
-
-        // Smoothly glide the 5 geo-locked directional arrows along the Google Maps polyline
-        const reducedMotion = window.matchMedia?.(
-          "(prefers-reduced-motion: reduce)"
-        ).matches;
-        if (!reducedMotion) {
-          const lapDurationMs = 12_000;
-          let lastFrameTs = 0;
-          const step = (ts: number) => {
-            if (ts - lastFrameTs >= 33) {
-              lastFrameTs = ts;
-              const pct = ((ts % lapDurationMs) / lapDurationMs) * 100;
-              racingLine.set("icons", buildArrowIcons(pct));
-            }
-            rafId = window.requestAnimationFrame(step);
-          };
-          rafId = window.requestAnimationFrame(step);
-        }
-
-        // Distinct Checkered Start/Finish Strip (instead of a map pin)
-        const angle = embedOverlay?.startAngleDeg ?? 0;
-        startMarkerRef.current = new gmaps.Marker({
-          position: path[0],
-          map,
-          title: `${activeCircuit.name} Start/Finish`,
+          title: `${circuit.name} (${circuit.city}, ${circuit.country})`,
+          zIndex: isActive ? 50 : 20,
           icon: {
-            url: buildCheckeredStartDataUrl(angle),
-            ...(gmaps.Size ? { scaledSize: new gmaps.Size(28, 28) } : {}),
-            ...(gmaps.Point ? { anchor: new gmaps.Point(14, 14) } : {}),
+            url: buildWorldCircuitPinDataUrl(code, isActive),
+            ...(gmaps.Size ? { scaledSize: new gmaps.Size(38, 24) } : {}),
+            ...(gmaps.Point ? { anchor: new gmaps.Point(19, 12) } : {}),
           },
         });
+        marker.addListener?.("click", () => {
+          setWorldMode(false);
+          setFocusedSectorState(null);
+          setLapTourCircuitId(null);
+          lastFittedKeyRef.current = null;
+          onSelectCircuit(circuit.id);
+        });
+        nextWorldMarkers.push(marker);
+      });
+
+      worldMarkersRef.current = nextWorldMarkers;
+      if (map.fitBounds && circuits.length > 1) {
+        map.fitBounds(bounds, 44);
+      } else {
+        map.panTo({ lat: 25, lng: 15 });
+        map.setZoom(2);
+      }
+      lastFittedKeyRef.current = "world";
+      return;
+    }
+
+    // --- SINGLE CIRCUIT DETAIL MODE ---
+    const fitKey = `${activeCircuit.id}:${focusedSector ?? "all"}:${googleFitTick}`;
+    const shouldFitCamera = lastFittedKeyRef.current !== fitKey;
+
+    if (geoPoly && sectorGeo && closedPath.length >= 4) {
+      if (showTrackLine) {
+        const nextPolylines: GoogleMapsPolylineInstance[] = [];
+        const nextMarkers: GoogleMapsMarkerInstance[] = [];
+
+        // Dark contrast asphalt casing around full circuit
+        nextPolylines.push(
+          new gmaps.Polyline({
+            path: closedPath,
+            geodesic: true,
+            strokeColor: "#0B0B10",
+            strokeOpacity: focusedSector ? 0.55 : 0.88,
+            strokeWeight: 8.5,
+            zIndex: 10,
+            map,
+          })
+        );
+
+        // Sector 1, Sector 2, Sector 3 with interactive focus emphasis
+        const sectorEntries: Array<{
+          key: SectorKey;
+          path: GeoLatLng[];
+          color: string;
+        }> = [
+          { key: "s1", path: sectorGeo.s1, color: SECTOR_COLORS.s1 },
+          { key: "s2", path: sectorGeo.s2, color: SECTOR_COLORS.s2 },
+          { key: "s3", path: sectorGeo.s3, color: SECTOR_COLORS.s3 },
+        ];
+
+        for (const sec of sectorEntries) {
+          const isDimmed = focusedSector !== null && focusedSector !== sec.key;
+          const isHighlighted = focusedSector === sec.key;
+          nextPolylines.push(
+            new gmaps.Polyline({
+              path: sec.path,
+              geodesic: true,
+              strokeColor: sec.color,
+              strokeOpacity: isDimmed ? 0.25 : 1,
+              strokeWeight: isHighlighted ? 6 : 4.4,
+              zIndex: isHighlighted ? 14 : 11,
+              map,
+            })
+          );
+        }
+
+        // Feature 3: DRS Zone Highlights (Neon Green) + Corner Apex Badges
+        if (showDrsCorners) {
+          for (const drs of sectorGeo.drsZones) {
+            nextPolylines.push(
+              new gmaps.Polyline({
+                path: drs.path,
+                geodesic: true,
+                strokeColor: SECTOR_COLORS.drs,
+                strokeOpacity: focusedSector ? 0.45 : 0.95,
+                strokeWeight: 6.5,
+                zIndex: 13,
+                map,
+              })
+            );
+            nextMarkers.push(
+              new gmaps.Marker({
+                position: drs.midpoint,
+                map,
+                title: `${drs.label} Activation Zone`,
+                zIndex: 24,
+                icon: {
+                  url: buildDrsBadgeDataUrl(drs.label),
+                  ...(gmaps.Size ? { scaledSize: new gmaps.Size(42, 19) } : {}),
+                  ...(gmaps.Point ? { anchor: new gmaps.Point(21, 9.5) } : {}),
+                },
+              })
+            );
+          }
+
+          for (const corner of sectorGeo.corners) {
+            nextMarkers.push(
+              new gmaps.Marker({
+                position: corner.position,
+                map,
+                title: corner.title,
+                zIndex: 22,
+                icon: {
+                  url: buildCornerBadgeDataUrl(corner.label),
+                  ...(gmaps.Size ? { scaledSize: new gmaps.Size(26, 18) } : {}),
+                  ...(gmaps.Point ? { anchor: new gmaps.Point(13, 9) } : {}),
+                },
+              })
+            );
+          }
+        }
+
+        // Gliding directional arrows (paused during Virtual Lap Tour so the Follow-Cam F1 car takes center stage)
+        if (!isLapTourActive) {
+          const arrowIcon = {
+            path: 1, // FORWARD_CLOSED_ARROW
+            scale: 3.1,
+            fillColor: "#FFFFFF",
+            fillOpacity: 1,
+            strokeColor: "#0B0B10",
+            strokeWeight: 1.5,
+          };
+          const buildArrowIcons = (shiftPct: number) =>
+            [0, 20, 40, 60, 80].map((base) => ({
+              icon: arrowIcon,
+              offset: `${((base + shiftPct) % 100).toFixed(2)}%`,
+            }));
+
+          const arrowCarrier = new gmaps.Polyline({
+            path: closedPath,
+            geodesic: true,
+            strokeColor: "#FFFFFF",
+            strokeOpacity: 0,
+            strokeWeight: 1,
+            zIndex: 15,
+            icons: buildArrowIcons(0),
+            map,
+          });
+          nextPolylines.push(arrowCarrier);
+
+          const reducedMotion = window.matchMedia?.(
+            "(prefers-reduced-motion: reduce)"
+          ).matches;
+          if (!reducedMotion) {
+            const lapDurationMs = 12_000;
+            let lastFrameTs = 0;
+            const step = (ts: number) => {
+              if (ts - lastFrameTs >= 33) {
+                lastFrameTs = ts;
+                const pct = ((ts % lapDurationMs) / lapDurationMs) * 100;
+                arrowCarrier.set("icons", buildArrowIcons(pct));
+              }
+              rafId = window.requestAnimationFrame(step);
+            };
+            rafId = window.requestAnimationFrame(step);
+          }
+        }
+
+        // Checkered Start/Finish Strip
+        const angle = embedOverlay?.startAngleDeg ?? 0;
+        nextMarkers.push(
+          new gmaps.Marker({
+            position: closedPath[0],
+            map,
+            title: `${activeCircuit.name} Start/Finish (S1)`,
+            zIndex: 28,
+            icon: {
+              url: buildCheckeredStartDataUrl(angle),
+              ...(gmaps.Size ? { scaledSize: new gmaps.Size(28, 28) } : {}),
+              ...(gmaps.Point ? { anchor: new gmaps.Point(14, 14) } : {}),
+            },
+          })
+        );
+
+        // S2 & S3 Sector Split Markers
+        if (sectorGeo.s2.length > 0) {
+          nextMarkers.push(
+            new gmaps.Marker({
+              position: sectorGeo.s2[0],
+              map,
+              title: "Sector 2 Start (S2)",
+              zIndex: 26,
+              icon: {
+                url: buildSectorDividerDataUrl(SECTOR_COLORS.s2, "S2"),
+                ...(gmaps.Size ? { scaledSize: new gmaps.Size(22, 22) } : {}),
+                ...(gmaps.Point ? { anchor: new gmaps.Point(11, 11) } : {}),
+              },
+            })
+          );
+        }
+        if (sectorGeo.s3.length > 0) {
+          nextMarkers.push(
+            new gmaps.Marker({
+              position: sectorGeo.s3[0],
+              map,
+              title: "Sector 3 Start (S3)",
+              zIndex: 26,
+              icon: {
+                url: buildSectorDividerDataUrl(SECTOR_COLORS.s3, "S3"),
+                ...(gmaps.Size ? { scaledSize: new gmaps.Size(22, 22) } : {}),
+                ...(gmaps.Point ? { anchor: new gmaps.Point(11, 11) } : {}),
+              },
+            })
+          );
+        }
+
+        polylinesRef.current = nextPolylines;
+        markersRef.current = nextMarkers;
       }
 
-      if (map.fitBounds) {
-        const bounds = new gmaps.LatLngBounds();
-        path.forEach((pt) => bounds.extend(pt));
-        map.fitBounds(bounds, 48);
-      } else {
-        map.panTo({ lat: geoPoly.centerLat, lng: geoPoly.centerLng });
-        map.setZoom(geoPoly.zoom);
+      if (shouldFitCamera && !isLapTourActive) {
+        lastFittedKeyRef.current = fitKey;
+        map.setTilt?.(0);
+        const targetPath =
+          focusedSector === "s1"
+            ? sectorGeo.s1
+            : focusedSector === "s2"
+              ? sectorGeo.s2
+              : focusedSector === "s3"
+                ? sectorGeo.s3
+                : closedPath;
+
+        if (map.fitBounds && targetPath.length > 0) {
+          const bounds = new gmaps.LatLngBounds();
+          targetPath.forEach((pt) => bounds.extend(pt));
+          map.fitBounds(bounds, focusedSector ? 56 : 48);
+        } else {
+          map.panTo({ lat: geoPoly.centerLat, lng: geoPoly.centerLng });
+          map.setZoom(geoPoly.zoom);
+        }
       }
-    } else {
+    } else if (shouldFitCamera && !isLapTourActive) {
+      lastFittedKeyRef.current = fitKey;
       map.panTo({
         lat: activeCircuit.latitude,
         lng: activeCircuit.longitude,
@@ -445,13 +572,161 @@ export function InteractiveCircuitMap({
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [engine, activeCircuit, geoPoly, embedOverlay, showTrackLine, googleFitTick]);
+  }, [
+    engine,
+    worldMode,
+    circuits,
+    activeCircuit.id,
+    activeCircuit.name,
+    activeCircuit.latitude,
+    activeCircuit.longitude,
+    geoPoly,
+    sectorGeo,
+    closedPath,
+    embedOverlay,
+    showTrackLine,
+    showDrsCorners,
+    focusedSector,
+    isLapTourActive,
+    googleFitTick,
+    onSelectCircuit,
+  ]);
+
+  // 4. Feature 1: Virtual Lap Tour (Follow-Cam 주행 모드 + 45° Tilt)
+  useEffect(() => {
+    tourCarMarkerRef.current?.setMap(null);
+    tourCarMarkerRef.current = null;
+
+    if (
+      !isLapTourActive ||
+      !googleMapRef.current ||
+      !window.google?.maps ||
+      !geoPoly ||
+      !sectorGeo
+    ) {
+      return;
+    }
+
+    const gmaps = window.google.maps;
+    const map = googleMapRef.current;
+
+    const initial = sectorGeo.pointAtFraction(0);
+    map.setZoom(Math.max(geoPoly.zoom + 2, 17));
+    map.setTilt?.(mapType === "k" ? 45 : 0);
+    map.panTo(initial.position);
+
+    const buildCarIcon = (headingDeg: number, sector: SectorKey) => ({
+      path: 1, // FORWARD_CLOSED_ARROW
+      scale: 5.5,
+      rotation: headingDeg,
+      fillColor: SECTOR_COLORS[sector],
+      fillOpacity: 1,
+      strokeColor: "#FFFFFF",
+      strokeWeight: 2.2,
+    });
+
+    const carMarker = new gmaps.Marker({
+      position: initial.position,
+      map,
+      title: `${activeCircuit.name} Virtual Lap Car`,
+      zIndex: 45,
+      icon: buildCarIcon(initial.headingDeg, initial.sector),
+    });
+    tourCarMarkerRef.current = carMarker;
+
+    const lapDurationMs = 22_000;
+    const startedAt = performance.now();
+    let rafId: number | null = null;
+    let lastFrameTs = 0;
+    let lastPanTs = 0;
+    let lastHudTs = 0;
+    let lastHeading = initial.headingDeg;
+    let lastSector: SectorKey = initial.sector;
+
+    const tick = (now: number) => {
+      if (now - lastFrameTs >= 33) {
+        lastFrameTs = now;
+        const elapsed = now - startedAt;
+        const frac = (elapsed % lapDurationMs) / lapDurationMs;
+        const sample = sectorGeo.pointAtFraction(frac);
+
+        carMarker.setPosition?.(sample.position);
+
+        // Only rebuild marker icon when heading shifts >= 2° or sector changes
+        const rawDelta = Math.abs(sample.headingDeg - lastHeading);
+        const headingDelta = Math.min(rawDelta, 360 - rawDelta);
+        if (headingDelta >= 2 || sample.sector !== lastSector) {
+          lastHeading = sample.headingDeg;
+          lastSector = sample.sector;
+          carMarker.setIcon?.(buildCarIcon(sample.headingDeg, sample.sector));
+        }
+
+        if (now - lastPanTs >= 140) {
+          lastPanTs = now;
+          map.panTo(sample.position);
+        }
+        if (now - lastHudTs >= 120) {
+          lastHudTs = now;
+          setLapTourHud({
+            pct: Math.round(frac * 100),
+            sector: sample.sector,
+          });
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      carMarker.setMap(null);
+      tourCarMarkerRef.current = null;
+      map.setTilt?.(0);
+    };
+  }, [isLapTourActive, geoPoly, sectorGeo, activeCircuit.name, mapType]);
+
+  const handleToggleSector = (sector: SectorKey) => {
+    setWorldMode(false);
+    setLapTourCircuitId(null);
+    setFocusedSectorState((prev) =>
+      prev?.circuitId === activeCircuit.id && prev.sector === sector
+        ? null
+        : { circuitId: activeCircuit.id, sector }
+    );
+  };
+
+  const handleResetView = () => {
+    setWorldMode(false);
+    setLapTourCircuitId(null);
+    setFocusedSectorState(null);
+    setGoogleFitTick((n) => n + 1);
+  };
+
+  const handleToggleLapTour = () => {
+    if (isLapTourActive) {
+      setLapTourCircuitId(null);
+      setGoogleFitTick((n) => n + 1);
+    } else {
+      setWorldMode(false);
+      setFocusedSectorState(null);
+      setShowTrackLine(true);
+      setLapTourHud({ pct: 0, sector: "s1" });
+      setLapTourCircuitId(activeCircuit.id);
+    }
+  };
+
+  const handleToggleWorldMode = () => {
+    setLapTourCircuitId(null);
+    setFocusedSectorState(null);
+    setWorldMode((prev) => !prev);
+  };
 
   if (!apiKey || engine === "embed") {
     const centerLat = geoPoly?.centerLat ?? activeCircuit.latitude;
     const centerLng = geoPoly?.centerLng ?? activeCircuit.longitude;
     const zoom = geoPoly?.zoom ?? 15;
-    // Omit `q=` so Google Maps renders cleanly WITHOUT a red pin marker
     const googleEmbedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&hl=${locale}&z=${zoom}&t=${mapType}&output=embed`;
 
     return (
@@ -466,7 +741,6 @@ export function InteractiveCircuitMap({
           className="h-full min-h-[360px] w-full border-0 sm:min-h-[440px]"
         />
 
-        {/* Real Web Mercator GPS Circuit Track Line + Checkered Start/Finish + Direction Arrows */}
         {showTrackLine && embedOverlay ? (
           <svg
             aria-hidden="true"
@@ -474,25 +748,45 @@ export function InteractiveCircuitMap({
             viewBox="-380 -380 760 760"
             fill="none"
           >
-            {/* Dark contrast casing */}
             <path
               d={embedOverlay.pathD}
               stroke="#0B0B10"
-              strokeOpacity="0.85"
-              strokeWidth="7.5"
+              strokeOpacity="0.88"
+              strokeWidth="8.5"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {/* Vivid F1 Red Circuit Line */}
             <path
               d={embedOverlay.pathD}
-              stroke="#E10600"
-              strokeWidth="4"
+              pathLength={100}
+              stroke={SECTOR_COLORS.s1}
+              strokeWidth="4.4"
+              strokeDasharray="33.5 100"
+              strokeDashoffset="0"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d={embedOverlay.pathD}
+              pathLength={100}
+              stroke={SECTOR_COLORS.s2}
+              strokeWidth="4.4"
+              strokeDasharray="33.5 100"
+              strokeDashoffset="-33.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d={embedOverlay.pathD}
+              pathLength={100}
+              stroke={SECTOR_COLORS.s3}
+              strokeWidth="4.4"
+              strokeDasharray="34 100"
+              strokeDashoffset="-66.6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
 
-            {/* Flowing Directional Arrows gliding continuously along the circuit */}
             {[0, 1, 2, 3, 4].map((idx) => (
               <g key={idx}>
                 <path
@@ -512,7 +806,6 @@ export function InteractiveCircuitMap({
               </g>
             ))}
 
-            {/* Distinct Checkered Flag Pattern Start/Finish Strip (NO pin!) */}
             <g
               transform={`translate(${embedOverlay.startX}, ${embedOverlay.startY}) rotate(${embedOverlay.startAngleDeg})`}
             >
@@ -536,7 +829,6 @@ export function InteractiveCircuitMap({
           </svg>
         ) : null}
 
-        {/* Map Track Line Controls */}
         {embedOverlay ? (
           <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
             <button
@@ -573,6 +865,49 @@ export function InteractiveCircuitMap({
             ) : null}
           </div>
         ) : null}
+
+        {/* Bottom Overlays (Responsive stack on mobile so Sector Legend & Weather never collide) */}
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-20 flex flex-col items-start gap-1.5 sm:flex-row sm:items-end sm:justify-between">
+          {embedOverlay && showTrackLine ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-white/15 bg-f1-carbon/90 px-2.5 py-1.5 font-mono text-[10px] font-bold text-white shadow-md backdrop-blur">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#E10600]" />
+                S1
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#06B6D4]" />
+                S2
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
+                S3
+              </span>
+              <span className="text-zinc-400">|</span>
+              <span className="text-[9px] text-amber-300">
+                {fallbackReason === "auth"
+                  ? isKo
+                    ? "JS API 키 인증 실패 (Cloud 결제·리퍼러 확인)"
+                    : "JS API Auth Failed (Check Cloud Key/Billing)"
+                  : fallbackReason === "load"
+                    ? isKo
+                      ? "JS API 로드 실패 (Embed 폴백)"
+                      : "JS API Load Failed (Embed Fallback)"
+                    : isKo
+                      ? "Embed 폴백 (API 키 적용 후 재시작/재배포 필요)"
+                      : "Embed Fallback (Restart/Redeploy with API Key)"}
+              </span>
+            </div>
+          ) : (
+            <div />
+          )}
+
+          <CircuitWeatherBadge
+            circuitId={activeCircuit.id}
+            latitude={activeCircuit.latitude}
+            longitude={activeCircuit.longitude}
+            isKo={isKo}
+          />
+        </div>
       </div>
     );
   }
@@ -583,36 +918,202 @@ export function InteractiveCircuitMap({
         ref={containerRef}
         className="h-full min-h-[360px] w-full sm:min-h-[440px]"
       />
-      {geoPoly ? (
-        <div className="absolute top-3 right-14 z-20 flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowTrackLine((prev) => !prev)}
-            className={cn(
-              "cursor-pointer rounded-md border px-2.5 py-1.5 font-display text-[11px] font-bold tracking-wide uppercase shadow-md transition-colors",
-              showTrackLine
-                ? "border-f1-red bg-f1-red text-white"
-                : "border-f1-border bg-f1-surface/95 text-f1-text hover:border-f1-red"
-            )}
-          >
-            {showTrackLine
-              ? isKo
-                ? "트랙 선 ON"
-                : "Track Line ON"
-              : isKo
-                ? "트랙 선 OFF"
-                : "Track Line OFF"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setGoogleFitTick((n) => n + 1)}
-            title={isKo ? "서킷 전체 보기" : "Fit full circuit"}
-            className="cursor-pointer rounded-md border border-f1-border bg-f1-surface/95 px-2.5 py-1.5 font-mono text-[11px] font-bold text-f1-text shadow-md transition-colors hover:border-f1-red hover:text-f1-red"
-          >
-            {isKo ? "재정렬 ↻" : "Fit ↻"}
-          </button>
+
+      {/* Top-Left Virtual Lap Tour Live Telemetry HUD (drops below controls on very narrow screens) */}
+      {isLapTourActive ? (
+        <div className="pointer-events-none absolute top-14 left-2.5 z-20 flex flex-col gap-1.5 rounded-lg border border-white/20 bg-f1-carbon/90 px-3 py-2 font-mono text-[10px] font-bold text-white shadow-lg backdrop-blur sm:top-3 sm:left-3">
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-f1-red" />
+            <span className="tracking-wider uppercase">
+              {isKo ? "가상 랩 투어" : "LAP TOUR"}
+            </span>
+            <span
+              className="rounded px-1.5 py-0.5 text-[9px] font-black text-white uppercase"
+              style={{ backgroundColor: SECTOR_COLORS[lapTourHud.sector] }}
+            >
+              {lapTourHud.sector.toUpperCase()}
+            </span>
+            <span className="tabular-nums text-zinc-200">{lapTourHud.pct}%</span>
+          </div>
+          <div className="h-1.5 w-36 overflow-hidden rounded-full bg-white/15">
+            <div
+              className="h-full rounded-full transition-all duration-100"
+              style={{
+                width: `${lapTourHud.pct}%`,
+                backgroundColor: SECTOR_COLORS[lapTourHud.sector],
+              }}
+            />
+          </div>
+        </div>
+      ) : worldMode ? (
+        <div className="pointer-events-none absolute top-14 left-2.5 z-20 rounded-md border border-white/20 bg-f1-carbon/90 px-2.5 py-1.5 font-mono text-[10px] font-bold text-white shadow-md backdrop-blur sm:top-3 sm:left-3">
+          {isKo
+            ? `전 세계 ${circuits.length}개 F1 서킷 · 핀 클릭 시 바로 이동`
+            : `${circuits.length} F1 Circuits · Click any pin to zoom in`}
         </div>
       ) : null}
+
+      {/* Top-Right Interactive Control Bar */}
+      {engine === "google" ? (
+        <div className="absolute top-2.5 right-14 left-2.5 z-20 flex flex-wrap items-center justify-end gap-1 sm:top-3 sm:left-auto sm:gap-1.5">
+          {geoPoly && !worldMode ? (
+            <button
+              type="button"
+              onClick={handleToggleLapTour}
+              className={cn(
+                "cursor-pointer rounded-md border px-2 py-1 font-display text-[10px] font-bold tracking-wide uppercase shadow-md transition-colors sm:px-2.5 sm:py-1.5 sm:text-[11px]",
+                isLapTourActive
+                  ? "border-amber-400 bg-amber-500 text-black"
+                  : "border-f1-border bg-f1-surface/95 text-f1-text hover:border-f1-red hover:text-f1-red"
+              )}
+            >
+              {isLapTourActive
+                ? isKo
+                  ? "■ 정지"
+                  : "■ Stop"
+                : isKo
+                  ? "▶ 랩 투어"
+                  : "▶ Lap Tour"}
+            </button>
+          ) : null}
+
+          {geoPoly && !worldMode ? (
+            <button
+              type="button"
+              onClick={() => setShowDrsCorners((prev) => !prev)}
+              className={cn(
+                "cursor-pointer rounded-md border px-2 py-1 font-display text-[10px] font-bold tracking-wide uppercase shadow-md transition-colors sm:px-2.5 sm:py-1.5 sm:text-[11px]",
+                showDrsCorners
+                  ? "border-emerald-500 bg-emerald-600 text-white"
+                  : "border-f1-border bg-f1-surface/95 text-f1-text hover:border-emerald-500"
+              )}
+            >
+              {isKo ? "DRS·코너" : "DRS·Turns"}
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={handleToggleWorldMode}
+            className={cn(
+              "cursor-pointer rounded-md border px-2 py-1 font-display text-[10px] font-bold tracking-wide uppercase shadow-md transition-colors sm:px-2.5 sm:py-1.5 sm:text-[11px]",
+              worldMode
+                ? "border-f1-red bg-f1-red text-white"
+                : "border-f1-border bg-f1-surface/95 text-f1-text hover:border-f1-red hover:text-f1-red"
+            )}
+          >
+            {worldMode
+              ? isKo
+                ? "서킷 확대"
+                : "Circuit Zoom"
+              : isKo
+                ? `세계 ${circuits.length}서킷`
+                : `World (${circuits.length})`}
+          </button>
+
+          {geoPoly && !worldMode ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowTrackLine((prev) => !prev)}
+                className={cn(
+                  "cursor-pointer rounded-md border px-2 py-1 font-display text-[10px] font-bold tracking-wide uppercase shadow-md transition-colors sm:px-2.5 sm:py-1.5 sm:text-[11px]",
+                  showTrackLine
+                    ? "border-f1-red bg-f1-red text-white"
+                    : "border-f1-border bg-f1-surface/95 text-f1-text hover:border-f1-red"
+                )}
+              >
+                {showTrackLine
+                  ? isKo
+                    ? "트랙 선 ON"
+                    : "Track ON"
+                  : isKo
+                    ? "트랙 선 OFF"
+                    : "Track OFF"}
+              </button>
+              <button
+                type="button"
+                onClick={handleResetView}
+                title={isKo ? "서킷 전체 보기" : "Fit full circuit"}
+                className="cursor-pointer rounded-md border border-f1-border bg-f1-surface/95 px-2 py-1 font-mono text-[10px] font-bold text-f1-text shadow-md transition-colors hover:border-f1-red hover:text-f1-red sm:px-2.5 sm:py-1.5 sm:text-[11px]"
+              >
+                {isKo ? "재정렬 ↻" : "Fit ↻"}
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Bottom Overlays: Responsive Stack on Mobile -> Split Left/Right on Desktop */}
+      {!worldMode ? (
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-20 flex flex-col items-start gap-1.5 sm:right-14 sm:bottom-3 sm:left-3 sm:flex-row sm:items-end sm:justify-between">
+          {geoPoly && showTrackLine && engine === "google" ? (
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-md border border-white/15 bg-f1-carbon/90 p-1 font-mono text-[10px] font-bold text-white shadow-md backdrop-blur">
+              {(
+                [
+                  { key: "s1", label: "S1", color: SECTOR_COLORS.s1 },
+                  { key: "s2", label: "S2", color: SECTOR_COLORS.s2 },
+                  { key: "s3", label: "S3", color: SECTOR_COLORS.s3 },
+                ] as const
+              ).map((sec) => {
+                const active = focusedSector === sec.key;
+                return (
+                  <button
+                    key={sec.key}
+                    type="button"
+                    onClick={() => handleToggleSector(sec.key)}
+                    title={
+                      isKo
+                        ? `${sec.label} 구간만 확대 보기`
+                        : `Zoom to ${sec.label} sector`
+                    }
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 transition-colors",
+                      active
+                        ? "bg-white text-black"
+                        : "text-white hover:bg-white/15"
+                    )}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: sec.color }}
+                    />
+                    {sec.label}
+                  </button>
+                );
+              })}
+              {focusedSector ? (
+                <button
+                  type="button"
+                  onClick={handleResetView}
+                  className="cursor-pointer rounded bg-white/15 px-1.5 py-1 text-[9px] text-zinc-200 hover:bg-white/25"
+                >
+                  ALL
+                </button>
+              ) : null}
+              {showDrsCorners ? (
+                <span className="ml-0.5 inline-flex items-center gap-1 border-l border-white/15 pl-2 text-[9px] text-emerald-300">
+                  <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
+                  DRS
+                </span>
+              ) : null}
+              <span className="border-l border-white/15 pl-2 text-[9px] text-emerald-400">
+                {isKo ? "GPS 연동" : "GPS"}
+              </span>
+            </div>
+          ) : (
+            <div />
+          )}
+
+          <CircuitWeatherBadge
+            circuitId={activeCircuit.id}
+            latitude={activeCircuit.latitude}
+            longitude={activeCircuit.longitude}
+            isKo={isKo}
+          />
+        </div>
+      ) : null}
+
       {engine === "loading" ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-f1-carbon-deep/80 font-mono text-xs text-zinc-300">
           {isKo ? "구글 지도 불러오는 중..." : "Loading Google Maps..."}

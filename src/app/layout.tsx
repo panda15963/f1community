@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Titillium_Web } from "next/font/google";
 import type { ReactNode } from "react";
@@ -63,6 +64,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-full bg-f1-bg font-sans text-f1-text">
         <AppProviders>{children}</AppProviders>
+        <Analytics />
       </body>
     </html>
   );

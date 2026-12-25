@@ -6,6 +6,11 @@ import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { env } from "@/config/env";
 import { ROUTES } from "@/lib/constants/routes";
+import {
+  loadGoogleMapsJsApi,
+  type GoogleMapsMapInstance,
+  type GoogleMapsNamespace,
+} from "@/lib/maps/googleMapsLoader";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
@@ -26,53 +31,6 @@ interface MappedRound {
   race: Race;
   coords: GeoPoint;
   legDistanceKm: number; // distance from previous round (0 for R1)
-}
-
-interface GoogleMapsRuntime {
-  maps: {
-    Map: new (
-      el: HTMLElement,
-      opts: Record<string, unknown>
-    ) => {
-      fitBounds: (bounds: unknown, padding?: number) => void;
-      panTo: (pos: GeoPoint) => void;
-      setMapTypeId: (type: string) => void;
-    };
-    LatLngBounds: new () => { extend: (pos: GeoPoint) => void };
-    Polyline: new (opts: Record<string, unknown>) => {
-      setMap: (map: unknown) => void;
-      set: (key: string, value: unknown) => void;
-    };
-    Marker: new (opts: Record<string, unknown>) => {
-      setMap: (map: unknown) => void;
-      addListener: (ev: string, cb: () => void) => void;
-    };
-    SymbolPath: { FORWARD_CLOSED_ARROW: unknown; CIRCLE: unknown };
-  };
-}
-
-function getGoogleMaps(): GoogleMapsRuntime | null {
-  if (typeof window === "undefined") return null;
-  const g = (window as unknown as { google?: GoogleMapsRuntime }).google;
-  return g?.maps ? g : null;
-}
-
-let routeGmapsLoader: Promise<GoogleMapsRuntime | null> | null = null;
-function loadGoogleMapsApi(apiKey: string): Promise<GoogleMapsRuntime | null> {
-  const existing = getGoogleMaps();
-  if (existing) return Promise.resolve(existing);
-  if (routeGmapsLoader) return routeGmapsLoader;
-
-  routeGmapsLoader = new Promise((resolve) => {
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&v=weekly`;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => resolve(getGoogleMaps());
-    script.onerror = () => resolve(null);
-    document.head.appendChild(script);
-  });
-  return routeGmapsLoader;
 }
 
 // Equirectangular projection matching 1000 x 480 world viewport
@@ -153,10 +111,10 @@ export function SeasonRouteMap({
   const [gmapsReady, setGmapsReady] = useState(false);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<InstanceType<
-    GoogleMapsRuntime["maps"]["Map"]
-  > | null>(null);
+  const gmapsApiRef = useRef<GoogleMapsNamespace | null>(null);
+  const mapInstanceRef = useRef<GoogleMapsMapInstance | null>(null);
   const overlaysRef = useRef<Array<{ setMap: (m: unknown) => void }>>([]);
+  const markersRef = useRef<Array<{ setMap: (m: unknown) => void }>>([]);
 
   const safeIndex =
     mappedRounds.length > 0
@@ -195,133 +153,161 @@ export function SeasonRouteMap({
     return () => window.clearInterval(timer);
   }, [isPlayingTour, mappedRounds.length]);
 
-  // Mount & redraw native Google Maps JS API route when API key is configured
+  // Mount & redraw native Google Maps JS API route polyline when season/mapType changes
   useEffect(() => {
     if (!hasGoogleApiKey || mappedRounds.length === 0) return;
     let cancelled = false;
     let rafId: number | null = null;
 
-    void loadGoogleMapsApi(env.googleMapsApiKey).then((g) => {
-      if (cancelled || !g || !mapContainerRef.current) return;
-      setGmapsReady(true);
+    void loadGoogleMapsJsApi(env.googleMapsApiKey, locale)
+      .then((gmaps) => {
+        if (cancelled || !mapContainerRef.current) return;
+        gmapsApiRef.current = gmaps;
 
-      if (!mapInstanceRef.current) {
-        mapInstanceRef.current = new g.maps.Map(mapContainerRef.current, {
-          center: mappedRounds[0].coords,
-          zoom: 2,
-          mapTypeId: mapType,
-          scrollwheel: true,
-          gestureHandling: "greedy",
-          streetViewControl: false,
-          fullscreenControl: true,
+        if (!mapInstanceRef.current) {
+          mapInstanceRef.current = new gmaps.Map(mapContainerRef.current, {
+            center: mappedRounds[0].coords,
+            zoom: 2,
+            mapTypeId: mapType,
+            scrollwheel: true,
+            gestureHandling: "greedy",
+            streetViewControl: false,
+            fullscreenControl: true,
+          });
+        } else {
+          mapInstanceRef.current.setMapTypeId(mapType);
+        }
+
+        setGmapsReady(true);
+
+        const map = mapInstanceRef.current;
+        // Clear previous season route polyline
+        for (const ov of overlaysRef.current) ov.setMap(null);
+        overlaysRef.current = [];
+
+        const bounds = new gmaps.LatLngBounds();
+        const path = mappedRounds.map((r) => {
+          bounds.extend(r.coords);
+          return r.coords;
         });
-      } else {
-        mapInstanceRef.current.setMapTypeId(mapType);
-      }
 
-      const map = mapInstanceRef.current;
-      // Clear previous season overlays
-      for (const ov of overlaysRef.current) ov.setMap(null);
-      overlaysRef.current = [];
-
-      const bounds = new g.maps.LatLngBounds();
-      const path = mappedRounds.map((r) => {
-        bounds.extend(r.coords);
-        return r.coords;
-      });
-
-      const arrowIcon = {
-        path: g.maps.SymbolPath.FORWARD_CLOSED_ARROW,
-        scale: 3.1,
-        fillColor: "#FFFFFF",
-        fillOpacity: 1,
-        strokeColor: "#0B0B10",
-        strokeWeight: 1.3,
-      };
-      const buildRouteIcons = (shiftPct: number) =>
-        [0, 25, 50, 75].map((base) => ({
-          icon: arrowIcon,
-          offset: `${((base + shiftPct) % 100).toFixed(2)}%`,
-        }));
-
-      // Full season ordered geodesic polyline (R1 -> Final) with animated directional arrows
-      const routeLine = new g.maps.Polyline({
-        path,
-        geodesic: true,
-        strokeColor: "#E10600",
-        strokeOpacity: 0.9,
-        strokeWeight: 3,
-        icons: buildRouteIcons(0),
-        map,
-      });
-      overlaysRef.current.push(routeLine);
-
-      const reducedMotion = window.matchMedia?.(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
-      if (!reducedMotion && path.length >= 2) {
-        const tourDurationMs = Math.max(12_000, path.length * 800);
-        let lastTs = 0;
-        const step = (ts: number) => {
-          if (cancelled) return;
-          if (ts - lastTs >= 40) {
-            lastTs = ts;
-            const pct = ((ts % tourDurationMs) / tourDurationMs) * 100;
-            routeLine.set("icons", buildRouteIcons(pct));
-          }
-          rafId = window.requestAnimationFrame(step);
+        const arrowIcon = {
+          path: gmaps.SymbolPath.FORWARD_CLOSED_ARROW,
+          scale: 3.1,
+          fillColor: "#FFFFFF",
+          fillOpacity: 1,
+          strokeColor: "#0B0B10",
+          strokeWeight: 1.3,
         };
-        rafId = window.requestAnimationFrame(step);
-      }
+        const buildRouteIcons = (shiftPct: number) =>
+          [0, 25, 50, 75].map((base) => ({
+            icon: arrowIcon,
+            offset: `${((base + shiftPct) % 100).toFixed(2)}%`,
+          }));
 
-      // Numbered round markers (1..N)
-      mappedRounds.forEach((item, idx) => {
-        const isFirst = idx === 0;
-        const isLast = idx === mappedRounds.length - 1;
-        const isSelected = idx === safeIndex;
-        const fillColor = isFirst
-          ? "#10B981"
-          : isLast
-            ? "#F59E0B"
-            : isSelected
-              ? "#FFFFFF"
-              : "#E10600";
-
-        const marker = new g.maps.Marker({
-          position: item.coords,
+        // Full season ordered geodesic polyline (R1 -> Final) with animated directional arrows
+        const routeLine = new gmaps.Polyline({
+          path,
+          geodesic: true,
+          strokeColor: "#E10600",
+          strokeOpacity: 0.9,
+          strokeWeight: 3,
+          icons: buildRouteIcons(0),
           map,
-          title: `R${item.race.round} · ${item.race.name} (${item.race.circuitName})`,
-          label: {
-            text: String(item.race.round),
-            color: isSelected && !isFirst && !isLast ? "#E10600" : "#FFFFFF",
-            fontSize: "10px",
-            fontWeight: "900",
-          },
-          icon: {
-            path: g.maps.SymbolPath.CIRCLE,
-            scale: isSelected ? 12 : isFirst || isLast ? 11 : 9,
-            fillColor,
-            fillOpacity: 1,
-            strokeColor: "#0B0B10",
-            strokeWeight: 1.8,
-          },
-          zIndex: isSelected ? 30 : isFirst || isLast ? 20 : 10,
         });
-        marker.addListener("click", () => {
-          setIsPlayingTour(false);
-          setActiveIndex(idx);
-        });
-        overlaysRef.current.push(marker);
-      });
+        overlaysRef.current.push(routeLine);
 
-      map.fitBounds(bounds, 40);
-    });
+        const reducedMotion = window.matchMedia?.(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        if (!reducedMotion && path.length >= 2) {
+          const tourDurationMs = Math.max(12_000, path.length * 800);
+          let lastTs = 0;
+          const step = (ts: number) => {
+            if (cancelled) return;
+            if (ts - lastTs >= 40) {
+              lastTs = ts;
+              const pct = ((ts % tourDurationMs) / tourDurationMs) * 100;
+              routeLine.set("icons", buildRouteIcons(pct));
+            }
+            rafId = window.requestAnimationFrame(step);
+          };
+          rafId = window.requestAnimationFrame(step);
+        }
+
+        map.fitBounds?.(bounds, 40);
+      })
+      .catch(() => {
+        // Keep SVG fallback map when Google Maps fails to load
+      });
 
     return () => {
       cancelled = true;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [hasGoogleApiKey, mappedRounds, mapType, safeIndex]);
+  }, [hasGoogleApiKey, mappedRounds, mapType, locale]);
+
+  // Update numbered round markers (1..N) without resetting zoom/pan or polyline animation
+  useEffect(() => {
+    const gmaps = gmapsApiRef.current;
+    const map = mapInstanceRef.current;
+    if (
+      !hasGoogleApiKey ||
+      !gmapsReady ||
+      !gmaps ||
+      !map ||
+      mappedRounds.length === 0
+    ) {
+      return;
+    }
+
+    for (const marker of markersRef.current) marker.setMap(null);
+    markersRef.current = [];
+
+    mappedRounds.forEach((item, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === mappedRounds.length - 1;
+      const isSelected = idx === safeIndex;
+      const fillColor = isFirst
+        ? "#10B981"
+        : isLast
+          ? "#F59E0B"
+          : isSelected
+            ? "#FFFFFF"
+            : "#E10600";
+
+      const marker = new gmaps.Marker({
+        position: item.coords,
+        map,
+        title: `R${item.race.round} · ${item.race.name} (${item.race.circuitName})`,
+        label: {
+          text: String(item.race.round),
+          color: isSelected && !isFirst && !isLast ? "#E10600" : "#FFFFFF",
+          fontSize: "10px",
+          fontWeight: "900",
+        },
+        icon: {
+          path: gmaps.SymbolPath.CIRCLE,
+          scale: isSelected ? 12 : isFirst || isLast ? 11 : 9,
+          fillColor,
+          fillOpacity: 1,
+          strokeColor: "#0B0B10",
+          strokeWeight: 1.8,
+        },
+        zIndex: isSelected ? 30 : isFirst || isLast ? 20 : 10,
+      });
+      marker.addListener?.("click", () => {
+        setIsPlayingTour(false);
+        setActiveIndex(idx);
+      });
+      markersRef.current.push(marker);
+    });
+
+    return () => {
+      for (const marker of markersRef.current) marker.setMap(null);
+      markersRef.current = [];
+    };
+  }, [hasGoogleApiKey, gmapsReady, mappedRounds, safeIndex]);
 
   // Pan Google Map during playback
   useEffect(() => {

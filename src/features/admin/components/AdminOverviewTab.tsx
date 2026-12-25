@@ -8,6 +8,7 @@ import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
 import {
   formatKrw,
+  formatUsdCents,
   type PaymentOrderRow,
 } from "@/features/payments/constants/plans";
 import type { Race } from "@/features/race/types/race";
@@ -182,10 +183,12 @@ export function AdminOverviewTab({
 
   const paidMembersCount = members.filter((m) => m.plan !== "free").length;
   const completedPayments = payments.filter((p) => p.status === "DONE");
-  const totalRevenueKrw = completedPayments.reduce(
-    (sum, p) => sum + p.amount,
-    0
-  );
+  const totalRevenueKrw = completedPayments
+    .filter((p) => (p.currency ?? "KRW").toUpperCase() === "KRW")
+    .reduce((sum, p) => sum + p.amount, 0);
+  const totalRevenueUsdCents = completedPayments
+    .filter((p) => (p.currency ?? "KRW").toUpperCase() === "USD")
+    .reduce((sum, p) => sum + p.amount, 0);
 
   const kpiItems = [
     {
@@ -217,10 +220,18 @@ export function AdminOverviewTab({
     },
     {
       label: isKo ? "누적 결제 매출" : "Total Revenue",
-      value: formatKrw(totalRevenueKrw),
-      sub: isKo
-        ? `승인 ${completedPayments.length}건`
-        : `${completedPayments.length} Paid Orders`,
+      value:
+        totalRevenueKrw === 0 && totalRevenueUsdCents > 0
+          ? formatUsdCents(totalRevenueUsdCents)
+          : formatKrw(totalRevenueKrw),
+      sub:
+        totalRevenueKrw > 0 && totalRevenueUsdCents > 0
+          ? isKo
+            ? `승인 ${completedPayments.length}건 · +${formatUsdCents(totalRevenueUsdCents)} USD`
+            : `${completedPayments.length} Paid · +${formatUsdCents(totalRevenueUsdCents)} USD`
+          : isKo
+            ? `승인 ${completedPayments.length}건`
+            : `${completedPayments.length} Paid Orders`,
     },
     {
       label: isKo ? "푸시 구독" : "Push Subscribers",

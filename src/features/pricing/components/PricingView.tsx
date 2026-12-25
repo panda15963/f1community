@@ -242,7 +242,7 @@ export function PricingView({ paddleReady = false }: PricingViewProps) {
   } | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  // Sync default payment gateway to verified IP region (/api/geo): Korea -> Toss (KRW), Overseas -> Lemon Squeezy (USD)
+  // Sync default payment gateway to verified IP region (/api/geo): Korea -> Toss (KRW), Overseas -> Paddle Billing (USD)
   useEffect(() => {
     let active = true;
     fetch("/api/geo", { cache: "no-store" })

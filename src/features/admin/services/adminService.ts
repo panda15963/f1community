@@ -299,7 +299,9 @@ export async function getAdminConsoleBundle(
   }));
 
   const donePayments = payments.filter((p) => p.status === "DONE");
-  const totalRevenueKrw = donePayments.reduce((acc, p) => acc + p.amount, 0);
+  const totalRevenueKrw = donePayments
+    .filter((p) => (p.currency ?? "KRW").toUpperCase() === "KRW")
+    .reduce((acc, p) => acc + p.amount, 0);
 
   return {
     stats: {

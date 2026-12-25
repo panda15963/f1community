@@ -38,6 +38,7 @@ const CACHEABLE_PUBLIC_API_PREFIXES = [
   "/api/f1/standings",
   "/api/f1/videos",
   "/api/f1/circuit-telemetry",
+  "/api/f1/circuit-weather",
   "/api/f1/race-telemetry",
   "/api/f1/team-radio",
   "/api/radio/countries",

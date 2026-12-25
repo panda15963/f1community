@@ -67,6 +67,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const isNonTossOrder =
+    (order.currency ?? "KRW").toUpperCase() !== "KRW" ||
+    order.order_id.startsWith("f1pd_") ||
+    order.payment_key.startsWith("txn_");
+
+  if (isNonTossOrder) {
+    return NextResponse.json(
+      {
+        error:
+          "Paddle 글로벌 결제는 Toss 환불 API로 취소할 수 없습니다. Paddle 대시보드에서 환불 처리하면 웹훅으로 자동 반영됩니다.",
+      },
+      { status: 400 }
+    );
+  }
+
   if (hasTossServerEnv()) {
     const authHeader = `Basic ${Buffer.from(`${env.tossSecretKey}:`).toString("base64")}`;
     const tossRes = await fetch(

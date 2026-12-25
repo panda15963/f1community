@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const serverUrl =
   process.env.CAPACITOR_SERVER_URL?.trim() ||
-  "https://f1community-nine.vercel.app";
+  "https://f1community-minseok-chois-projects.vercel.app";
 
 const config: CapacitorConfig = {
   appId: "com.f1community.app",
@@ -15,6 +15,7 @@ const config: CapacitorConfig = {
           cleartext: serverUrl.startsWith("http://"),
           allowNavigation: [
             "*.tosspayments.com",
+            "*.paddle.com",
             "pay.toss.im",
             "*.toss.im",
             "*.kakaopay.com",

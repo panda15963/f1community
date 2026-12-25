@@ -6,6 +6,7 @@ import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
 import {
   formatKrw,
+  formatUsdCents,
   type PaymentOrderRow,
 } from "@/features/payments/constants/plans";
 import type { Team } from "@/features/team/types/team";
@@ -214,23 +215,34 @@ export function AdminAnalyticsCharts({
     return { rows, maxCount };
   }, [posts, isKo]);
 
-  // 3b. Revenue by Plan / Status
+  // 3b. Revenue by Plan / Status (KRW separated from USD cents)
   const revenueBreakdown = useMemo(() => {
     const done = payments.filter((p) => p.status === "DONE");
-    const canceled = payments.filter((p) => p.status === "CANCELED");
-    const proMonthly = done
+    const doneKrw = done.filter(
+      (p) => (p.currency ?? "KRW").toUpperCase() === "KRW"
+    );
+    const doneUsd = done.filter(
+      (p) => (p.currency ?? "KRW").toUpperCase() === "USD"
+    );
+    const canceledKrw = payments.filter(
+      (p) =>
+        p.status === "CANCELED" &&
+        (p.currency ?? "KRW").toUpperCase() === "KRW"
+    );
+    const proMonthly = doneKrw
       .filter((p) => p.plan === "pro" && p.billingCycle === "monthly")
       .reduce((sum, p) => sum + p.amount, 0);
-    const proYearly = done
+    const proYearly = doneKrw
       .filter((p) => p.plan === "pro" && p.billingCycle === "yearly")
       .reduce((sum, p) => sum + p.amount, 0);
-    const vipMonthly = done
+    const vipMonthly = doneKrw
       .filter((p) => p.plan === "vip" && p.billingCycle === "monthly")
       .reduce((sum, p) => sum + p.amount, 0);
-    const vipYearly = done
+    const vipYearly = doneKrw
       .filter((p) => p.plan === "vip" && p.billingCycle === "yearly")
       .reduce((sum, p) => sum + p.amount, 0);
-    const refunded = canceled.reduce((sum, p) => sum + p.amount, 0);
+    const refunded = canceledKrw.reduce((sum, p) => sum + p.amount, 0);
+    const usdNetCents = doneUsd.reduce((sum, p) => sum + p.amount, 0);
 
     const rows = [
       {
@@ -266,7 +278,13 @@ export function AdminAnalyticsCharts({
     ];
     const maxAmount = Math.max(1, ...rows.map((r) => r.amount));
     const netRevenue = proMonthly + proYearly + vipMonthly + vipYearly;
-    return { rows, maxAmount, netRevenue, doneCount: done.length };
+    return {
+      rows,
+      maxAmount,
+      netRevenue,
+      usdNetCents,
+      doneCount: done.length,
+    };
   }, [payments, isKo]);
 
   // 3c. Audit Logs by Category
@@ -802,13 +820,18 @@ export function AdminAnalyticsCharts({
             : breakdownMode === "revenue"
               ? (
                   <>
-                    <div className="flex items-center justify-between rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs">
                       <span className="font-display font-bold text-f1-text-secondary">
-                        {isKo ? "순 승인 매출" : "Net Approved Revenue"}
+                        {isKo
+                          ? "순 승인 매출 (KRW 기준)"
+                          : "Net Approved Revenue (KRW)"}
                       </span>
                       <span className="font-mono text-sm font-black text-f1-text tabular-nums">
-                        {formatKrw(revenueBreakdown.netRevenue)} (
-                        {revenueBreakdown.doneCount}
+                        {formatKrw(revenueBreakdown.netRevenue)}
+                        {revenueBreakdown.usdNetCents > 0
+                          ? ` · +${formatUsdCents(revenueBreakdown.usdNetCents)} USD`
+                          : ""}{" "}
+                        ({revenueBreakdown.doneCount}
                         {isKo ? "건" : " orders"})
                       </span>
                     </div>
