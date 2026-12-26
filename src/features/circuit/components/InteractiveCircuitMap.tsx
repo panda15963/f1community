@@ -4,17 +4,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { env } from "@/config/env";
 import {
   loadGoogleMapsJsApi,
+  subscribeGoogleMapsAuthFailure,
   type GoogleMapsMapInstance,
   type GoogleMapsMarkerInstance,
   type GoogleMapsPolylineInstance,
 } from "@/lib/maps/googleMapsLoader";
 import { cn } from "@/lib/utils/cn";
+import { getCircuitGeoPolyline } from "../constants/circuitGeoPolylines";
 import {
-  getCircuitGeoPolyline,
-  type CircuitGeoPolyline,
-} from "../constants/circuitGeoPolylines";
-import {
+  buildCheckeredStartDataUrl,
   buildCircuitSectorGeometry,
+  buildCornerBadgeDataUrl,
+  buildDrsBadgeDataUrl,
+  buildEmbedTrackGeometry,
+  buildSectorBadgeDataUrl,
   SECTOR_COLORS,
   type GeoLatLng,
 } from "../constants/circuitMapMeta";
@@ -32,26 +35,6 @@ interface InteractiveCircuitMapProps {
   onSelectCircuit: (circuitId: string) => void;
 }
 
-function buildCheckeredStartDataUrl(angleDeg: number): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-16 -16 32 32"><g transform="rotate(${angleDeg})"><rect x="-4" y="-11" width="8" height="22" rx="1.5" fill="#0B0B10" stroke="#FFFFFF" stroke-width="1.4"/><rect x="-3" y="-10" width="3" height="3.3" fill="#FFFFFF"/><rect x="0" y="-6.7" width="3" height="3.3" fill="#FFFFFF"/><rect x="-3" y="-3.4" width="3" height="3.4" fill="#FFFFFF"/><rect x="0" y="0" width="3" height="3.4" fill="#FFFFFF"/><rect x="-3" y="3.4" width="3" height="3.3" fill="#FFFFFF"/><rect x="0" y="6.7" width="3" height="3.3" fill="#FFFFFF"/></g></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
-function buildSectorDividerDataUrl(color: string, label: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="#0B0B10" stroke="${color}" stroke-width="2.2"/><text x="12" y="15.2" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" font-weight="900">${label}</text></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
-function buildDrsBadgeDataUrl(label: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="20" viewBox="0 0 44 20"><rect x="1" y="1" width="42" height="18" rx="5" fill="#052E16" fill-opacity="0.95" stroke="#22C55E" stroke-width="1.5"/><text x="22" y="13.2" text-anchor="middle" fill="#86EFAC" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" font-weight="900">${label}</text></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
-function buildCornerBadgeDataUrl(label: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="20" viewBox="0 0 28 20"><rect x="1" y="1" width="26" height="18" rx="9" fill="#0B0B10" fill-opacity="0.92" stroke="#E4E4E7" stroke-width="1.4"/><text x="14" y="13.2" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="8.5" font-weight="900">${label}</text></svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
 function buildWorldCircuitPinDataUrl(
   label: string,
   isActive: boolean
@@ -61,72 +44,6 @@ function buildWorldCircuitPinDataUrl(
   const stroke = isActive ? "#E10600" : "#0B0B10";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="38" height="24" viewBox="0 0 38 24"><rect x="1.5" y="1.5" width="35" height="21" rx="10.5" fill="${bg}" stroke="${stroke}" stroke-width="2"/><text x="19" y="15.2" text-anchor="middle" fill="${fg}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="9" font-weight="900">${label}</text></svg>`;
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
-/** Standard Google / Web Mercator pixel coordinate at integer zoom level */
-function latLngToWorldPx(
-  lat: number,
-  lng: number,
-  zoom: number
-): [number, number] {
-  const scale = 256 * Math.pow(2, zoom);
-  const x = ((lng + 180) / 360) * scale;
-  const sinLat = Math.sin((lat * Math.PI) / 180);
-  const y =
-    (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
-  return [x, y];
-}
-
-interface EmbedTrackOverlay {
-  pathD: string;
-  startX: number;
-  startY: number;
-  startAngleDeg: number;
-}
-
-function buildEmbedTrackOverlay(
-  poly: CircuitGeoPolyline | null
-): EmbedTrackOverlay | null {
-  if (!poly || poly.coords.length < 3) return null;
-  const [cx, cy] = latLngToWorldPx(poly.centerLat, poly.centerLng, poly.zoom);
-  const pts = poly.coords.map(([lat, lng]) => {
-    const [x, y] = latLngToWorldPx(lat, lng, poly.zoom);
-    return [Number((x - cx).toFixed(1)), Number((y - cy).toFixed(1))] as const;
-  });
-
-  const closed = [...pts, pts[0]];
-  let startAngleDeg = 0;
-  for (let i = 0; i < closed.length - 1; i++) {
-    const segLen = Math.hypot(
-      closed[i + 1][0] - closed[i][0],
-      closed[i + 1][1] - closed[i][1]
-    );
-    if (segLen > 1) {
-      startAngleDeg = Number(
-        (
-          (Math.atan2(
-            closed[i + 1][1] - closed[i][1],
-            closed[i + 1][0] - closed[i][0]
-          ) *
-            180) /
-          Math.PI
-        ).toFixed(1)
-      );
-      break;
-    }
-  }
-
-  const pathD =
-    pts
-      .map(([dx, dy], idx) => `${idx === 0 ? "M" : "L"}${dx} ${dy}`)
-      .join(" ") + " Z";
-
-  return {
-    pathD,
-    startX: pts[0][0],
-    startY: pts[0][1],
-    startAngleDeg,
-  };
 }
 
 function buildShortCircuitCode(circuit: MappedCircuit): string {
@@ -150,6 +67,8 @@ export function InteractiveCircuitMap({
   const polylinesRef = useRef<GoogleMapsPolylineInstance[]>([]);
   const worldMarkersRef = useRef<GoogleMapsMarkerInstance[]>([]);
   const tourCarMarkerRef = useRef<GoogleMapsMarkerInstance | null>(null);
+  const lapHudBarRef = useRef<HTMLDivElement | null>(null);
+  const lapHudPctRef = useRef<HTMLSpanElement | null>(null);
 
   const [engine, setEngine] = useState<"loading" | "google" | "embed">(
     apiKey ? "loading" : "embed"
@@ -165,10 +84,7 @@ export function InteractiveCircuitMap({
     sector: SectorKey;
   } | null>(null);
   const [lapTourCircuitId, setLapTourCircuitId] = useState<string | null>(null);
-  const [lapTourHud, setLapTourHud] = useState<{
-    pct: number;
-    sector: SectorKey;
-  }>({ pct: 0, sector: "s1" });
+  const [lapTourSector, setLapTourSector] = useState<SectorKey>("s1");
   const [embedResetTick, setEmbedResetTick] = useState(0);
   const [googleFitTick, setGoogleFitTick] = useState(0);
   const lastFittedKeyRef = useRef<string | null>(null);
@@ -206,8 +122,8 @@ export function InteractiveCircuitMap({
   }, [activeCircuit.id, closedPath, geoPoly]);
 
   const embedOverlay = useMemo(
-    () => buildEmbedTrackOverlay(geoPoly),
-    [geoPoly]
+    () => buildEmbedTrackGeometry(geoPoly, sectorGeo),
+    [geoPoly, sectorGeo]
   );
 
   // 1. Load official Google Maps JS API
@@ -217,14 +133,12 @@ export function InteractiveCircuitMap({
     if (!container) return;
 
     let cancelled = false;
-    const prevAuthFailure = window.gm_authFailure;
-    window.gm_authFailure = () => {
+    const unsubscribeAuth = subscribeGoogleMapsAuthFailure(() => {
       if (!cancelled) {
         setFallbackReason("auth");
         setEngine("embed");
       }
-      prevAuthFailure?.();
-    };
+    });
 
     async function initGoogleMap() {
       if (!container) return;
@@ -239,6 +153,7 @@ export function InteractiveCircuitMap({
           },
           zoom: geoPoly?.zoom ?? 15,
           mapTypeId: mapType === "k" ? "hybrid" : "roadmap",
+          backgroundColor: "#0B0B10",
           gestureHandling: "greedy",
           scrollwheel: true,
           mapTypeControl: false,
@@ -262,7 +177,7 @@ export function InteractiveCircuitMap({
 
     return () => {
       cancelled = true;
-      window.gm_authFailure = prevAuthFailure;
+      unsubscribeAuth();
       polylinesRef.current.forEach((p) => p.setMap(null));
       polylinesRef.current = [];
       markersRef.current.forEach((m) => m.setMap(null));
@@ -441,21 +356,29 @@ export function InteractiveCircuitMap({
           }
         }
 
-        // Gliding directional arrows (paused during Virtual Lap Tour so the Follow-Cam F1 car takes center stage)
+        // Sector-colored gliding directional arrows (paused during Virtual Lap Tour so the Follow-Cam F1 car takes center stage)
         if (!isLapTourActive) {
-          const arrowIcon = {
-            path: 1, // FORWARD_CLOSED_ARROW
-            scale: 3.1,
-            fillColor: "#FFFFFF",
-            fillOpacity: 1,
-            strokeColor: "#0B0B10",
-            strokeWeight: 1.5,
-          };
+          const getSectorForPct = (pct: number): SectorKey =>
+            pct < 33.333 ? "s1" : pct < 66.667 ? "s2" : "s3";
+
           const buildArrowIcons = (shiftPct: number) =>
-            [0, 20, 40, 60, 80].map((base) => ({
-              icon: arrowIcon,
-              offset: `${((base + shiftPct) % 100).toFixed(2)}%`,
-            }));
+            [0, 20, 40, 60, 80].map((base) => {
+              const pct = (base + shiftPct) % 100;
+              const sec = getSectorForPct(pct);
+              const dimmed = focusedSector !== null && focusedSector !== sec;
+              return {
+                icon: {
+                  path: 1, // FORWARD_CLOSED_ARROW
+                  scale: 3.3,
+                  fillColor: SECTOR_COLORS[sec],
+                  fillOpacity: dimmed ? 0.25 : 1,
+                  strokeColor: "#FFFFFF",
+                  strokeOpacity: dimmed ? 0.3 : 1,
+                  strokeWeight: 1.5,
+                },
+                offset: `${pct.toFixed(2)}%`,
+              };
+            });
 
           const arrowCarrier = new gmaps.Polyline({
             path: closedPath,
@@ -503,7 +426,20 @@ export function InteractiveCircuitMap({
           })
         );
 
-        // S2 & S3 Sector Split Markers
+        // S1, S2 & S3 Sector Logo Markers
+        nextMarkers.push(
+          new gmaps.Marker({
+            position: sectorGeo.pointAtFraction(1 / 6).position,
+            map,
+            title: "Sector 1 (S1)",
+            zIndex: 26,
+            icon: {
+              url: buildSectorBadgeDataUrl(SECTOR_COLORS.s1, "S1"),
+              ...(gmaps.Size ? { scaledSize: new gmaps.Size(22, 22) } : {}),
+              ...(gmaps.Point ? { anchor: new gmaps.Point(11, 11) } : {}),
+            },
+          })
+        );
         if (sectorGeo.s2.length > 0) {
           nextMarkers.push(
             new gmaps.Marker({
@@ -512,7 +448,7 @@ export function InteractiveCircuitMap({
               title: "Sector 2 Start (S2)",
               zIndex: 26,
               icon: {
-                url: buildSectorDividerDataUrl(SECTOR_COLORS.s2, "S2"),
+                url: buildSectorBadgeDataUrl(SECTOR_COLORS.s2, "S2"),
                 ...(gmaps.Size ? { scaledSize: new gmaps.Size(22, 22) } : {}),
                 ...(gmaps.Point ? { anchor: new gmaps.Point(11, 11) } : {}),
               },
@@ -527,7 +463,7 @@ export function InteractiveCircuitMap({
               title: "Sector 3 Start (S3)",
               zIndex: 26,
               icon: {
-                url: buildSectorDividerDataUrl(SECTOR_COLORS.s3, "S3"),
+                url: buildSectorBadgeDataUrl(SECTOR_COLORS.s3, "S3"),
                 ...(gmaps.Size ? { scaledSize: new gmaps.Size(22, 22) } : {}),
                 ...(gmaps.Point ? { anchor: new gmaps.Point(11, 11) } : {}),
               },
@@ -592,7 +528,7 @@ export function InteractiveCircuitMap({
     onSelectCircuit,
   ]);
 
-  // 4. Feature 1: Virtual Lap Tour (Follow-Cam 주행 모드 + 45° Tilt)
+  // 4. Feature 1: Virtual Lap Tour (Zoomed-In 60fps Smooth Arrow Follow-Cam)
   useEffect(() => {
     tourCarMarkerRef.current?.setMap(null);
     tourCarMarkerRef.current = null;
@@ -611,18 +547,37 @@ export function InteractiveCircuitMap({
     const map = googleMapRef.current;
 
     const initial = sectorGeo.pointAtFraction(0);
-    map.setZoom(Math.max(geoPoly.zoom + 2, 17));
-    map.setTilt?.(mapType === "k" ? 45 : 0);
-    map.panTo(initial.position);
+    // Zoom in tightly on the moving arrow so corners & track kerbs are clearly visible
+    const followZoom = 18;
+    const applyCamera = (pos: GeoLatLng, zoom?: number) => {
+      if (map.moveCamera) {
+        map.moveCamera({
+          center: pos,
+          ...(typeof zoom === "number" ? { zoom, tilt: 0 } : {}),
+        });
+      } else {
+        if (typeof zoom === "number") {
+          map.setTilt?.(0);
+          map.setZoom(zoom);
+        }
+        if (map.setCenter) {
+          map.setCenter(pos);
+        } else {
+          map.panTo(pos);
+        }
+      }
+    };
+
+    applyCamera(initial.position, followZoom);
 
     const buildCarIcon = (headingDeg: number, sector: SectorKey) => ({
       path: 1, // FORWARD_CLOSED_ARROW
-      scale: 5.5,
+      scale: 6.5,
       rotation: headingDeg,
       fillColor: SECTOR_COLORS[sector],
       fillOpacity: 1,
       strokeColor: "#FFFFFF",
-      strokeWeight: 2.2,
+      strokeWeight: 2.4,
     });
 
     const carMarker = new gmaps.Marker({
@@ -630,62 +585,109 @@ export function InteractiveCircuitMap({
       map,
       title: `${activeCircuit.name} Virtual Lap Car`,
       zIndex: 45,
+      optimized: false,
       icon: buildCarIcon(initial.headingDeg, initial.sector),
     });
     tourCarMarkerRef.current = carMarker;
 
-    const lapDurationMs = 22_000;
-    const startedAt = performance.now();
+    const cosLat = Math.max(0.1, Math.cos((geoPoly.centerLat * Math.PI) / 180));
+    const computeBearing = (from: GeoLatLng, to: GeoLatLng) => {
+      const dy = to.lat - from.lat;
+      const dx = (to.lng - from.lng) * cosLat;
+      return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+    };
+
+    const lerpAngleDeg = (current: number, target: number, alpha: number) => {
+      const diff = ((((target - current) % 360) + 540) % 360) - 180;
+      return (current + diff * alpha + 360) % 360;
+    };
+
+    // Slightly calmer pace at zoom 18 so surrounding tiles stay preloaded without white edges
+    const lapDurationMs = 36_000;
+    const warmupDelayMs = 420;
+    let startedAt = 0;
+    let prevTs = 0;
     let rafId: number | null = null;
-    let lastFrameTs = 0;
-    let lastPanTs = 0;
-    let lastHudTs = 0;
-    let lastHeading = initial.headingDeg;
+    let warmupTimer: number | null = null;
+    let camLat = initial.position.lat;
+    let camLng = initial.position.lng;
+    let smoothHeading = initial.headingDeg;
+    let renderedHeading = initial.headingDeg;
     let lastSector: SectorKey = initial.sector;
+    let lastRenderedPct = -1;
+    if (lapHudBarRef.current) lapHudBarRef.current.style.width = "0%";
+    if (lapHudPctRef.current) lapHudPctRef.current.textContent = "0%";
 
     const tick = (now: number) => {
-      if (now - lastFrameTs >= 33) {
-        lastFrameTs = now;
-        const elapsed = now - startedAt;
-        const frac = (elapsed % lapDurationMs) / lapDurationMs;
-        const sample = sectorGeo.pointAtFraction(frac);
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevTs) / 1000));
+      prevTs = now;
 
-        carMarker.setPosition?.(sample.position);
+      const elapsed = now - startedAt;
+      const frac = (elapsed % lapDurationMs) / lapDurationMs;
+      const sample = sectorGeo.pointAtFraction(frac);
 
-        // Only rebuild marker icon when heading shifts >= 2° or sector changes
-        const rawDelta = Math.abs(sample.headingDeg - lastHeading);
-        const headingDelta = Math.min(rawDelta, 360 - rawDelta);
-        if (headingDelta >= 2 || sample.sector !== lastSector) {
-          lastHeading = sample.headingDeg;
-          lastSector = sample.sector;
-          carMarker.setIcon?.(buildCarIcon(sample.headingDeg, sample.sector));
-        }
+      // Look slightly ahead along the track for natural corner steering while keeping arrow centered
+      const lookAhead = sectorGeo.pointAtFraction(frac + 0.006);
+      const targetHeading = computeBearing(sample.position, lookAhead.position);
 
-        if (now - lastPanTs >= 140) {
-          lastPanTs = now;
-          map.panTo(sample.position);
+      const headingAlpha = 1 - Math.exp(-9.5 * dt);
+      const camAlpha = 1 - Math.exp(-7 * dt);
+
+      smoothHeading = lerpAngleDeg(smoothHeading, targetHeading, headingAlpha);
+
+      const camTargetLat =
+        sample.position.lat * 0.88 + lookAhead.position.lat * 0.12;
+      const camTargetLng =
+        sample.position.lng * 0.88 + lookAhead.position.lng * 0.12;
+      camLat += (camTargetLat - camLat) * camAlpha;
+      camLng += (camTargetLng - camLng) * camAlpha;
+
+      carMarker.setPosition?.(sample.position);
+
+      const rawDelta = Math.abs(smoothHeading - renderedHeading);
+      const headingDelta = Math.min(rawDelta, 360 - rawDelta);
+      if (headingDelta >= 0.8 || sample.sector !== lastSector) {
+        renderedHeading = smoothHeading;
+        carMarker.setIcon?.(buildCarIcon(smoothHeading, sample.sector));
+      }
+
+      applyCamera({ lat: camLat, lng: camLng });
+
+      // Update HUD progress bar via DOM refs (zero React re-renders per frame)
+      const pct = Math.round(frac * 100);
+      if (pct !== lastRenderedPct) {
+        lastRenderedPct = pct;
+        if (lapHudPctRef.current) {
+          lapHudPctRef.current.textContent = `${pct}%`;
         }
-        if (now - lastHudTs >= 120) {
-          lastHudTs = now;
-          setLapTourHud({
-            pct: Math.round(frac * 100),
-            sector: sample.sector,
-          });
+        if (lapHudBarRef.current) {
+          lapHudBarRef.current.style.width = `${pct}%`;
         }
+      }
+
+      if (sample.sector !== lastSector) {
+        lastSector = sample.sector;
+        setLapTourSector(sample.sector);
       }
 
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    // Brief warm-up pause after zooming to 18 so initial high-res tiles finish painting
+    warmupTimer = window.setTimeout(() => {
+      startedAt = performance.now();
+      prevTs = startedAt;
+      rafId = window.requestAnimationFrame(tick);
+    }, warmupDelayMs);
 
     return () => {
+      if (warmupTimer !== null) window.clearTimeout(warmupTimer);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       carMarker.setMap(null);
       tourCarMarkerRef.current = null;
       map.setTilt?.(0);
     };
-  }, [isLapTourActive, geoPoly, sectorGeo, activeCircuit.name, mapType]);
+  }, [isLapTourActive, geoPoly, sectorGeo, activeCircuit.name]);
 
   const handleToggleSector = (sector: SectorKey) => {
     setWorldMode(false);
@@ -712,7 +714,7 @@ export function InteractiveCircuitMap({
       setWorldMode(false);
       setFocusedSectorState(null);
       setShowTrackLine(true);
-      setLapTourHud({ pct: 0, sector: "s1" });
+      setLapTourSector("s1");
       setLapTourCircuitId(activeCircuit.id);
     }
   };
@@ -787,24 +789,34 @@ export function InteractiveCircuitMap({
               strokeLinejoin="round"
             />
 
-            {[0, 1, 2, 3, 4].map((idx) => (
-              <g key={idx}>
-                <path
-                  d="M-5.5 -4.5 L6 0 L-5.5 4.5 L-2.4 0 Z"
-                  fill="#FFFFFF"
-                  stroke="#0B0B10"
-                  strokeWidth="1.5"
-                  strokeLinejoin="round"
-                />
-                <animateMotion
-                  dur="12s"
-                  begin={`${-(idx * 2.4).toFixed(1)}s`}
-                  repeatCount="indefinite"
-                  rotate="auto"
-                  path={embedOverlay.pathD}
-                />
-              </g>
-            ))}
+            {(
+              [
+                { key: "s1", path: embedOverlay.s1PathD, color: SECTOR_COLORS.s1 },
+                { key: "s2", path: embedOverlay.s2PathD, color: SECTOR_COLORS.s2 },
+                { key: "s3", path: embedOverlay.s3PathD, color: SECTOR_COLORS.s3 },
+              ] as const
+            ).map((sec) =>
+              sec.path
+                ? [0, 1].map((idx) => (
+                    <g key={`${sec.key}-${idx}`}>
+                      <path
+                        d="M-5.5 -4.5 L6 0 L-5.5 4.5 L-2.4 0 Z"
+                        fill={sec.color}
+                        stroke="#FFFFFF"
+                        strokeWidth="1.5"
+                        strokeLinejoin="round"
+                      />
+                      <animateMotion
+                        dur="4s"
+                        begin={`${-(idx * 2)}s`}
+                        repeatCount="indefinite"
+                        rotate="auto"
+                        path={sec.path}
+                      />
+                    </g>
+                  ))
+                : null
+            )}
 
             <g
               transform={`translate(${embedOverlay.startX}, ${embedOverlay.startY}) rotate(${embedOverlay.startAngleDeg})`}
@@ -929,18 +941,20 @@ export function InteractiveCircuitMap({
             </span>
             <span
               className="rounded px-1.5 py-0.5 text-[9px] font-black text-white uppercase"
-              style={{ backgroundColor: SECTOR_COLORS[lapTourHud.sector] }}
+              style={{ backgroundColor: SECTOR_COLORS[lapTourSector] }}
             >
-              {lapTourHud.sector.toUpperCase()}
+              {lapTourSector.toUpperCase()}
             </span>
-            <span className="tabular-nums text-zinc-200">{lapTourHud.pct}%</span>
+            <span ref={lapHudPctRef} className="tabular-nums text-zinc-200">
+              0%
+            </span>
           </div>
           <div className="h-1.5 w-36 overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full rounded-full transition-all duration-100"
+              ref={lapHudBarRef}
+              className="h-full w-0 rounded-full"
               style={{
-                width: `${lapTourHud.pct}%`,
-                backgroundColor: SECTOR_COLORS[lapTourHud.sector],
+                backgroundColor: SECTOR_COLORS[lapTourSector],
               }}
             />
           </div>

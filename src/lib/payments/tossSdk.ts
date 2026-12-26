@@ -56,6 +56,10 @@ export function loadTossPaymentsSdk(): Promise<void> {
       `script[src="${TOSS_SDK_SRC}"]`
     );
     if (existing) {
+      if (window.TossPayments) {
+        resolve();
+        return;
+      }
       existing.addEventListener("load", () => resolve(), { once: true });
       existing.addEventListener(
         "error",

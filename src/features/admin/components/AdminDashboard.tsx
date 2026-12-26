@@ -148,7 +148,7 @@ export function AdminDashboard({
 
   if (!isAuthorized) {
     return (
-      <div className="fixed inset-0 z-[45] flex h-dvh flex-col overflow-y-auto bg-f1-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-f1-text">
+      <div className="fixed inset-0 z-[45] flex h-dvh flex-col overflow-y-auto bg-f1-bg pt-[var(--f1-safe-top)] pb-[var(--f1-safe-bottom)] text-f1-text">
         <div className="flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-f1-border px-3 sm:h-16 sm:px-6 lg:px-10">
           <Link
             href={ROUTES.home}

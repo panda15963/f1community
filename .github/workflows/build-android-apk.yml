@@ -6,7 +6,7 @@ on:
       server_url:
         description: "Production site URL wrapped by the Android app"
         required: false
-        default: "https://f1community-nine.vercel.app"
+        default: "https://f1community-minseok-chois-projects.vercel.app"
   push:
     tags:
       - "v*"
@@ -41,7 +41,7 @@ jobs:
 
       - name: Sync Capacitor Android project
         env:
-          CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://f1community-nine.vercel.app' }}
+          CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://f1community-minseok-chois-projects.vercel.app' }}
         run: npx cap sync android
 
       - name: Build Android APK

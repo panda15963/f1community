@@ -5,7 +5,6 @@ import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { EmptyState } from "@/components/common/EmptyState";
-import { getCircuitTrackPath } from "@/features/circuit/constants/trackPaths";
 import type { LiveF1Snapshot } from "@/lib/api/f1ExternalApi";
 import {
   CURRENT_F1_SEASON,
@@ -32,7 +31,9 @@ import type { SeasonCalendarBundle } from "../services/raceArchiveService";
 import type { Race } from "../types/race";
 import { RaceCalendarView } from "./RaceCalendarView";
 import { RaceCard } from "./RaceCard";
+import { RaceCircuitMapPreview } from "./RaceCircuitMapPreview";
 import { SeasonRouteMap } from "./SeasonRouteMap";
+import { computeSeasonTourSummary } from "../utils/seasonTourStats";
 
 interface RaceScheduleProps {
   upcomingSeasonRaces: Race[];
@@ -170,6 +171,11 @@ export function RaceSchedule({
     }
     return races.filter((r) => r.status === "completed");
   }, [races, filter]);
+
+  const seasonTourSummary = useMemo(
+    () => computeSeasonTourSummary(races),
+    [races]
+  );
 
   const visibleDecades: CalendarDecadeDefinition[] = showAllDecades
     ? CALENDAR_DECADES
@@ -765,24 +771,11 @@ export function RaceSchedule({
                 </div>
               </div>
 
-              <div className="f1-telemetry-grid flex flex-col items-center justify-center rounded-xl border border-f1-border bg-f1-bg-alt p-5 md:col-span-5">
-                <svg
-                  viewBox="0 0 156 88"
-                  className="h-auto w-full max-w-[230px] text-f1-text"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d={getCircuitTrackPath(nextRace.circuitId)}
-                    stroke="#E10600"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span className="mt-2 font-mono text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
-                  {nextRace.circuitName}
-                </span>
+              <div className="md:col-span-5">
+                <RaceCircuitMapPreview
+                  race={nextRace}
+                  heightClass="h-60 sm:h-68"
+                />
               </div>
             </Card>
           ) : (
@@ -845,6 +838,70 @@ export function RaceSchedule({
             </Card>
           ) : null}
 
+          {/* Compact Season Tour Distance Summary Strip on Calendar / List tabs */}
+          {!isLoadingSeason &&
+          races.length > 0 &&
+          (viewMode === "calendar" || viewMode === "list") ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-f1-border bg-f1-surface px-4 py-3 shadow-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-f1-red/12 px-2 py-0.5 font-mono text-[10px] font-black text-f1-red uppercase">
+                    {selectedSeason} TOUR
+                  </span>
+                  <span className="font-mono font-black text-f1-text tabular-nums">
+                    {isKo ? "총 이동" : "Travel"}{" "}
+                    {seasonTourSummary.totalTravelKm.toLocaleString()} km
+                  </span>
+                  <span className="rounded-full border border-cyan-500/35 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-700 tabular-nums dark:text-cyan-300">
+                    {isKo
+                      ? `🌍 지구 약 ${seasonTourSummary.earthLaps.toFixed(2)}바퀴`
+                      : `🌍 ≈ ${seasonTourSummary.earthLaps.toFixed(2)}× Earth`}
+                  </span>
+                </div>
+
+                <span className="hidden text-f1-border-strong sm:inline">|</span>
+
+                <span className="font-mono text-[11px] font-semibold text-f1-text-secondary tabular-nums">
+                  {isKo ? "총 서킷 주행" : "Race Dist."}{" "}
+                  <strong className="text-f1-text">
+                    {seasonTourSummary.hasAllExactRaceDistances ? "" : "~"}
+                    {Math.round(
+                      seasonTourSummary.totalRaceDistanceKm
+                    ).toLocaleString()}{" "}
+                    km
+                  </strong>
+                  {seasonTourSummary.hasAllExactRaceDistances
+                    ? ` (${seasonTourSummary.totalKnownLaps.toLocaleString()} Laps)`
+                    : ""}
+                </span>
+
+                {seasonTourSummary.longestLeg ? (
+                  <>
+                    <span className="hidden text-f1-border-strong md:inline">
+                      |
+                    </span>
+                    <span className="hidden font-mono text-[11px] text-f1-text-muted tabular-nums md:inline">
+                      {isKo ? "최장 구간" : "Longest"}{" "}
+                      <strong className="text-f1-red">
+                        R{seasonTourSummary.longestLeg.from.race.round}→R
+                        {seasonTourSummary.longestLeg.to.race.round} (
+                        {seasonTourSummary.longestLeg.km.toLocaleString()} km)
+                      </strong>
+                    </span>
+                  </>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setViewMode("route")}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-f1-red/50 bg-f1-red/10 px-3 py-1.5 font-display text-[11px] font-black tracking-wide text-f1-red uppercase transition-colors hover:bg-f1-red hover:text-white"
+              >
+                {isKo ? "구글 지도 투어 보기 →" : "Open Route Map →"}
+              </button>
+            </div>
+          ) : null}
+
           {isLoadingSeason ? (
             <Card variant="default" className="p-10 text-center">
               <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-f1-red border-t-transparent" />
@@ -863,6 +920,7 @@ export function RaceSchedule({
                 key={selectedSeason}
                 season={selectedSeason}
                 races={races}
+                summary={seasonTourSummary}
                 isLoading={isLoadingSeason}
               />
             )

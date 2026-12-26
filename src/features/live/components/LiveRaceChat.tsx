@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { Button } from "@/components/common/Button";
@@ -7,20 +8,31 @@ import { Card } from "@/components/common/Card";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { hasSupabaseEnv } from "@/config/env";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import {
+  isUuid,
+  renderTextWithMentions,
+} from "@/features/social/utils/mentionText";
+import { ROUTES } from "@/lib/constants/routes";
 import { SEED_LIVE_CHAT, type LiveChatMessage } from "@/lib/data/f1SeedData";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils/cn";
 import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
 
 interface LiveRaceChatProps {
   roomId?: string;
+  roomTitle?: string;
+  roomSubtitle?: string;
+  accentColor?: string;
+  tall?: boolean;
+  showLoungeLink?: boolean;
 }
 
 const CHAT_SELECT_COLUMNS =
   "id, room_id, author_id, author_name, author_team_id, content, created_at";
 const SEND_COOLDOWN_MS = 3_000;
-const MAX_VISIBLE_MESSAGES = 40;
+const MAX_VISIBLE_MESSAGES = 60;
 
 function isValidBroadcastMessage(
   value: unknown,
@@ -45,6 +57,11 @@ function isValidBroadcastMessage(
 
 export function LiveRaceChat({
   roomId = "global-race-weekend",
+  roomTitle,
+  roomSubtitle,
+  accentColor,
+  tall = false,
+  showLoungeLink = false,
 }: LiveRaceChatProps) {
   const { locale, t } = useI18n();
   const isKo = locale === "ko";
@@ -52,7 +69,9 @@ export function LiveRaceChat({
   const { favoriteTeamId } = useTeamFlair();
   const { openAuthModal } = useUiStore();
 
-  const [messages, setMessages] = useState<LiveChatMessage[]>(SEED_LIVE_CHAT);
+  const [messages, setMessages] = useState<LiveChatMessage[]>(() =>
+    roomId === "global-race-weekend" ? SEED_LIVE_CHAT : []
+  );
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
@@ -60,6 +79,8 @@ export function LiveRaceChat({
 
   const channelRef = useRef<RealtimeChannel | null>(null);
   const cooldownUntilRef = useRef<number>(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const appendMessage = useCallback((incoming: LiveChatMessage) => {
     setMessages((prev) => {
@@ -89,9 +110,13 @@ export function LiveRaceChat({
         .select(CHAT_SELECT_COLUMNS)
         .eq("room_id", roomId)
         .order("created_at", { ascending: false })
-        .limit(30);
+        .limit(40);
 
-      if (!active || !data || data.length === 0) return;
+      if (!active) return;
+      if (!data || data.length === 0) {
+        setMessages(roomId === "global-race-weekend" ? SEED_LIVE_CHAT : []);
+        return;
+      }
       const mapped: LiveChatMessage[] = data.reverse().map((row) => ({
         id: row.id,
         roomId: row.room_id,
@@ -114,7 +139,6 @@ export function LiveRaceChat({
 
     const attachChannel = () => {
       if (!active || channelRef.current) return;
-      // Use Realtime Broadcast instead of postgres_changes to avoid per-subscriber DB RLS fan-out
       const channel = supabase
         .channel(`live-chat:${roomId}`, {
           config: { broadcast: { self: false } },
@@ -165,9 +189,22 @@ export function LiveRaceChat({
     };
   }, [roomId, appendMessage]);
 
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages.length]);
+
   const startCooldown = () => {
     cooldownUntilRef.current = Date.now() + SEND_COOLDOWN_MS;
     setCooldownSec(Math.ceil(SEND_COOLDOWN_MS / 1000));
+  };
+
+  const handleInsertMention = (nickname: string) => {
+    const handle = `@${nickname} `;
+    setDraft((prev) => (prev.includes(handle) ? prev : `${handle}${prev}`));
+    inputRef.current?.focus();
   };
 
   const handleSend = async (event: FormEvent<HTMLFormElement>) => {
@@ -251,60 +288,132 @@ export function LiveRaceChat({
   const isDisabled = sending || cooldownSec > 0;
 
   return (
-    <Card variant="red" className="flex flex-col p-5">
-      <div className="flex items-center justify-between gap-2 border-b border-f1-border pb-3">
-        <div>
+    <Card
+      variant={accentColor ? "team" : "red"}
+      teamColor={accentColor}
+      className="flex flex-col p-5"
+    >
+      <div className="flex items-start justify-between gap-2 border-b border-f1-border pb-3">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 font-display text-[11px] font-bold tracking-wider text-f1-red uppercase">
-            <span className="f1-live-dot h-2 w-2 rounded-full bg-f1-red" />
+            <span
+              className="f1-live-dot h-2 w-2 rounded-full"
+              style={{ backgroundColor: accentColor ?? "#E10600" }}
+            />
             {t.liveChat.liveBadge} · {t.liveChat.eyebrow}
           </div>
-          <h3 className="mt-0.5 font-display text-base font-black text-f1-text">
-            {t.liveChat.title}
+          <h3 className="mt-0.5 truncate font-display text-base font-black text-f1-text">
+            {roomTitle ?? t.liveChat.title}
           </h3>
+          {roomSubtitle ? (
+            <p className="mt-0.5 text-xs text-f1-text-muted">{roomSubtitle}</p>
+          ) : null}
         </div>
-        <span className="rounded bg-f1-chip px-2 py-0.5 font-mono text-[10px] font-semibold text-f1-text-muted">
-          RT
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {showLoungeLink ? (
+            <Link
+              href={ROUTES.lounge}
+              className="rounded border border-f1-red/40 bg-f1-red/10 px-2 py-0.5 font-display text-[10px] font-black text-f1-red uppercase transition-colors hover:bg-f1-red hover:text-white"
+            >
+              {isKo ? "전체 라운지" : "All Rooms"} &rsaquo;
+            </Link>
+          ) : (
+            <span className="rounded bg-f1-chip px-2 py-0.5 font-mono text-[10px] font-semibold text-f1-text-muted">
+              RT
+            </span>
+          )}
+        </div>
       </div>
 
-      <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-1">
+      <div
+        ref={listRef}
+        className={cn(
+          "mt-3 space-y-2.5 overflow-y-auto pr-1",
+          tall ? "h-[420px] sm:h-[460px]" : "max-h-64"
+        )}
+      >
         {messages.length === 0 ? (
-          <p className="py-6 text-center text-xs text-f1-text-muted">
-            {t.liveChat.empty}
-          </p>
+          <div className="flex h-full flex-col items-center justify-center py-10 text-center text-xs text-f1-text-muted">
+            <p className="font-display font-bold text-f1-text-secondary">
+              {isKo
+                ? "아직 이 채팅방에 첫 메시지가 없습니다."
+                : "No messages in this room yet."}
+            </p>
+            <p className="mt-1">
+              {isKo
+                ? "첫 인사를 남겨 패독 대화를 시작해 보세요!"
+                : "Drop the first message to kick off the conversation!"}
+            </p>
+          </div>
         ) : (
-          messages.map((msg) => (
-            <div
-              key={msg.id}
-              className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-display font-bold text-f1-text">
-                    {msg.authorName}
-                  </span>
-                  <TeamFlairBadge teamId={msg.authorTeamId} compact />
+          messages.map((msg) => {
+            const hasRealAuthor = isUuid(msg.authorId);
+            const isOwn = Boolean(user?.id && msg.authorId === user.id);
+
+            return (
+              <div
+                key={msg.id}
+                className={cn(
+                  "group rounded-lg border px-3 py-2 text-xs",
+                  isOwn
+                    ? "border-f1-red/35 bg-f1-red/5"
+                    : "border-f1-border bg-f1-bg-alt"
+                )}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    {hasRealAuthor ? (
+                      <Link
+                        href={`${ROUTES.users}/${msg.authorId}`}
+                        className="font-display font-bold text-f1-text hover:text-f1-red hover:underline"
+                      >
+                        {msg.authorName}
+                      </Link>
+                    ) : (
+                      <span className="font-display font-bold text-f1-text">
+                        {msg.authorName}
+                      </span>
+                    )}
+                    <TeamFlairBadge teamId={msg.authorTeamId} compact />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!isOwn ? (
+                      <button
+                        type="button"
+                        onClick={() => handleInsertMention(msg.authorName)}
+                        title={
+                          isKo
+                            ? `${msg.authorName} 멘션하기`
+                            : `Mention @${msg.authorName}`
+                        }
+                        className="cursor-pointer rounded px-1 py-0.5 font-mono text-[10px] font-bold text-f1-text-muted opacity-70 transition-opacity hover:bg-f1-chip hover:text-f1-red group-hover:opacity-100"
+                      >
+                        @
+                      </button>
+                    ) : null}
+                    <span
+                      suppressHydrationWarning
+                      className="font-mono text-[10px] text-f1-text-muted tabular-nums"
+                    >
+                      {new Date(msg.createdAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
                 </div>
-                <span
-                  suppressHydrationWarning
-                  className="font-mono text-[10px] text-f1-text-muted tabular-nums"
-                >
-                  {new Date(msg.createdAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
+                <p className="mt-1 leading-relaxed break-words text-f1-text-secondary">
+                  {renderTextWithMentions(msg.content)}
+                </p>
               </div>
-              <p className="mt-1 leading-relaxed text-f1-text-secondary">
-                {msg.content}
-              </p>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
       <form onSubmit={handleSend} className="mt-3 flex items-center gap-2">
         <input
+          ref={inputRef}
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}

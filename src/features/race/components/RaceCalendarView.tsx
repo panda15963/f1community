@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { NEXT_F1_SEASON } from "@/lib/constants/f1";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
 import type { Race } from "../types/race";
+import { RaceCircuitMapPreview } from "./RaceCircuitMapPreview";
 
 interface RaceCalendarViewProps {
   season: number;
@@ -103,6 +104,8 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
   const { t, locale, dateLocale } = useI18n();
   const [month, setMonth] = useState<number>(() => getDefaultMonth(races));
   const [selectedRaceId, setSelectedRaceId] = useState<string | null>(null);
+  const [mapHidden, setMapHidden] = useState(false);
+  const selectedMapAnchorRef = useRef<HTMLDivElement | null>(null);
 
   const weekdays = locale === "ko" ? WEEKDAYS_KO : WEEKDAYS_EN;
   const monthLabels = locale === "ko" ? MONTHS_KO : MONTHS_EN;
@@ -200,8 +203,39 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
       ? `${season}년 ${month + 1}월`
       : `${MONTHS_FULL_EN[month]} ${season}`;
 
+  const handleChangeMonth = (nextMonth: number) => {
+    setMonth(nextMonth);
+    setSelectedRaceId(null);
+    setMapHidden(false);
+  };
+
   const handleJumpToNextRace = () => {
-    setMonth(getDefaultMonth(races));
+    handleChangeMonth(getDefaultMonth(races));
+  };
+
+  // Show the clicked race's circuit map, or automatically default to the first race of the selected month
+  const activeMapRace = useMemo(() => {
+    if (mapHidden) return null;
+    if (selectedRaceId) {
+      const matched =
+        monthRaces.find((r) => r.id === selectedRaceId) ??
+        races.find((r) => r.id === selectedRaceId);
+      if (matched) return matched;
+    }
+    return monthRaces[0] ?? null;
+  }, [mapHidden, monthRaces, races, selectedRaceId]);
+
+  const handleSelectRaceDay = (raceId: string) => {
+    setSelectedRaceId(raceId);
+    setMapHidden(false);
+    if (typeof window !== "undefined" && window.innerWidth < 1280) {
+      window.requestAnimationFrame(() => {
+        selectedMapAnchorRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        });
+      });
+    }
   };
 
   return (
@@ -216,10 +250,7 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
             <button
               key={label}
               type="button"
-              onClick={() => {
-                setMonth(idx);
-                setSelectedRaceId(null);
-              }}
+              onClick={() => handleChangeMonth(idx)}
               className={cn(
                 "flex cursor-pointer flex-col items-center justify-center rounded-lg border px-2 py-2 font-display text-xs font-bold transition-colors",
                 active
@@ -266,10 +297,9 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setMonth((prev) => (prev > 0 ? prev - 1 : 11));
-                  setSelectedRaceId(null);
-                }}
+                onClick={() =>
+                  handleChangeMonth(month > 0 ? month - 1 : 11)
+                }
                 aria-label="Previous month"
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-bg-alt font-bold text-f1-text transition-colors hover:border-f1-red hover:text-f1-red"
               >
@@ -280,10 +310,9 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
               </h3>
               <button
                 type="button"
-                onClick={() => {
-                  setMonth((prev) => (prev < 11 ? prev + 1 : 0));
-                  setSelectedRaceId(null);
-                }}
+                onClick={() =>
+                  handleChangeMonth(month < 11 ? month + 1 : 0)
+                }
                 aria-label="Next month"
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-bg-alt font-bold text-f1-text transition-colors hover:border-f1-red hover:text-f1-red"
               >
@@ -422,7 +451,7 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
                   <button
                     key={cell.dateKey}
                     type="button"
-                    onClick={() => setSelectedRaceId(race.id)}
+                    onClick={() => handleSelectRaceDay(race.id)}
                     className={cn(baseCellClass, "cursor-pointer")}
                     title={primaryEvent.label}
                   >
@@ -441,7 +470,7 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
         </Card>
 
         {/* Monthly Grand Prix Detail Panel */}
-        <div className="space-y-4 xl:col-span-4">
+        <div ref={selectedMapAnchorRef} className="space-y-4 xl:col-span-4">
           <div className="flex items-center justify-between border-b-2 border-f1-red pb-1.5">
             <h3 className="flex items-center gap-2 font-display text-sm font-black tracking-wider text-f1-text uppercase">
               <span className="inline-block h-4 w-1.5 bg-f1-red" />
@@ -451,6 +480,62 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
               {monthRaces.length} GP
             </span>
           </div>
+
+          {/* Interactive Google Circuit Map: shown automatically when opening/switching a month, or on race day click */}
+          {activeMapRace ? (
+            <Card variant="red" className="space-y-2.5 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] font-black tracking-wider text-f1-red uppercase">
+                    {t.races.round} {String(activeMapRace.round).padStart(2, "0")} ·{" "}
+                    {locale === "ko" ? "서킷 지도 · S1/S2/S3" : "CIRCUIT MAP · S1/S2/S3"}
+                  </div>
+                  <div className="truncate font-display text-sm font-black text-f1-text">
+                    {activeMapRace.name}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMapHidden(true)}
+                  className="shrink-0 cursor-pointer rounded border border-f1-border bg-f1-bg-alt px-2 py-1 font-mono text-[10px] font-bold text-f1-text-muted hover:border-f1-red hover:text-f1-red"
+                  aria-label="Close circuit map"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {monthRaces.length > 1 ? (
+                <div className="flex flex-wrap gap-1">
+                  {monthRaces.map((mr) => {
+                    const active = activeMapRace.id === mr.id;
+                    return (
+                      <button
+                        key={mr.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRaceId(mr.id);
+                          setMapHidden(false);
+                        }}
+                        className={cn(
+                          "cursor-pointer rounded border px-2 py-0.5 font-mono text-[10px] font-bold transition-colors",
+                          active
+                            ? "border-f1-red bg-f1-red text-white"
+                            : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-f1-red hover:text-f1-text"
+                        )}
+                      >
+                        R{String(mr.round).padStart(2, "0")} · {shortGpName(mr.name)}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              <RaceCircuitMapPreview
+                race={activeMapRace}
+                heightClass="h-52 sm:h-56"
+              />
+            </Card>
+          ) : null}
 
           {monthRaces.length === 0 ? (
             <Card variant="default" className="space-y-3 p-5 text-center">
@@ -479,7 +564,7 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
           ) : (
             <div className="space-y-3">
               {monthRaces.map((race) => {
-                const isSelected = selectedRaceId === race.id;
+                const isSelected = activeMapRace?.id === race.id;
                 const friDate = shiftDateKey(race.raceDate, -2);
                 return (
                   <Card
@@ -538,6 +623,25 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
                       >
                         {t.races.calendarViewDetail} &rarr;
                       </Link>
+                      <Button
+                        variant={isSelected ? "primary" : "secondary"}
+                        size="sm"
+                        onClick={() => {
+                          if (isSelected) {
+                            setMapHidden(true);
+                          } else {
+                            setSelectedRaceId(race.id);
+                            setMapHidden(false);
+                          }
+                        }}
+                        title={
+                          locale === "ko"
+                            ? "서킷 지도 보기"
+                            : "Show circuit map"
+                        }
+                      >
+                        🗺️
+                      </Button>
                       <Button
                         variant="secondary"
                         size="sm"

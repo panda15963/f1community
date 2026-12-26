@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
 import { useI18n } from "@/stores/localeStore";
 import type { Team } from "../types/team";
+import { F1EcosystemCompanies } from "./F1EcosystemCompanies";
 import { TeamCard } from "./TeamCard";
 
 interface TeamListProps {
@@ -33,6 +34,8 @@ export function TeamList({ teams }: TeamListProps) {
           ))}
         </div>
       )}
+
+      <F1EcosystemCompanies />
     </div>
   );
 }

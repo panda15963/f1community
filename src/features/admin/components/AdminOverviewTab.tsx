@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
+import { LiveF1NewsFeed } from "@/features/community/components/LiveF1NewsFeed";
 import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
 import {
@@ -662,6 +663,14 @@ export function AdminOverviewTab({
           </div>
         </Card>
       </div>
+
+      {/* Live FIA / F1 / Team / Driver / Sponsor News Wire with One-Click Notice Publishing */}
+      <LiveF1NewsFeed
+        existingPosts={posts}
+        onPostPublished={onNoticeCreated}
+        onNotice={onNotice}
+        initialLimit={4}
+      />
 
       {/* Recent Audit Logs Preview */}
       <Card variant="default" className="overflow-hidden p-0">

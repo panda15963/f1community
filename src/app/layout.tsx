@@ -1,6 +1,7 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Titillium_Web } from "next/font/google";
+import Script from "next/script";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { siteConfig } from "@/config/site";
@@ -25,12 +26,28 @@ const titilliumDisplay = Titillium_Web({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    "https://f1community-minseok-chois-projects.vercel.app"
+  ),
   title: {
     default: siteConfig.name,
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
   applicationName: siteConfig.name,
+  openGraph: {
+    type: "website",
+    siteName: siteConfig.name,
+    title: `${siteConfig.name} — 2026 F1 Telemetry, Schedule & Paddock`,
+    description: siteConfig.description,
+    locale: "ko_KR",
+    alternateLocale: ["en_US"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${siteConfig.name} — 2026 F1 Telemetry, Schedule & Paddock`,
+    description: siteConfig.description,
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -58,11 +75,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${titilliumDisplay.variable} h-full antialiased`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: PWA_INSTALL_CAPTURE_SCRIPT }} />
-      </head>
       <body className="min-h-full bg-f1-bg font-sans text-f1-text">
+        <Script
+          id="f1-theme-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+        <Script
+          id="f1-pwa-install-capture"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: PWA_INSTALL_CAPTURE_SCRIPT }}
+        />
         <AppProviders>{children}</AppProviders>
         <Analytics />
       </body>

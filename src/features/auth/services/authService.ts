@@ -1,5 +1,9 @@
 import { Capacitor } from "@capacitor/core";
-import type { User } from "@supabase/supabase-js";
+import type {
+  EthereumWallet,
+  SolanaWallet,
+  User,
+} from "@supabase/supabase-js";
 import { isOwnerAdminEmail } from "@/config/admin";
 import { hasSupabaseEnv } from "@/config/env";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
@@ -13,6 +17,7 @@ import type {
   MembershipPlanId,
   SignupInput,
   SignupResult,
+  Web3Chain,
 } from "../types/auth";
 
 const MISSING_ENV_ERROR =
@@ -63,6 +68,12 @@ export async function openInAppAuthBrowser(url: string): Promise<void> {
   });
 }
 
+export function shortenWalletAddress(address: string): string {
+  const trimmed = address.trim();
+  if (trimmed.length <= 12) return trimmed;
+  return `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`;
+}
+
 export function mapSupabaseUser(user: User): AuthUser {
   const metadata = user.user_metadata as
     | {
@@ -77,9 +88,50 @@ export function mapSupabaseUser(user: User): AuthUser {
         role?: AuthUser["role"];
         plan?: MembershipPlanId;
         plan_billing_cycle?: BillingCycle;
+        address?: string;
+        custom_claims?: {
+          address?: string;
+          chain?: string;
+        };
       }
     | undefined;
-  const fallbackName = user.email?.split("@")[0] ?? "Driver";
+
+  const web3Identity = Array.isArray(user.identities)
+    ? user.identities.find((identity) => identity.provider === "web3")
+    : undefined;
+  const web3IdentityData = web3Identity?.identity_data as
+    | {
+        address?: string;
+        custom_claims?: {
+          address?: string;
+          chain?: string;
+        };
+      }
+    | undefined;
+
+  const walletAddress =
+    metadata?.custom_claims?.address?.trim() ||
+    metadata?.address?.trim() ||
+    web3IdentityData?.custom_claims?.address?.trim() ||
+    web3IdentityData?.address?.trim() ||
+    undefined;
+
+  const rawChain =
+    metadata?.custom_claims?.chain ||
+    web3IdentityData?.custom_claims?.chain ||
+    undefined;
+  const walletChain: Web3Chain | undefined =
+    rawChain === "ethereum" || rawChain === "solana"
+      ? rawChain
+      : walletAddress
+        ? walletAddress.startsWith("0x")
+          ? "ethereum"
+          : "solana"
+        : undefined;
+
+  const fallbackName =
+    user.email?.split("@")[0] ||
+    (walletAddress ? shortenWalletAddress(walletAddress) : "Driver");
   const resolvedNickname =
     metadata?.nickname?.trim() ||
     metadata?.full_name?.trim() ||
@@ -120,6 +172,8 @@ export function mapSupabaseUser(user: User): AuthUser {
     plan: metadata?.plan ?? "free",
     billingCycle: metadata?.plan_billing_cycle ?? "monthly",
     providers,
+    walletAddress,
+    walletChain,
   };
 }
 
@@ -196,6 +250,195 @@ export async function signInWithOAuthProvider(
     }
   }
   return { data: null };
+}
+
+type BrowserEthereumProvider = EthereumWallet & {
+  isMetaMask?: boolean;
+  isBraveWallet?: boolean;
+  providers?: BrowserEthereumProvider[];
+};
+
+type BrowserSolanaProvider = Omit<SolanaWallet, "signMessage"> & {
+  isPhantom?: boolean;
+  connect?: () => Promise<unknown>;
+  signMessage?: (
+    message: Uint8Array,
+    encoding?: string
+  ) => Promise<Uint8Array | { signature: Uint8Array }>;
+};
+
+type Web3Window = Window & {
+  ethereum?: BrowserEthereumProvider;
+  phantom?: {
+    ethereum?: BrowserEthereumProvider;
+    solana?: BrowserSolanaProvider;
+  };
+  solana?: BrowserSolanaProvider;
+  solflare?: BrowserSolanaProvider;
+  braveSolana?: BrowserSolanaProvider;
+};
+
+function resolveEthereumWallet(): EthereumWallet | null {
+  if (typeof window === "undefined") return null;
+  const win = window as Web3Window;
+  const eth = win.ethereum ?? win.phantom?.ethereum;
+  if (!eth || typeof eth !== "object") return null;
+
+  if (Array.isArray(eth.providers) && eth.providers.length > 0) {
+    const preferred =
+      eth.providers.find(
+        (p) =>
+          p?.isMetaMask &&
+          !p?.isBraveWallet &&
+          typeof p.request === "function"
+      ) ?? eth.providers.find((p) => typeof p?.request === "function");
+    if (preferred) return preferred;
+  }
+
+  return typeof eth.request === "function" ? eth : null;
+}
+
+function resolveSolanaWallet(): BrowserSolanaProvider | null {
+  if (typeof window === "undefined") return null;
+  const win = window as Web3Window;
+  const candidates = [
+    win.phantom?.solana,
+    win.solana,
+    win.solflare,
+    win.braveSolana,
+  ];
+  for (const wallet of candidates) {
+    if (
+      wallet &&
+      typeof wallet === "object" &&
+      (typeof wallet.signIn === "function" ||
+        typeof wallet.signMessage === "function")
+    ) {
+      return wallet;
+    }
+  }
+  return null;
+}
+
+function classifyWeb3Error(err: unknown, chain: Web3Chain): string {
+  const code =
+    typeof err === "object" && err !== null && "code" in err
+      ? (err as { code?: unknown }).code
+      : undefined;
+  const rawMessage =
+    err instanceof Error
+      ? err.message
+      : typeof err === "object" && err !== null && "message" in err
+        ? String((err as { message?: unknown }).message ?? "")
+        : String(err ?? "");
+  const lower = rawMessage.toLowerCase();
+
+  if (
+    code === 4001 ||
+    code === "ACTION_REJECTED" ||
+    lower.includes("user rejected") ||
+    lower.includes("rejected the request") ||
+    lower.includes("user denied") ||
+    lower.includes("cancelled") ||
+    lower.includes("canceled")
+  ) {
+    return "wallet_rejected";
+  }
+
+  if (
+    lower.includes("web3") &&
+    (lower.includes("disabled") ||
+      lower.includes("not enabled") ||
+      lower.includes("unsupported provider"))
+  ) {
+    return "wallet_provider_disabled";
+  }
+
+  if (
+    lower.includes("provider is not enabled") ||
+    lower.includes("unsupported provider")
+  ) {
+    return "wallet_provider_disabled";
+  }
+
+  if (lower.includes("no compatible") && lower.includes("wallet")) {
+    return `wallet_not_found:${chain}`;
+  }
+
+  return rawMessage || "Failed to sign in with wallet.";
+}
+
+const WEB3_SIGN_IN_STATEMENT = "Sign in to F1 Community Paddock";
+
+export async function signInWithWeb3Wallet(
+  chain: Web3Chain
+): Promise<ActionResult<AuthUser>> {
+  if (!hasSupabaseEnv()) return { error: MISSING_ENV_ERROR };
+
+  const supabase = createSupabaseBrowserClient();
+
+  try {
+    if (chain === "ethereum") {
+      const wallet = resolveEthereumWallet();
+      if (!wallet) {
+        return { error: "wallet_not_found:ethereum" };
+      }
+      const { data, error } = await supabase.auth.signInWithWeb3({
+        chain: "ethereum",
+        wallet,
+        statement: WEB3_SIGN_IN_STATEMENT,
+      });
+      if (error) {
+        return { error: classifyWeb3Error(error, "ethereum") };
+      }
+      if (!data?.user) {
+        return { error: "Failed to verify Ethereum wallet session." };
+      }
+      return { data: await fetchEnrichedAuthUser(data.user) };
+    }
+
+    const rawSolanaWallet = resolveSolanaWallet();
+    if (!rawSolanaWallet) {
+      return { error: "wallet_not_found:solana" };
+    }
+
+    // If wallet falls back to signMessage() instead of SIWS signIn(), ensure it is connected first
+    if (
+      typeof rawSolanaWallet.signIn !== "function" &&
+      !rawSolanaWallet.publicKey &&
+      typeof rawSolanaWallet.connect === "function"
+    ) {
+      await rawSolanaWallet.connect();
+    }
+
+    const adaptedSolanaWallet: SolanaWallet = {
+      signIn: rawSolanaWallet.signIn
+        ? (...inputs) => rawSolanaWallet.signIn!(...inputs)
+        : undefined,
+      publicKey: rawSolanaWallet.publicKey ?? null,
+      signMessage: rawSolanaWallet.signMessage
+        ? async (msg, encoding) => {
+            const res = await rawSolanaWallet.signMessage!(msg, encoding);
+            return res instanceof Uint8Array ? res : res.signature;
+          }
+        : undefined,
+    };
+
+    const { data, error } = await supabase.auth.signInWithWeb3({
+      chain: "solana",
+      wallet: adaptedSolanaWallet,
+      statement: WEB3_SIGN_IN_STATEMENT,
+    });
+    if (error) {
+      return { error: classifyWeb3Error(error, "solana") };
+    }
+    if (!data?.user) {
+      return { error: "Failed to verify Solana wallet session." };
+    }
+    return { data: await fetchEnrichedAuthUser(data.user) };
+  } catch (err) {
+    return { error: classifyWeb3Error(err, chain) };
+  }
 }
 
 export async function checkNicknameAvailable(
@@ -460,6 +703,44 @@ export async function updatePassword(
   }
 
   return {};
+}
+
+export async function linkEmailAndPassword(
+  email: string,
+  newPassword: string
+): Promise<ActionResult<{ needsEmailVerification: boolean; email: string }>> {
+  if (!hasSupabaseEnv()) {
+    return { error: MISSING_ENV_ERROR };
+  }
+
+  const trimmedEmail = email.trim().toLowerCase();
+  const supabase = createSupabaseBrowserClient();
+  const redirectTo =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/auth/callback?flow=oauth&next=/profile`
+      : undefined;
+
+  const { data, error } = await supabase.auth.updateUser(
+    {
+      email: trimmedEmail,
+      password: newPassword,
+    },
+    redirectTo ? { emailRedirectTo: redirectTo } : undefined
+  );
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  const confirmedImmediately =
+    data.user?.email?.toLowerCase() === trimmedEmail;
+
+  return {
+    data: {
+      needsEmailVerification: !confirmedImmediately,
+      email: trimmedEmail,
+    },
+  };
 }
 
 export async function updateUserProfile(input: {

@@ -8,7 +8,7 @@ import { ROUTES } from "@/lib/constants/routes";
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh overflow-x-clip bg-f1-bg text-f1-text">
-      <header className="sticky top-0 z-40 border-b-2 border-f1-red bg-f1-surface pt-[env(safe-area-inset-top)] text-f1-text shadow-sm transition-colors dark:bg-f1-carbon dark:text-white dark:shadow-md">
+      <header className="sticky top-0 z-40 border-b-2 border-f1-red bg-f1-surface pt-[var(--f1-safe-top)] text-f1-text shadow-sm transition-colors dark:bg-f1-carbon dark:text-white dark:shadow-md">
         <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6 lg:px-10">
           <Link
             href={ROUTES.home}
@@ -41,7 +41,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="w-full pb-[env(safe-area-inset-bottom)]">{children}</main>
+      <main className="w-full pb-[var(--f1-safe-bottom)]">{children}</main>
     </div>
   );
 }

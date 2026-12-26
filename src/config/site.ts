@@ -2,6 +2,7 @@ import { ROUTES } from "@/lib/constants/routes";
 
 export type NavKey =
   | "community"
+  | "lounge"
   | "races"
   | "standings"
   | "regulations"
@@ -41,6 +42,7 @@ export const siteConfig = {
     "Formula 1 fan community, race calendar, live standings, predictions, drivers, constructors, and circuit telemetry hub.",
   navItems: [
     { key: "community", label: "Community", href: ROUTES.community },
+    { key: "lounge", label: "Paddock Lounge", href: ROUTES.lounge },
     { key: "races", label: "Schedule", href: ROUTES.races },
     { key: "standings", label: "Standings", href: ROUTES.standings },
     { key: "regulations", label: "Regulations", href: ROUTES.regulations },
@@ -85,6 +87,7 @@ export const siteConfig = {
       type: "dropdown",
       groupKey: "fanZone",
       items: [
+        { key: "lounge", label: "Paddock Lounge", href: ROUTES.lounge },
         { key: "predictions", label: "Predictions", href: ROUTES.predictions },
         { key: "simulator", label: "Simulator", href: ROUTES.simulator },
         { key: "radio", label: "Radio", href: ROUTES.radio },

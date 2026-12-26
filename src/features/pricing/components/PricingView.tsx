@@ -400,6 +400,18 @@ export function PricingView({ paddleReady = false }: PricingViewProps) {
           return;
         }
 
+        if (prepareData.clientKey.includes("_gck_")) {
+          setSubmitting(false);
+          setFeedback({
+            type: "error",
+            text:
+              locale === "ko"
+                ? "결제위젯 키(test_gck_...)가 입력되어 있습니다. 토스 개발자센터의 'API 개별 연동 키'(test_ck_... / test_sk_...)로 교체한 뒤 서버를 재시작해 주세요."
+                : "Widget key (gck) detected. Please replace NEXT_PUBLIC_TOSS_CLIENT_KEY / TOSS_SECRET_KEY with API Individual Integration keys (ck / sk) and restart.",
+          });
+          return;
+        }
+
         const origin = window.location.origin;
         await launchTossCheckout({
           clientKey: prepareData.clientKey,
@@ -416,14 +428,30 @@ export function PricingView({ paddleReady = false }: PricingViewProps) {
         setSubmitting(false);
         return;
       } catch (err) {
-        const message =
+        const tossErr = err as { code?: string; message?: string } | null;
+        if (tossErr?.code === "USER_CANCEL" || tossErr?.code === "PAY_PROCESS_CANCELED") {
+          setSubmitting(false);
+          setFeedback({
+            type: "error",
+            text:
+              locale === "ko"
+                ? "결제가 취소되었습니다."
+                : "Payment was canceled.",
+          });
+          return;
+        }
+        const rawMessage =
           err instanceof Error && err.message
             ? err.message
-            : locale === "ko"
-              ? "토스페이먼츠 결제창을 열지 못했습니다."
-              : "Could not open Toss Payments checkout.";
+            : typeof tossErr?.message === "string" && tossErr.message
+              ? tossErr.code
+                ? `[${tossErr.code}] ${tossErr.message}`
+                : tossErr.message
+              : locale === "ko"
+                ? "토스페이먼츠 결제창을 열지 못했습니다."
+                : "Could not open Toss Payments checkout.";
         setSubmitting(false);
-        setFeedback({ type: "error", text: message });
+        setFeedback({ type: "error", text: rawMessage });
         return;
       }
     }
@@ -894,6 +922,12 @@ export function PricingView({ paddleReady = false }: PricingViewProps) {
                     : "Switch back to the free Grandstand tier immediately. Past receipts remain available in My Paddock."}
                 </p>
               )}
+
+              {feedback?.type === "error" ? (
+                <div className="rounded-md border border-f1-red/50 bg-f1-red/10 px-3 py-2 text-xs font-medium text-f1-red">
+                  {feedback.text}
+                </div>
+              ) : null}
 
               <div className="flex items-center gap-2.5">
                 <Button

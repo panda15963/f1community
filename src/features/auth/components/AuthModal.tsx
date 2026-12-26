@@ -52,7 +52,7 @@ export function AuthModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 px-0 pt-[var(--f1-safe-top)] pb-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
@@ -60,7 +60,7 @@ export function AuthModal() {
     >
       <div
         className={cn(
-          "max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-f1-border bg-f1-surface shadow-2xl sm:rounded-tr-3xl sm:rounded-b-xl sm:rounded-tl-md",
+          "max-h-[calc(100dvh-var(--f1-safe-top)-0.5rem)] w-full overflow-y-auto rounded-t-3xl border border-f1-border bg-f1-surface shadow-2xl sm:max-h-[92dvh] sm:rounded-tr-3xl sm:rounded-b-xl sm:rounded-tl-md",
           authModalMode === "signup" && !pendingVerifyEmail
             ? "sm:max-w-lg"
             : "sm:max-w-md"
@@ -150,7 +150,7 @@ export function AuthModal() {
         </div>
 
         {/* Shared Auth Form Body */}
-        <div className="px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5">
+        <div className="px-5 py-4 pb-[calc(1rem+var(--f1-safe-bottom))] sm:pb-5">
           {authModalMode === "login" ? (
             <LoginForm
               variant="modal"

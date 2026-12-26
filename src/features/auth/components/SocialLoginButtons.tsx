@@ -1,27 +1,37 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePwa } from "@/lib/pwa/pwaClient";
+import { setFavoriteTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
+import { setAuthUser } from "../hooks/useAuth";
 import {
   NATIVE_OAUTH_FINISHED_EVENT,
   signInWithOAuthProvider,
+  signInWithWeb3Wallet,
   type SocialOAuthProvider,
 } from "../services/authService";
+import type { AuthUser, Web3Chain } from "../types/auth";
+import { formatAuthError } from "../utils/formatAuthError";
 
 interface SocialLoginButtonsProps {
   disabled?: boolean;
   nextPath?: string;
   onError?: (message: string) => void;
+  onWeb3Success?: (user: AuthUser) => void;
 }
 
 export function SocialLoginButtons({
   disabled = false,
   nextPath,
   onError,
+  onWeb3Success,
 }: SocialLoginButtonsProps) {
   const { isKoreaRegion, t } = useI18n();
+  const { isNativeApp } = usePwa();
   const [loadingProvider, setLoadingProvider] =
     useState<SocialOAuthProvider | null>(null);
+  const [loadingWallet, setLoadingWallet] = useState<Web3Chain | null>(null);
 
   useEffect(() => {
     if (!loadingProvider) return;
@@ -33,7 +43,8 @@ export function SocialLoginButtons({
   }, [loadingProvider]);
 
   const isKorea = isKoreaRegion;
-  const isBusy = disabled || loadingProvider !== null;
+  const isBusy =
+    disabled || loadingProvider !== null || loadingWallet !== null;
 
   const handleOAuth = async (provider: SocialOAuthProvider) => {
     if (isBusy) return;
@@ -53,6 +64,28 @@ export function SocialLoginButtons({
     if (result.error) {
       setLoadingProvider(null);
       onError?.(result.error);
+    }
+  };
+
+  const handleWeb3SignIn = async (chain: Web3Chain) => {
+    if (isBusy) return;
+    setLoadingWallet(chain);
+
+    const result = await signInWithWeb3Wallet(chain);
+    setLoadingWallet(null);
+
+    if (result.error) {
+      const formatted = formatAuthError(result.error, t.auth);
+      onError?.(formatted.text);
+      return;
+    }
+
+    if (result.data) {
+      setAuthUser(result.data);
+      if (result.data.favoriteTeamId) {
+        setFavoriteTeamFlair(result.data.favoriteTeamId);
+      }
+      onWeb3Success?.(result.data);
     }
   };
 
@@ -119,6 +152,85 @@ export function SocialLoginButtons({
           </button>
         ) : null}
       </div>
+
+      {/* Web3 Crypto Wallets (Browser extensions: Ethereum SIWE + Solana SIWS; hidden inside native WebView) */}
+      {!isNativeApp ? (
+        <>
+          <div className="relative flex items-center pt-1">
+            <div className="flex-1 border-t border-f1-border" />
+            <span className="px-2.5 font-mono text-[10px] font-bold tracking-wider text-f1-text-muted uppercase">
+              {t.auth.orWeb3Wallet}
+            </span>
+            <div className="flex-1 border-t border-f1-border" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleWeb3SignIn("ethereum")}
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-f1-border bg-f1-surface px-3 py-2 text-xs font-bold text-f1-text shadow-xs transition-colors hover:border-[#627EEA] hover:bg-[#627EEA]/10 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-f1-bg-alt"
+            >
+              <svg
+                className="h-4 w-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M12 2L5.5 12.2L12 16L18.5 12.2L12 2Z" fill="#627EEA" />
+                <path
+                  d="M12 2L5.5 12.2L12 16V2Z"
+                  fill="#8C9EFF"
+                  fillOpacity="0.65"
+                />
+                <path d="M12 17.4L5.5 13.6L12 22L18.5 13.6L12 17.4Z" fill="#627EEA" />
+                <path
+                  d="M12 17.4L5.5 13.6L12 22V17.4Z"
+                  fill="#8C9EFF"
+                  fillOpacity="0.65"
+                />
+              </svg>
+              <span className="truncate">
+                {loadingWallet === "ethereum"
+                  ? t.auth.walletConnecting
+                  : t.auth.continueWithEthereum}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleWeb3SignIn("solana")}
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-f1-border bg-f1-surface px-3 py-2 text-xs font-bold text-f1-text shadow-xs transition-colors hover:border-[#9945FF] hover:bg-[#9945FF]/10 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-f1-bg-alt"
+            >
+              <svg
+                className="h-4 w-4 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M5.5 16.5L7.6 14.3H18.5L16.4 16.5H5.5Z"
+                  fill="#14F195"
+                />
+                <path
+                  d="M5.5 7.5L7.6 9.7H18.5L16.4 7.5H5.5Z"
+                  fill="#9945FF"
+                />
+                <path
+                  d="M7.6 10.9L5.5 13.1H16.4L18.5 10.9H7.6Z"
+                  fill="#00C2FF"
+                />
+              </svg>
+              <span className="truncate">
+                {loadingWallet === "solana"
+                  ? t.auth.walletConnecting
+                  : t.auth.continueWithSolana}
+              </span>
+            </button>
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }

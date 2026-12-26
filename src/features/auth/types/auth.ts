@@ -1,5 +1,6 @@
 export type MembershipPlanId = "free" | "pro" | "vip";
 export type BillingCycle = "monthly" | "yearly";
+export type Web3Chain = "ethereum" | "solana";
 
 export interface AuthUser {
   id: string;
@@ -11,6 +12,8 @@ export interface AuthUser {
   plan?: MembershipPlanId;
   billingCycle?: BillingCycle;
   providers?: string[];
+  walletAddress?: string;
+  walletChain?: Web3Chain;
 }
 
 export interface LoginInput {

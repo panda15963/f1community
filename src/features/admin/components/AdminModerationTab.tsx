@@ -1,12 +1,25 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import type { Post } from "@/features/community/types/post";
 import type { PostCategory } from "@/lib/constants/f1";
+import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 import type { AdminChatRow, AdminCommentRow } from "../services/adminService";
+
+interface ContentReportRow {
+  id: string;
+  reporter_email: string;
+  target_type: "post" | "comment";
+  target_id: string;
+  target_preview: string;
+  reason: string;
+  details: string;
+  status: "open" | "resolved" | "dismissed";
+  created_at: string;
+}
 
 interface AdminModerationTabProps {
   posts: Post[];
@@ -41,6 +54,65 @@ export function AdminModerationTab({
   const [postQuery, setPostQuery] = useState("");
   const [postCategoryFilter, setPostCategoryFilter] =
     useState<PostCategoryFilter>("all");
+  const [reports, setReports] = useState<ContentReportRow[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(true);
+  const [reportsMissingTable, setReportsMissingTable] = useState(false);
+
+  const fetchReportsPayload = async () => {
+    const res = await fetch("/api/reports", { cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as {
+      reports?: ContentReportRow[];
+      tableMissing?: boolean;
+    };
+  };
+
+  const loadReports = async () => {
+    setReportsLoading(true);
+    try {
+      const data = await fetchReportsPayload();
+      if (data) {
+        setReports(data.reports ?? []);
+        setReportsMissingTable(Boolean(data.tableMissing));
+      }
+    } finally {
+      setReportsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    void fetchReportsPayload()
+      .then((data) => {
+        if (!active || !data) return;
+        setReports(data.reports ?? []);
+        setReportsMissingTable(Boolean(data.tableMissing));
+      })
+      .finally(() => {
+        if (active) setReportsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleUpdateReport = async (
+    id: string,
+    status: "resolved" | "dismissed"
+  ) => {
+    const res = await fetch("/api/reports", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    if (res.ok) {
+      setReports((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, status } : r))
+      );
+    }
+  };
+
+  const openReportCount = reports.filter((r) => r.status === "open").length;
 
   const filteredPosts = useMemo(() => {
     const q = postQuery.trim().toLowerCase();
@@ -58,6 +130,118 @@ export function AdminModerationTab({
 
   return (
     <div className="space-y-6">
+      {/* Reported Content Queue (UGC Moderation) */}
+      <Card variant="red" className="overflow-hidden p-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-f1-border p-4">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-sm font-black tracking-wider text-f1-text uppercase">
+              {isKo ? "신고 접수함" : "Reported Content Queue"}
+            </h2>
+            {openReportCount > 0 ? (
+              <span className="rounded bg-f1-red px-1.5 py-0.5 font-mono text-[10px] font-black text-white">
+                {openReportCount} OPEN
+              </span>
+            ) : null}
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={reportsLoading}
+            onClick={() => void loadReports()}
+          >
+            {reportsLoading
+              ? isKo
+                ? "불러오는 중..."
+                : "Loading..."
+              : isKo
+                ? "새로고침"
+                : "Refresh"}
+          </Button>
+        </div>
+
+        {reportsMissingTable ? (
+          <div className="p-5 text-xs text-amber-600 dark:text-amber-300">
+            {isKo
+              ? "content_reports 테이블이 아직 적용되지 않았습니다. supabase db push --remote 로 마이그레이션을 반영해 주세요."
+              : "content_reports table not found yet. Run supabase db push --remote to apply migration."}
+          </div>
+        ) : reports.length === 0 ? (
+          <div className="p-6 text-center text-xs text-f1-text-muted">
+            {isKo
+              ? "접수된 신고가 없습니다."
+              : "No content reports submitted yet."}
+          </div>
+        ) : (
+          <div className="max-h-[300px] divide-y divide-f1-border overflow-y-auto">
+            {reports.map((report) => (
+              <div
+                key={report.id}
+                className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] uppercase">
+                    <span
+                      className={cn(
+                        "rounded border px-1.5 py-0.5 font-bold",
+                        report.status === "open"
+                          ? "border-f1-red/50 bg-f1-red/12 text-f1-red"
+                          : "border-f1-border bg-f1-bg-alt text-f1-text-muted"
+                      )}
+                    >
+                      {report.status}
+                    </span>
+                    <span className="rounded bg-f1-bg-alt px-1.5 py-0.5 font-bold text-f1-text">
+                      {report.target_type} · {report.reason}
+                    </span>
+                    <span className="text-f1-text-muted">
+                      {report.reporter_email} · {formatShortDate(report.created_at)}
+                    </span>
+                  </div>
+                  <p className="truncate text-xs font-semibold text-f1-text">
+                    {report.target_preview || report.target_id}
+                  </p>
+                  {report.details ? (
+                    <p className="text-xs text-f1-text-secondary">
+                      {report.details}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {report.status === "open" ? (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-f1-red hover:bg-f1-red/10 hover:text-f1-red"
+                        onClick={async () => {
+                          if (report.target_type === "post") {
+                            await onDeletePost(report.target_id);
+                          } else {
+                            await onDeleteComment(report.target_id);
+                          }
+                          await handleUpdateReport(report.id, "resolved");
+                        }}
+                      >
+                        {isKo ? "삭제 & 처리" : "Delete & Resolve"}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          void handleUpdateReport(report.id, "dismissed")
+                        }
+                      >
+                        {isKo ? "기각" : "Dismiss"}
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       <Card variant="default" className="overflow-hidden p-0">
         <div className="flex flex-col justify-between gap-3 border-b border-f1-border p-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">

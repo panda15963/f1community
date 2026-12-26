@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import {
   getMyNotifications,
@@ -17,6 +17,7 @@ export function NotificationBell() {
   const { isAuthenticated } = useAuth();
 
   const [open, setOpen] = useState(false);
+  const [mobileTopPx, setMobileTopPx] = useState<number | null>(null);
   const [items, setItems] = useState<UserNotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -34,6 +35,12 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (!open) return;
+    const syncTop = () => {
+      const rect = boxRef.current?.getBoundingClientRect();
+      if (rect) {
+        setMobileTopPx(Math.round(rect.bottom + 8));
+      }
+    };
     const handleOutside = (e: MouseEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -42,11 +49,16 @@ export function NotificationBell() {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
+    syncTop();
     document.addEventListener("mousedown", handleOutside);
     window.addEventListener("keydown", handleEsc);
+    window.addEventListener("scroll", syncTop, { passive: true });
+    window.addEventListener("resize", syncTop);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
       window.removeEventListener("keydown", handleEsc);
+      window.removeEventListener("scroll", syncTop);
+      window.removeEventListener("resize", syncTop);
     };
   }, [open]);
 
@@ -56,6 +68,12 @@ export function NotificationBell() {
 
   const handleToggle = async () => {
     const nextOpen = !open;
+    if (nextOpen) {
+      const rect = boxRef.current?.getBoundingClientRect();
+      if (rect) {
+        setMobileTopPx(Math.round(rect.bottom + 8));
+      }
+    }
     setOpen(nextOpen);
     if (nextOpen) {
       setLoading(true);
@@ -77,7 +95,7 @@ export function NotificationBell() {
         onClick={() => void handleToggle()}
         aria-label={isKo ? "알림" : "Notifications"}
         aria-expanded={open}
-        className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-bg-alt text-f1-text-secondary transition-colors hover:border-f1-red hover:text-f1-text dark:border-f1-carbon-border dark:bg-f1-carbon-light dark:text-zinc-200"
+        className="relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-f1-border bg-f1-bg-alt text-f1-text-secondary transition-colors hover:border-f1-red hover:text-f1-text sm:h-9 sm:w-9 dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-zinc-200"
       >
         <svg
           className="h-4 w-4"
@@ -100,7 +118,14 @@ export function NotificationBell() {
       </button>
 
       {open ? (
-        <div className="absolute top-full right-0 z-50 mt-2 w-80 overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-f1-red bg-f1-surface shadow-2xl">
+        <div
+          style={
+            mobileTopPx !== null
+              ? ({ "--notif-top": `${mobileTopPx}px` } as CSSProperties)
+              : undefined
+          }
+          className="fixed inset-x-3 top-[var(--notif-top,calc(var(--f1-safe-top)+4.5rem))] z-50 overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-f1-red bg-f1-surface shadow-2xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-80"
+        >
           <div className="flex items-center justify-between border-b border-f1-border bg-f1-bg-alt px-3.5 py-2.5">
             <span className="font-display text-xs font-black tracking-wider text-f1-text uppercase">
               {isKo ? "내 알림" : "Notifications"}
@@ -152,7 +177,19 @@ export function NotificationBell() {
                       ? isKo
                         ? `님이 "${item.title}"에 댓글을 남겼습니다.`
                         : `commented on "${item.title}"`
-                      : item.title}
+                      : item.type === "reply"
+                        ? isKo
+                          ? `님이 "${item.title}"에서 내 댓글에 답글을 달았습니다.`
+                          : `replied to your comment on "${item.title}"`
+                        : item.type === "mention"
+                          ? isKo
+                            ? `님이 나를 멘션했습니다: "${item.title}"`
+                            : `mentioned you: "${item.title}"`
+                          : item.type === "dm"
+                            ? isKo
+                              ? `님의 1:1 메시지: "${item.title}"`
+                              : `sent a DM: "${item.title}"`
+                            : item.title}
                   </p>
                 </Link>
               ))

@@ -432,8 +432,8 @@ export function SpotifyTopRadio() {
       className={cn(
         "fixed right-3 md:right-5 md:bottom-5",
         hasMobileBottomNav
-          ? "bottom-[calc(4.75rem+max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)))]"
-          : "bottom-[calc(0.75rem+max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)))]",
+          ? "bottom-[calc(4.75rem+var(--f1-safe-bottom))]"
+          : "bottom-[calc(0.75rem+var(--f1-safe-bottom))]",
         isPickerOpen && !isCollapsed ? "z-[42]" : "z-[39]",
         isCollapsed ? "w-auto" : "left-3 sm:left-auto sm:w-[400px]"
       )}
@@ -475,7 +475,7 @@ export function SpotifyTopRadio() {
       <div
         aria-hidden={!(isPickerOpen && !isCollapsed)}
         className={cn(
-          "absolute right-0 bottom-full left-0 mb-2 flex max-h-[calc(100dvh-10.5rem-max(env(safe-area-inset-top),var(--safe-area-inset-top,0px))-max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)))] flex-col overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 bg-f1-surface text-f1-text shadow-[0_16px_40px_rgba(15,15,25,0.16)] transition-all sm:left-auto sm:w-[400px] md:max-h-[calc(100dvh-6rem)] dark:border-f1-carbon-border dark:shadow-2xl",
+          "absolute right-0 bottom-full left-0 mb-2 flex max-h-[calc(100dvh-10.5rem-var(--f1-safe-top)-var(--f1-safe-bottom))] flex-col overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 bg-f1-surface text-f1-text shadow-[0_16px_40px_rgba(15,15,25,0.16)] transition-all sm:left-auto sm:w-[400px] md:max-h-[calc(100dvh-6rem)] dark:border-f1-carbon-border dark:shadow-2xl",
           isRadioMode ? "border-t-f1-red" : "border-t-[#1DB954]",
           isPickerOpen && !isCollapsed
             ? "pointer-events-auto translate-y-0 opacity-100"

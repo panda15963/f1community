@@ -243,6 +243,7 @@ export interface Database {
         Row: {
           id: string;
           post_id: string;
+          parent_id: string | null;
           author_id: string | null;
           author_name: string;
           author_team_id: string | null;
@@ -253,6 +254,7 @@ export interface Database {
         Insert: {
           id?: string;
           post_id: string;
+          parent_id?: string | null;
           author_id?: string | null;
           author_name: string;
           author_team_id?: string | null;
@@ -498,7 +500,7 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          type: "comment" | "like" | "system";
+          type: "comment" | "reply" | "mention" | "dm" | "like" | "system";
           actor_name: string;
           title: string;
           link: string;
@@ -508,7 +510,7 @@ export interface Database {
         Insert: {
           id?: string;
           user_id: string;
-          type?: "comment" | "like" | "system";
+          type?: "comment" | "reply" | "mention" | "dm" | "like" | "system";
           actor_name: string;
           title: string;
           link?: string;
@@ -517,6 +519,125 @@ export interface Database {
         };
         Update: {
           is_read?: boolean;
+        };
+        Relationships: [];
+      };
+      direct_messages: {
+        Row: {
+          id: string;
+          sender_id: string;
+          recipient_id: string;
+          sender_name: string;
+          sender_team_id: string | null;
+          recipient_name: string;
+          recipient_team_id: string | null;
+          content: string;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          sender_id: string;
+          recipient_id: string;
+          sender_name: string;
+          sender_team_id?: string | null;
+          recipient_name: string;
+          recipient_team_id?: string | null;
+          content: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          is_read?: boolean;
+        };
+        Relationships: [];
+      };
+      community_polls: {
+        Row: {
+          id: string;
+          question_ko: string;
+          question_en: string;
+          options: Json;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          question_ko: string;
+          question_en: string;
+          options: Json;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          question_ko?: string;
+          question_en?: string;
+          options?: Json;
+          is_active?: boolean;
+        };
+        Relationships: [];
+      };
+      community_poll_votes: {
+        Row: {
+          poll_id: string;
+          user_id: string;
+          option_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          poll_id: string;
+          user_id: string;
+          option_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          option_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      content_reports: {
+        Row: {
+          id: string;
+          reporter_id: string;
+          reporter_email: string;
+          target_type: "post" | "comment";
+          target_id: string;
+          target_preview: string;
+          reason:
+            | "spam"
+            | "abuse"
+            | "harassment"
+            | "spoiler"
+            | "misinfo"
+            | "other";
+          details: string;
+          status: "open" | "resolved" | "dismissed";
+          created_at: string;
+          resolved_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          reporter_id: string;
+          reporter_email?: string;
+          target_type: "post" | "comment";
+          target_id: string;
+          target_preview?: string;
+          reason:
+            | "spam"
+            | "abuse"
+            | "harassment"
+            | "spoiler"
+            | "misinfo"
+            | "other";
+          details?: string;
+          status?: "open" | "resolved" | "dismissed";
+          created_at?: string;
+          resolved_at?: string | null;
+        };
+        Update: {
+          status?: "open" | "resolved" | "dismissed";
+          resolved_at?: string | null;
         };
         Relationships: [];
       };
@@ -530,6 +651,30 @@ export interface Database {
       is_nickname_available: {
         Args: { candidate: string };
         Returns: boolean;
+      };
+      get_public_profile: {
+        Args: { target_user_id: string };
+        Returns: {
+          id: string;
+          nickname: string;
+          avatar_url: string | null;
+          favorite_team_id: string | null;
+          role: string;
+          plan: string;
+          created_at: string;
+          post_count: number;
+          comment_count: number;
+        }[];
+      };
+      search_public_profiles: {
+        Args: { query_text?: string };
+        Returns: {
+          id: string;
+          nickname: string;
+          avatar_url: string | null;
+          favorite_team_id: string | null;
+          plan: string;
+        }[];
       };
     };
     Enums: Record<string, never>;

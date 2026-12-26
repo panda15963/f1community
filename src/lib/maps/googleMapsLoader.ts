@@ -9,6 +9,13 @@ export interface GoogleMapsLatLngBoundsInstance {
 
 export interface GoogleMapsMapInstance {
   panTo: (pos: GoogleMapsLatLngLiteral) => void;
+  setCenter?: (pos: GoogleMapsLatLngLiteral) => void;
+  moveCamera?: (opts: {
+    center?: GoogleMapsLatLngLiteral;
+    zoom?: number;
+    tilt?: number;
+    heading?: number;
+  }) => void;
   setZoom: (zoom: number) => void;
   setMapTypeId: (type: string) => void;
   setTilt?: (tilt: number) => void;
@@ -49,6 +56,37 @@ declare global {
 }
 
 let sharedGoogleMapsPromise: Promise<GoogleMapsNamespace> | null = null;
+const authFailureListeners = new Set<() => void>();
+let googleMapsAuthFailed = false;
+let authHookInstalled = false;
+
+/**
+ * Safely subscribes to Google Maps JS API auth failures across multiple simultaneous map instances
+ * on the same page (e.g., 2027 Next Race Hero + Calendar Map on /races).
+ */
+export function subscribeGoogleMapsAuthFailure(
+  listener: () => void
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  if (googleMapsAuthFailed) {
+    queueMicrotask(listener);
+  }
+  authFailureListeners.add(listener);
+
+  if (!authHookInstalled) {
+    authHookInstalled = true;
+    const prev = window.gm_authFailure;
+    window.gm_authFailure = () => {
+      googleMapsAuthFailed = true;
+      authFailureListeners.forEach((cb) => cb());
+      prev?.();
+    };
+  }
+
+  return () => {
+    authFailureListeners.delete(listener);
+  };
+}
 
 export function getLoadedGoogleMaps(): GoogleMapsNamespace | null {
   if (typeof window === "undefined") return null;

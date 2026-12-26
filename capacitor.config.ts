@@ -56,8 +56,8 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       style: "DARK",
-      backgroundColor: "#15151E",
-      overlaysWebView: false,
+      backgroundColor: "#0B0B10",
+      overlaysWebView: true,
     },
     SplashScreen: {
       launchAutoHide: true,

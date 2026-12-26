@@ -4,15 +4,19 @@ import Link from "next/link";
 import { Card } from "@/components/common/Card";
 import { ROUTES } from "@/lib/constants/routes";
 import { useI18n } from "@/stores/localeStore";
+import { getTeamBackers } from "../constants/teamBackers";
 import type { Team } from "../types/team";
 import { TeamCarPhoto } from "./TeamCarPhoto";
+import { TeamLogoBadge } from "./TeamLogoBadge";
 
 interface TeamCardProps {
   team: Team;
 }
 
 export function TeamCard({ team }: TeamCardProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isKo = locale === "ko";
+  const backers = getTeamBackers(team.id);
 
   return (
     <Link href={`${ROUTES.teams}/${team.id}`} className="group block h-full">
@@ -33,8 +37,14 @@ export function TeamCard({ team }: TeamCardProps) {
           <div className="relative z-10 flex items-center justify-between gap-3 border-b border-f1-border pb-3.5">
             <div className="flex min-w-0 items-center gap-3">
               <span
-                className="h-8 w-1.5 shrink-0 rounded-full"
+                className="h-9 w-1.5 shrink-0 rounded-full"
                 style={{ backgroundColor: team.colorHex }}
+              />
+              <TeamLogoBadge
+                teamId={team.id}
+                teamName={team.name}
+                colorHex={team.colorHex}
+                size="md"
               />
               <div className="min-w-0">
                 <h2 className="truncate font-display text-xl font-black tracking-tight text-f1-text transition-colors group-hover:text-f1-red sm:text-2xl">
@@ -89,6 +99,50 @@ export function TeamCard({ team }: TeamCardProps) {
               </dd>
             </div>
           </dl>
+
+          {backers ? (
+            <div className="mt-3.5 space-y-2 border-t border-f1-border pt-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[9px] font-bold tracking-wider text-f1-text-muted uppercase">
+                  {isKo ? "투자·오너" : "BACKERS"}
+                </span>
+                {backers.investors.map((inv) => (
+                  <span
+                    key={inv.name}
+                    title={isKo ? inv.roleKo : inv.roleEn}
+                    className="rounded border border-f1-border bg-f1-bg-alt px-1.5 py-0.5 font-display text-[10px] font-bold text-f1-text"
+                  >
+                    {inv.name}
+                  </span>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="font-mono text-[9px] font-bold tracking-wider text-f1-text-muted uppercase">
+                  {isKo ? "파트너" : "SPONSORS"}
+                </span>
+                {backers.sponsors.slice(0, 4).map((sp) => (
+                  <span
+                    key={sp.name}
+                    className="rounded bg-f1-chip px-1.5 py-0.5 font-mono text-[10px] font-semibold text-f1-text-secondary"
+                    style={
+                      sp.tier === "title"
+                        ? {
+                            borderLeft: `2px solid ${team.colorHex}`,
+                          }
+                        : undefined
+                    }
+                  >
+                    {sp.name}
+                  </span>
+                ))}
+                {backers.sponsors.length > 4 ? (
+                  <span className="font-mono text-[10px] font-bold text-f1-text-muted">
+                    +{backers.sponsors.length - 4}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
 
           <div
             className="mt-4 h-1.5 w-full rounded-full opacity-95"

@@ -17,6 +17,34 @@ export function formatAuthError(
 ): { text: string; isUnconfirmed: boolean; isAlreadyRegistered: boolean } {
   const lower = rawError.toLowerCase();
 
+  if (lower.includes("wallet_not_found:ethereum")) {
+    return {
+      text: authMessages.errorWalletNotFoundEth,
+      isUnconfirmed: false,
+      isAlreadyRegistered: false,
+    };
+  }
+  if (lower.includes("wallet_not_found:solana")) {
+    return {
+      text: authMessages.errorWalletNotFoundSol,
+      isUnconfirmed: false,
+      isAlreadyRegistered: false,
+    };
+  }
+  if (lower.includes("wallet_rejected")) {
+    return {
+      text: authMessages.errorWalletRejected,
+      isUnconfirmed: false,
+      isAlreadyRegistered: false,
+    };
+  }
+  if (lower.includes("wallet_provider_disabled")) {
+    return {
+      text: authMessages.errorWalletDisabled,
+      isUnconfirmed: false,
+      isAlreadyRegistered: false,
+    };
+  }
   if (lower.includes("email not confirmed")) {
     return {
       text: authMessages.errorEmailNotConfirmed,

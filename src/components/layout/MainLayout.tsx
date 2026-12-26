@@ -11,6 +11,11 @@ interface MainLayoutProps {
 export function MainLayout({ children }: MainLayoutProps) {
   return (
     <div className="flex min-h-screen flex-col bg-f1-bg text-f1-text">
+      {/* Opaque status-bar shield keeps scrolling content and sticky header clear of native top bar */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[45] h-[var(--f1-safe-top)] bg-f1-bg-alt transition-colors dark:bg-f1-carbon-deep"
+      />
       <RaceTickerBar />
       <Header />
       <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">

@@ -390,10 +390,16 @@ export async function adminDeletePost(postId: string): Promise<ActionResult> {
 export async function adminCreateNoticePost(
   title: string,
   content: string,
-  authorName: string
+  authorName: string,
+  options?: {
+    isPinned?: boolean;
+    imageUrl?: string | null;
+  }
 ): Promise<ActionResult<{ id: string }>> {
   const cleanTitle = title.trim();
   const cleanContent = content.trim();
+  const isPinned = options?.isPinned ?? true;
+  const cleanImageUrl = options?.imageUrl?.trim() || null;
   if (cleanTitle.length < 2) {
     return { error: "공지 제목은 최소 2자 이상 입력해 주세요. (Title must be at least 2 characters.)" };
   }
@@ -416,7 +422,8 @@ export async function adminCreateNoticePost(
         category: "news",
         author_id: user.id,
         author_name: authorName || "Race Control",
-        is_pinned: true,
+        is_pinned: isPinned,
+        ...(cleanImageUrl ? { image_url: cleanImageUrl } : {}),
       })
       .select("id")
       .single();
@@ -447,7 +454,7 @@ export async function adminCreateNoticePost(
       actorId: user.id,
       actorEmail: user.email,
       targetId: data.id,
-      summary: `고정 공지 등록: ${cleanTitle}`,
+      summary: `${isPinned ? "고정 공지 등록" : "뉴스 공지 발행"}: ${cleanTitle}`,
     });
     return { data: { id: data.id } };
   } catch (err) {

@@ -1,6 +1,8 @@
 export const ROUTES = {
   home: "/",
   community: "/community",
+  lounge: "/lounge",
+  users: "/users",
   races: "/races",
   standings: "/standings",
   regulations: "/regulations",
@@ -20,6 +22,9 @@ export const ROUTES = {
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
   admin: "/admin",
+  terms: "/terms",
+  privacy: "/privacy",
+  refund: "/refund",
 } as const;
 
 export type AppRoute = (typeof ROUTES)[keyof typeof ROUTES];

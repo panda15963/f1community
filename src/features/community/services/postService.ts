@@ -38,6 +38,7 @@ function mapCommentRow(row: CommentRow): Comment {
   return {
     id: row.id,
     postId: row.post_id,
+    parentId: row.parent_id ?? null,
     authorId: row.author_id ?? "",
     authorName: row.author_name,
     authorTeamId: row.author_team_id ?? undefined,
@@ -240,7 +241,8 @@ export async function createComment(
   postId: string,
   content: string,
   fallbackAuthorName: string,
-  authorTeamId?: string | null
+  authorTeamId?: string | null,
+  parentId?: string | null
 ): Promise<ActionResult<Comment>> {
   const trimmed = content.trim();
   if (!trimmed) {
@@ -253,6 +255,7 @@ export async function createComment(
       data: {
         id: `local-${Date.now()}`,
         postId,
+        parentId: parentId ?? null,
         authorId: "local-user",
         authorName: fallbackAuthorName,
         authorTeamId: authorTeamId ?? undefined,
@@ -278,17 +281,36 @@ export async function createComment(
   const authorName =
     metadata?.nickname?.trim() || user.email?.split("@")[0] || fallbackAuthorName;
 
-  const { data, error } = await supabase
+  const insertPayload = {
+    post_id: postId,
+    author_id: user.id,
+    author_name: authorName,
+    author_team_id: authorTeamId ?? metadata?.favorite_team_id ?? null,
+    content: trimmed,
+    ...(parentId ? { parent_id: parentId } : {}),
+  };
+
+  let { data, error } = await supabase
     .from("comments")
-    .insert({
-      post_id: postId,
-      author_id: user.id,
-      author_name: authorName,
-      author_team_id: authorTeamId ?? metadata?.favorite_team_id ?? null,
-      content: trimmed,
-    })
+    .insert(insertPayload)
     .select("*")
     .single();
+
+  if (error && parentId && error.message.toLowerCase().includes("parent_id")) {
+    const fallback = await supabase
+      .from("comments")
+      .insert({
+        post_id: insertPayload.post_id,
+        author_id: insertPayload.author_id,
+        author_name: insertPayload.author_name,
+        author_team_id: insertPayload.author_team_id,
+        content: insertPayload.content,
+      })
+      .select("*")
+      .single();
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error || !data) {
     return { error: error?.message ?? "Failed to post comment." };

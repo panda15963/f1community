@@ -17,6 +17,7 @@ export interface Post extends BaseEntity {
 
 export interface Comment extends BaseEntity {
   postId: string;
+  parentId?: string | null;
   authorId: string;
   authorName: string;
   authorTeamId?: string;

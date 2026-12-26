@@ -48,5 +48,35 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.f1community.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.f1community.app</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>F1 Community accesses your photo library to upload profile avatars and community post images.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>F1 Community accesses your camera to capture profile avatars and community post photos.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>supertoss</string>
+		<string>kakaotalk</string>
+		<string>kakaopay</string>
+		<string>ispmobile</string>
+		<string>shinhan-sr-ansimclick</string>
+		<string>kb-acp</string>
+		<string>hdcardappcardansimclick</string>
+		<string>lotteappcard</string>
+		<string>cloudpay</string>
+		<string>com.wooricard.wcard</string>
+		<string>nhallonepayansimclick</string>
+		<string>kftc-bankpay</string>
+	</array>
 </dict>
 </plist>

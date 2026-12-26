@@ -652,14 +652,35 @@ export function SignupForm({
         </div>
       </div>
 
-      <label className="flex cursor-pointer items-center gap-2 text-xs text-f1-text-secondary">
+      <label className="flex cursor-pointer items-start gap-2 text-xs text-f1-text-secondary">
         <input
           type="checkbox"
           checked={acceptTerms}
           onChange={(e) => setAcceptTerms(e.target.checked)}
-          className="h-4 w-4 accent-[#E10600]"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[#E10600]"
         />
-        <span>{t.auth.termsAgree}</span>
+        <span className="leading-relaxed">
+          {t.auth.termsAgree}{" "}
+          <span className="inline-flex items-center gap-1.5">
+            (
+            <Link
+              href={ROUTES.terms}
+              target="_blank"
+              className="font-semibold text-f1-red hover:underline"
+            >
+              {locale === "ko" ? "이용약관" : "Terms"}
+            </Link>
+            ·
+            <Link
+              href={ROUTES.privacy}
+              target="_blank"
+              className="font-semibold text-f1-red hover:underline"
+            >
+              {locale === "ko" ? "개인정보처리방침" : "Privacy"}
+            </Link>
+            )
+          </span>
+        </span>
       </label>
 
       {feedback ? (
@@ -683,6 +704,15 @@ export function SignupForm({
         disabled={submitting}
         nextPath={isModal ? undefined : ROUTES.home}
         onError={(msg) => setFeedback({ type: "error", text: msg })}
+        onWeb3Success={() => {
+          setFeedback({ type: "success", text: t.auth.loginSuccess });
+          router.refresh();
+          if (onSuccess) {
+            window.setTimeout(onSuccess, 450);
+          } else {
+            router.push(ROUTES.home);
+          }
+        }}
       />
 
       <p

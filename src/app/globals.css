@@ -29,6 +29,10 @@
   /* Compatibility aliases */
   --background: var(--f1-bg);
   --foreground: var(--f1-text);
+
+  /* Unified Native (Capacitor SystemBars) + iOS/PWA Safe Area Insets */
+  --f1-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --f1-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 }
 
 .dark {

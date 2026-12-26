@@ -291,10 +291,10 @@ export const CIRCUIT_TRACK_SPECS: Record<string, CircuitTrackSpec> = {
 
 export const DEFAULT_TRACK_SPEC: CircuitTrackSpec = CIRCUIT_TRACK_SPECS.bahrain;
 
-export function getCircuitTrackSpec(circuitId: string): CircuitTrackSpec {
-  return CIRCUIT_TRACK_SPECS[circuitId] ?? DEFAULT_TRACK_SPEC;
+export function hasCircuitTrackSpec(circuitId: string): boolean {
+  return Object.prototype.hasOwnProperty.call(CIRCUIT_TRACK_SPECS, circuitId);
 }
 
-export function getCircuitTrackPath(circuitId: string): string {
-  return getCircuitTrackSpec(circuitId).d;
+export function getCircuitTrackSpec(circuitId: string): CircuitTrackSpec {
+  return CIRCUIT_TRACK_SPECS[circuitId] ?? DEFAULT_TRACK_SPEC;
 }

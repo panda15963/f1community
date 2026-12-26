@@ -13,12 +13,12 @@ const CONTENT_SECURITY_POLICY = [
   // Audio streams for global radio proxy/direct + Spotify SDK + OpenF1 team radio
   "media-src 'self' blob: https: http:",
   // APIs & WebSockets: Supabase, Spotify (incl. Web Playback SDK), Toss Payments, Paddle Billing, Google Maps, OpenF1, Jolpica, Vercel Analytics
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://*.tosspayments.com https://*.paddle.com https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com https://api.openf1.org https://api.jolpi.ca https://vitals.vercel-insights.com https://va.vercel-scripts.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://*.tosspayments.com https://*.toss.im https://*.paddle.com https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com https://api.openf1.org https://api.jolpi.ca https://vitals.vercel-insights.com https://va.vercel-scripts.com",
   // Embedded players & maps: Spotify IFrame, YouTube official F1 embeds, Google Maps, Toss Payments & Paddle checkout
-  "frame-src 'self' https://open.spotify.com https://www.youtube.com https://www.youtube-nocookie.com https://maps.google.com https://www.google.com https://*.tosspayments.com https://*.paddle.com",
+  "frame-src 'self' https://open.spotify.com https://www.youtube.com https://www.youtube-nocookie.com https://maps.google.com https://www.google.com https://*.tosspayments.com https://*.toss.im https://*.paddle.com",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self' https://accounts.spotify.com https://*.supabase.co https://*.tosspayments.com",
+  "form-action 'self' https://accounts.spotify.com https://*.supabase.co https://*.tosspayments.com https://*.toss.im",
   "frame-ancestors 'self'",
   ...(isProd ? ["upgrade-insecure-requests"] : []),
 ].join("; ");

@@ -50,7 +50,7 @@ export function PwaInstallBanner() {
   return (
     <>
       {!isOnline ? (
-        <div className="fixed inset-x-0 top-0 z-50 bg-f1-red px-4 py-1.5 text-center font-display text-xs font-bold tracking-wider text-white uppercase shadow-md">
+        <div className="fixed inset-x-0 top-0 z-50 bg-f1-red px-4 pt-[calc(0.375rem+var(--f1-safe-top))] pb-1.5 text-center font-display text-xs font-bold tracking-wider text-white uppercase shadow-md">
           {t.pwa.offlineBanner}
         </div>
       ) : null}
@@ -59,7 +59,7 @@ export function PwaInstallBanner() {
         <div
           role="region"
           aria-label={t.pwa.installTitle}
-          className="fixed inset-x-3 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-40 rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-f1-red bg-f1-surface/95 p-3 shadow-xl backdrop-blur-md md:right-4 md:bottom-20 md:left-auto md:w-96 lg:hidden dark:border-f1-carbon-border dark:bg-f1-carbon/95 dark:shadow-2xl"
+          className="fixed inset-x-3 bottom-[calc(8.5rem+var(--f1-safe-bottom))] z-40 rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-f1-red bg-f1-surface/95 p-3 shadow-xl backdrop-blur-md md:right-4 md:bottom-20 md:left-auto md:w-96 lg:hidden dark:border-f1-carbon-border dark:bg-f1-carbon/95 dark:shadow-2xl"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-f1-red text-white shadow-xs">

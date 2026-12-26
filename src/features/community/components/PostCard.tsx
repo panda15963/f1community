@@ -7,6 +7,7 @@ import { Card } from "@/components/common/Card";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { hasSupabaseEnv } from "@/config/env";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { isUuid } from "@/features/social/utils/mentionText";
 import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
@@ -58,9 +59,18 @@ export function PostCard({ post, isHot }: PostCardProps) {
             {t.community.categories[post.category]}
           </span>
           <span className="text-f1-text-muted">·</span>
-          <span className="font-medium text-f1-text-secondary">
-            {post.authorName}
-          </span>
+          {isUuid(post.authorId) ? (
+            <Link
+              href={`${ROUTES.users}/${post.authorId}`}
+              className="font-medium text-f1-text-secondary hover:text-f1-red hover:underline"
+            >
+              {post.authorName}
+            </Link>
+          ) : (
+            <span className="font-medium text-f1-text-secondary">
+              {post.authorName}
+            </span>
+          )}
           <TeamFlairBadge teamId={post.authorTeamId} compact />
           <span className="text-f1-text-muted">·</span>
           <time

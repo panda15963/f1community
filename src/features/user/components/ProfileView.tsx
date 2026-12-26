@@ -10,7 +10,10 @@ import { PlanBadge } from "@/components/common/PlanBadge";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { hasSupabaseEnv } from "@/config/env";
-import { updateUserProfile } from "@/features/auth/services/authService";
+import {
+  shortenWalletAddress,
+  updateUserProfile,
+} from "@/features/auth/services/authService";
 import { uploadAvatarFile } from "@/features/auth/services/avatarService";
 import type { PredictionLeaderboardEntry } from "@/features/predictions/types/prediction";
 import {
@@ -182,7 +185,10 @@ export function ProfileView({ teams, leaderboard = [] }: ProfileViewProps) {
                   <TeamFlairBadge teamId={selectedTeamId} />
                 </div>
                 <p className="mt-1 truncate text-xs text-f1-text-secondary">
-                  {user?.email ?? t.profile.guestNotice}
+                  {user?.email ||
+                    (user?.walletAddress
+                      ? `${user.walletChain === "solana" ? "SOL" : "ETH"} · ${shortenWalletAddress(user.walletAddress)}`
+                      : t.profile.guestNotice)}
                 </p>
               </div>
             </div>

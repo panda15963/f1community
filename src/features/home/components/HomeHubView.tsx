@@ -5,14 +5,17 @@ import { useState } from "react";
 import { Card } from "@/components/common/Card";
 import { PlanBadge } from "@/components/common/PlanBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { CircuitWeatherBadge } from "@/features/circuit/components/CircuitWeatherBadge";
 import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
+import { resolveRaceCoordinates } from "@/features/race/data/historicCircuitCoords";
 import type { Race } from "@/features/race/types/race";
 import type { Team } from "@/features/team/types/team";
 import { ROUTES } from "@/lib/constants/routes";
 import { TEAM_COLOR_MAP } from "@/lib/data/f1SeedData";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
+import { SeasonWeatherStrip } from "./SeasonWeatherStrip";
 
 interface HomeHubViewProps {
   drivers: Driver[];
@@ -34,7 +37,8 @@ export function HomeHubView({
   posts,
   races,
 }: HomeHubViewProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isKo = locale === "ko";
   const { user } = useAuth();
   const [standingTab, setStandingTab] = useState<"wdc" | "wcc">("wdc");
   const showMembershipBanner = !user?.plan || user.plan === "free";
@@ -42,6 +46,7 @@ export function HomeHubView({
   const nextRace =
     races.find((r) => r.status === "live" || r.status === "upcoming") ??
     races[races.length - 1];
+  const nextRaceCoords = nextRace ? resolveRaceCoordinates(nextRace) : null;
 
   const topPosts = posts.slice(0, 4);
 
@@ -126,6 +131,23 @@ export function HomeHubView({
             <p className="mt-3.5 max-w-2xl text-sm leading-relaxed text-f1-text-secondary sm:text-base">
               {t.home.heroDescription}
             </p>
+
+            {nextRace && nextRaceCoords ? (
+              <div className="mt-4 space-y-2">
+                <div className="font-mono text-[10px] font-bold tracking-wider text-f1-text-muted uppercase">
+                  {isKo
+                    ? `${nextRace.country} 서킷 실시간 · 7일 주간 날씨`
+                    : `${nextRace.country} Circuit Live & 7-Day Forecast`}
+                </div>
+                <CircuitWeatherBadge
+                  circuitId={nextRace.circuitId}
+                  latitude={nextRaceCoords.lat}
+                  longitude={nextRaceCoords.lng}
+                  isKo={isKo}
+                  showWeekly
+                />
+              </div>
+            ) : null}
           </div>
 
           <div className="relative z-10 mt-7 flex flex-col justify-between gap-4 border-t border-f1-border pt-5 sm:flex-row sm:items-end">
@@ -222,6 +244,9 @@ export function HomeHubView({
           </div>
         </div>
       </section>
+
+      {/* 2027 F1 HOST COUNTRIES LIVE WEATHER TELEMETRY */}
+      <SeasonWeatherStrip />
 
       {/* CHAMPIONSHIP STANDINGS MODULE */}
       <section>

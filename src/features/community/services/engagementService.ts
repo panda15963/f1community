@@ -13,7 +13,7 @@ const ALLOWED_MIME = new Set([
 
 export interface UserNotificationItem {
   id: string;
-  type: "comment" | "like" | "system";
+  type: "comment" | "reply" | "mention" | "dm" | "like" | "system";
   actorName: string;
   title: string;
   link: string;

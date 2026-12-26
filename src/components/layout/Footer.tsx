@@ -8,12 +8,13 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useI18n } from "@/stores/localeStore";
 
 export function Footer() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isKo = locale === "ko";
 
   return (
-    <footer className="border-t-2 border-f1-red bg-f1-surface pb-[calc(5.25rem+max(env(safe-area-inset-bottom),var(--safe-area-inset-bottom,0px)))] text-f1-text-secondary transition-colors md:pb-0 dark:bg-f1-carbon dark:text-zinc-300">
+    <footer className="border-t-2 border-f1-red bg-f1-surface pb-[calc(5.25rem+var(--f1-safe-bottom))] text-f1-text-secondary transition-colors md:pb-0 dark:bg-f1-carbon dark:text-zinc-300">
       <div className="flex w-full flex-col items-start justify-between gap-6 px-4 py-8 sm:flex-row sm:items-center sm:px-6 lg:px-10">
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Link
             href={ROUTES.home}
             className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-90"
@@ -27,6 +28,27 @@ export function Footer() {
             &copy; {CURRENT_F1_SEASON} {t.site.name}. {t.site.copyright} ·{" "}
             {t.site.unofficialNotice}
           </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-f1-text-muted dark:text-zinc-400">
+            <Link
+              href={ROUTES.terms}
+              className="transition-colors hover:text-f1-red"
+            >
+              {isKo ? "이용약관" : "Terms of Service"}
+            </Link>
+            <Link
+              href={ROUTES.privacy}
+              className="transition-colors hover:text-f1-red"
+            >
+              {isKo ? "개인정보처리방침" : "Privacy Policy"}
+            </Link>
+            <Link
+              href={ROUTES.refund}
+              className="transition-colors hover:text-f1-red"
+            >
+              {isKo ? "환불정책" : "Refund Policy"}
+            </Link>
+            <span>seok7521@gmail.com</span>
+          </div>
         </div>
 
         <nav

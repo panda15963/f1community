@@ -7,6 +7,7 @@ import { Card } from "@/components/common/Card";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { hasSupabaseEnv } from "@/config/env";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { isUuid } from "@/features/social/utils/mentionText";
 import { ROUTES } from "@/lib/constants/routes";
 import {
   buildSpotifyEmbedUrl,
@@ -24,6 +25,7 @@ import {
 import { incrementPostView, togglePostLike } from "../services/postService";
 import type { Comment, Post } from "../types/post";
 import { CommentList } from "./CommentList";
+import { ReportContentButton } from "./ReportContentButton";
 
 interface PostDetailViewProps {
   post: Post;
@@ -41,7 +43,7 @@ export function PostDetailView({ post, initialComments }: PostDetailViewProps) {
   const { locale, t, dateLocale } = useI18n();
   const isKo = locale === "ko";
   const { resolvedTheme } = useTheme();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const { openAuthModal } = useUiStore();
   const [liked, setLiked] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
@@ -96,10 +98,27 @@ export function PostDetailView({ post, initialComments }: PostDetailViewProps) {
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-f1-border py-3 text-xs">
           <div className="flex items-center gap-2">
-            <span className="font-display font-bold text-f1-text">
-              {post.authorName}
-            </span>
+            {isUuid(post.authorId) ? (
+              <Link
+                href={`${ROUTES.users}/${post.authorId}`}
+                className="font-display font-bold text-f1-text hover:text-f1-red hover:underline"
+              >
+                {post.authorName}
+              </Link>
+            ) : (
+              <span className="font-display font-bold text-f1-text">
+                {post.authorName}
+              </span>
+            )}
             <TeamFlairBadge teamId={post.authorTeamId} />
+            {isUuid(post.authorId) && user?.id !== post.authorId ? (
+              <Link
+                href={`${ROUTES.lounge}?tab=dm&to=${post.authorId}`}
+                className="rounded border border-f1-border bg-f1-bg-alt px-2 py-0.5 font-mono text-[10px] font-bold text-f1-text-secondary hover:border-f1-red hover:text-f1-red"
+              >
+                {isKo ? "✉ 1:1 DM" : "✉ DM"}
+              </Link>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-4 font-mono text-f1-text-muted tabular-nums">
@@ -154,6 +173,11 @@ export function PostDetailView({ post, initialComments }: PostDetailViewProps) {
               <span>▲</span>
               <span>{likeCount}</span>
             </button>
+            <ReportContentButton
+              targetType="post"
+              targetId={post.id}
+              targetPreview={post.title}
+            />
           </div>
         </div>
 

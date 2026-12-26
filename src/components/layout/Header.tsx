@@ -7,6 +7,7 @@ import { F1Logo } from "@/components/common/F1Logo";
 import { PlanBadge } from "@/components/common/PlanBadge";
 import { TeamFlairBadge } from "@/components/common/TeamFlairBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { shortenWalletAddress } from "@/features/auth/services/authService";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
 import { useTeamFlair } from "@/stores/flairStore";
@@ -53,22 +54,22 @@ export function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b-2 border-f1-red bg-f1-surface/95 text-f1-text shadow-sm backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-md">
-      <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-10">
+      <header className="sticky top-[var(--f1-safe-top)] z-40 border-b-2 border-f1-red bg-f1-surface/95 text-f1-text shadow-sm backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-md">
+      <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6 lg:px-10">
         <Link
           href={ROUTES.home}
           onClick={closeMobileMenu}
-          className="group flex min-w-0 items-center gap-2 sm:gap-3"
+          className="group flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:flex-initial sm:gap-3"
         >
           <F1Logo
             variant="adaptive"
-            className="h-5 transition-transform group-hover:scale-[1.03] sm:h-6"
+            className="h-4.5 shrink-0 transition-transform group-hover:scale-[1.03] sm:h-6"
           />
           <div className="min-w-0 leading-none">
-            <span className="block truncate font-display text-sm font-black tracking-tight text-f1-text uppercase sm:text-base dark:text-white">
+            <span className="block truncate font-display text-[13px] font-black tracking-tight text-f1-text uppercase sm:text-base dark:text-white">
               {t.site.name}
             </span>
-            <span className="mt-0.5 block truncate font-mono text-[9px] font-semibold tracking-[0.18em] text-f1-text-muted uppercase sm:text-[10px] sm:tracking-[0.2em] dark:text-zinc-400">
+            <span className="mt-0.5 hidden truncate font-mono text-[9px] font-semibold tracking-[0.18em] text-f1-text-muted uppercase min-[420px]:block sm:text-[10px] sm:tracking-[0.2em] dark:text-zinc-400">
               {t.site.subtitle}
             </span>
           </div>
@@ -80,7 +81,7 @@ export function Header() {
           </Suspense>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
 
           <Link
             href={ROUTES.pricing}
@@ -97,7 +98,7 @@ export function Header() {
           </Link>
 
           {isAuthenticated && user ? (
-            <div ref={accountMenuRef} className="relative flex items-center gap-2">
+            <div ref={accountMenuRef} className="relative flex items-center gap-1.5 sm:gap-2">
               <NotificationBell />
               {user.role === "admin" ? (
                 <Link
@@ -112,7 +113,7 @@ export function Header() {
                 type="button"
                 onClick={() => setIsAccountMenuOpen((prev) => !prev)}
                 aria-expanded={isAccountMenuOpen}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-f1-border bg-f1-bg-alt px-2 py-1 font-display text-xs font-bold text-f1-text transition-colors hover:border-f1-red dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-white"
+                className="inline-flex h-8 max-w-[104px] cursor-pointer items-center gap-1 rounded-md border border-f1-border bg-f1-bg-alt px-1.5 font-display text-xs font-bold text-f1-text transition-colors hover:border-f1-red sm:h-9 sm:max-w-none sm:gap-1.5 sm:px-2 dark:border-f1-carbon-border dark:bg-f1-carbon-deep dark:text-white"
               >
                 <Image
                   src={user.avatarUrl || DEFAULT_AVATAR_URL}
@@ -120,16 +121,20 @@ export function Header() {
                   width={22}
                   height={22}
                   unoptimized
-                  className="h-5.5 w-5.5 shrink-0 rounded object-cover"
+                  className="h-5 w-5 shrink-0 rounded object-cover sm:h-5.5 sm:w-5.5"
                 />
-                <span className="max-w-[76px] truncate sm:max-w-[110px]">{user.nickname}</span>
-                <PlanBadge plan={user.plan} compact />
-                <TeamFlairBadge
-                  teamId={activeFlair}
-                  compact
-                  className="hidden sm:inline-flex dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-100"
-                />
-                <span className="font-mono text-[10px] text-f1-text-muted dark:text-zinc-400">
+                <span className="hidden max-w-[52px] truncate min-[380px]:inline sm:max-w-[100px]">
+                  {user.nickname}
+                </span>
+                <span className="hidden sm:inline-flex sm:items-center sm:gap-1.5">
+                  <PlanBadge plan={user.plan} compact />
+                  <TeamFlairBadge
+                    teamId={activeFlair}
+                    compact
+                    className="dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-100"
+                  />
+                </span>
+                <span className="shrink-0 font-mono text-[9px] text-f1-text-muted sm:text-[10px] dark:text-zinc-400">
                   {isAccountMenuOpen ? "▲" : "▼"}
                 </span>
               </button>
@@ -152,7 +157,10 @@ export function Header() {
                       />
                     </div>
                     <div className="mt-0.5 truncate font-mono text-[11px] text-f1-text-muted dark:text-zinc-400">
-                      {user.email}
+                      {user.email ||
+                        (user.walletAddress
+                          ? `${user.walletChain === "solana" ? "SOL" : "ETH"} · ${shortenWalletAddress(user.walletAddress)}`
+                          : "")}
                     </div>
                   </div>
 
@@ -236,7 +244,7 @@ export function Header() {
             onClick={toggleMobileMenu}
             aria-expanded={isMobileMenuOpen}
             aria-label={isMobileMenuOpen ? t.nav.closeMenu : t.nav.openMenu}
-            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md border border-f1-border text-f1-text-secondary hover:bg-f1-chip hover:text-f1-text md:hidden dark:border-f1-carbon-border dark:text-zinc-200 dark:hover:bg-white/10 dark:hover:text-white"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-f1-border text-f1-text-secondary hover:bg-f1-chip hover:text-f1-text sm:h-9 sm:w-9 md:hidden dark:border-f1-carbon-border dark:text-zinc-200 dark:hover:bg-white/10 dark:hover:text-white"
           >
             {isMobileMenuOpen ? (
               <svg

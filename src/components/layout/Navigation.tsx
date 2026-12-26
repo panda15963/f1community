@@ -11,6 +11,7 @@ import {
   type NavKey,
 } from "@/config/site";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { shortenWalletAddress } from "@/features/auth/services/authService";
 import { ROUTES } from "@/lib/constants/routes";
 import {
   ANDROID_APK_DOWNLOAD_URL,
@@ -126,6 +127,14 @@ function getNavIcon(key: Exclude<NavKey, "community">): ReactNode {
           <path d="M12 20V10" />
           <path d="M18 20V4" />
           <path d="M6 20v-4" />
+        </svg>
+      );
+    case "lounge":
+      return (
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <path d="M8 9h8" />
+          <path d="M8 13h5" />
         </svg>
       );
     case "radio":
@@ -403,7 +412,7 @@ export function MobileNavigation() {
       />
 
       {/* Right Slide-Over Side Drawer */}
-      <aside className="relative z-10 flex h-dvh w-72 max-w-[84vw] flex-col border-l border-f1-border bg-f1-surface pt-[env(safe-area-inset-top)] text-f1-text shadow-2xl dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-white">
+      <aside className="relative z-10 flex h-dvh w-72 max-w-[84vw] flex-col border-l border-f1-border bg-f1-surface pt-[var(--f1-safe-top)] text-f1-text shadow-2xl dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-white">
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-f1-border px-4 dark:border-f1-carbon-border">
           <div className="flex items-center gap-2.5">
             <F1Logo variant="adaptive" className="h-4.5" />
@@ -559,7 +568,7 @@ export function MobileNavigation() {
         </div>
 
         {/* Account Footer */}
-        <div className="shrink-0 border-t border-f1-border bg-f1-bg-alt p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-f1-carbon-border dark:bg-f1-carbon-deep">
+        <div className="shrink-0 border-t border-f1-border bg-f1-bg-alt p-4 pb-[max(1rem,var(--f1-safe-bottom))] dark:border-f1-carbon-border dark:bg-f1-carbon-deep">
           {isAuthenticated && user ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2 rounded-md border border-f1-border bg-f1-surface px-3 py-2 text-xs dark:border-f1-carbon-border dark:bg-f1-carbon">
@@ -568,7 +577,10 @@ export function MobileNavigation() {
                     {user.nickname}
                   </div>
                   <div className="truncate font-mono text-[10px] text-f1-text-muted dark:text-zinc-400">
-                    {user.email}
+                    {user.email ||
+                      (user.walletAddress
+                        ? `${user.walletChain === "solana" ? "SOL" : "ETH"} · ${shortenWalletAddress(user.walletAddress)}`
+                        : "")}
                   </div>
                 </div>
                 <Link

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
-import { getCircuitTrackPath } from "@/features/circuit/constants/trackPaths";
 import type { Circuit } from "@/features/circuit/types/circuit";
 import { LiveRaceChat } from "@/features/live/components/LiveRaceChat";
 import { ROUTES } from "@/lib/constants/routes";
@@ -17,6 +16,7 @@ import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
 import type { Race } from "../types/race";
 import { DotdVoteWidget } from "./DotdVoteWidget";
+import { RaceCircuitMapPreview } from "./RaceCircuitMapPreview";
 import { RaceTelemetrySection } from "./RaceTelemetrySection";
 import { RaceVideosSection } from "./RaceVideosSection";
 
@@ -59,29 +59,71 @@ export function RaceDetailView({ race, circuit }: RaceDetailViewProps) {
       {/* Race Hero */}
       <Card
         variant="red"
-        className="grid grid-cols-1 items-center gap-6 p-6 md:grid-cols-12"
+        className="grid grid-cols-1 items-stretch gap-6 p-5 sm:p-6 lg:grid-cols-12"
       >
-        <div className="space-y-3 md:col-span-7">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded bg-f1-red px-2.5 py-0.5 font-mono text-xs font-black text-white uppercase">
-              {t.races.round} {String(race.round).padStart(2, "0")}
-            </span>
-            <span className="rounded bg-f1-chip px-2 py-0.5 font-display text-xs font-bold text-f1-text uppercase">
-              {t.races.status[race.status]}
-            </span>
-            <span className="font-mono text-xs text-f1-text-secondary">
-              {formatDate(race.raceDate, dateLocale)}
-            </span>
+        <div className="flex flex-col justify-between space-y-4 lg:col-span-5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded bg-f1-red px-2.5 py-0.5 font-mono text-xs font-black text-white uppercase">
+                {t.races.round} {String(race.round).padStart(2, "0")}
+              </span>
+              <span className="rounded bg-f1-chip px-2 py-0.5 font-display text-xs font-bold text-f1-text uppercase">
+                {t.races.status[race.status]}
+              </span>
+              <span className="font-mono text-xs text-f1-text-secondary">
+                {formatDate(race.raceDate, dateLocale)}
+              </span>
+            </div>
+
+            <h1 className="font-display text-3xl font-black tracking-tight text-f1-text uppercase sm:text-4xl">
+              {race.name}
+            </h1>
+            <p className="text-sm text-f1-text-secondary">
+              {race.circuitName} · {race.country}
+            </p>
+
+            {circuit ? (
+              <dl className="grid grid-cols-3 gap-2 rounded-lg border border-f1-border bg-f1-bg-alt p-3 text-xs">
+                <div>
+                  <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
+                    {isKo ? "트랙 길이" : "LENGTH"}
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-bold text-f1-text tabular-nums">
+                    {circuit.lengthKm.toFixed(3)} km
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
+                    {isKo ? "총 랩 수" : "LAPS"}
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-bold text-f1-text tabular-nums">
+                    {circuit.laps} Laps
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[10px] text-f1-text-muted uppercase">
+                    {isKo ? "총 주행거리" : "DISTANCE"}
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-bold text-f1-text tabular-nums">
+                    {(circuit.lengthKm * circuit.laps).toFixed(1)} km
+                  </dd>
+                </div>
+              </dl>
+            ) : null}
+
+            {circuit?.lapRecord ? (
+              <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs">
+                <span className="font-mono text-[10px] font-bold tracking-wider text-f1-text-muted uppercase">
+                  {t.circuits.lapRecord}
+                </span>
+                <div className="mt-0.5 font-mono font-bold text-f1-text tabular-nums">
+                  {circuit.lapRecord}
+                </div>
+              </div>
+            ) : null}
           </div>
 
-          <h1 className="font-display text-3xl font-black tracking-tight text-f1-text uppercase sm:text-4xl">
-            {race.name}
-          </h1>
-          <p className="text-sm text-f1-text-secondary">
-            {race.circuitName} · {race.country}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
             {!isHistorical ? (
               <>
                 <Button
@@ -107,31 +149,23 @@ export function RaceDetailView({ race, circuit }: RaceDetailViewProps) {
                 {t.nav.standings} &rarr;
               </Link>
             )}
+            <Link
+              href={ROUTES.circuits}
+              className="inline-flex items-center justify-center rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 font-display text-xs font-bold text-f1-text-secondary uppercase transition-colors hover:border-f1-red hover:text-f1-red"
+            >
+              {isKo ? "전체 서킷 지도" : "All Circuits"} &rarr;
+            </Link>
           </div>
         </div>
 
-        <div className="f1-telemetry-grid flex flex-col items-center justify-center rounded-xl border border-f1-border bg-f1-bg-alt p-5 md:col-span-5">
-          <svg
-            viewBox="0 0 156 88"
-            className="h-24 w-full max-w-[200px]"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d={getCircuitTrackPath(race.circuitId)}
-              stroke="#E10600"
-              strokeWidth="4.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          {circuit ? (
-            <div className="mt-3 flex gap-4 font-mono text-xs text-f1-text-secondary">
-              <span>{circuit.lengthKm.toFixed(3)} km</span>
-              <span>·</span>
-              <span>{circuit.laps} Laps</span>
-            </div>
-          ) : null}
+        {/* Interactive Circuit Map with Circuit Logo, S1/S2/S3 Sectors, DRS Zones & Corner Markers */}
+        <div className="flex flex-col justify-center lg:col-span-7">
+          <RaceCircuitMapPreview
+            race={race}
+            circuit={circuit}
+            variant="detailed"
+            heightClass="h-64 sm:h-72 lg:h-[310px]"
+          />
         </div>
       </Card>
 

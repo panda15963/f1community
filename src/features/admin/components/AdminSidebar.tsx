@@ -253,7 +253,7 @@ export function AdminSidebar({
       </div>
 
       {/* Owner Status Footer */}
-      <div className="border-t border-f1-border bg-f1-bg-alt p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+      <div className="border-t border-f1-border bg-f1-bg-alt p-3.5 pb-[max(0.875rem,var(--f1-safe-bottom))]">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
           <span className="font-mono text-[10px] font-bold tracking-wider text-f1-text-muted uppercase">
@@ -291,7 +291,7 @@ export function AdminSidebar({
             onClick={onCloseMobile}
             className="fixed inset-0 bg-black/55"
           />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-f1-border bg-f1-surface pt-[env(safe-area-inset-top)] shadow-2xl">
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-f1-border bg-f1-surface pt-[var(--f1-safe-top)] shadow-2xl">
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-f1-border px-4 sm:h-16">
               <div>
                 <p className="font-display text-xs font-black tracking-wider text-f1-text uppercase">

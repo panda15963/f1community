@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { CircuitTelemetryResponse } from "@/app/api/f1/circuit-telemetry/route";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
+import { SECTOR_COLORS } from "../constants/circuitMapMeta";
 import {
   getCircuitTrackSpec,
   type CircuitBiome,
@@ -133,24 +134,37 @@ function FlowingTrackArrows({
 
   return (
     <>
-      {[0, 1, 2].map((idx) => (
-        <g key={idx}>
-          <path
-            d={arrowPath}
-            fill="#FFFFFF"
-            stroke="#0B0B10"
-            strokeWidth="1.3"
-            strokeLinejoin="round"
-          />
-          <animateMotion
-            dur="9s"
-            begin={`${-(idx * 3)}s`}
-            repeatCount="indefinite"
-            rotate="auto"
-            path={path}
-          />
-        </g>
-      ))}
+      {[0, 1, 2].map((idx) => {
+        const beginOffset = `${-(idx * 3)}s`;
+        return (
+          <g key={idx}>
+            <path
+              d={arrowPath}
+              fill={SECTOR_COLORS.s1}
+              stroke="#FFFFFF"
+              strokeWidth="1.35"
+              strokeLinejoin="round"
+            >
+              <animate
+                attributeName="fill"
+                values={`${SECTOR_COLORS.s1};${SECTOR_COLORS.s2};${SECTOR_COLORS.s3}`}
+                keyTimes="0;0.3333;0.6667"
+                calcMode="discrete"
+                dur="9s"
+                begin={beginOffset}
+                repeatCount="indefinite"
+              />
+            </path>
+            <animateMotion
+              dur="9s"
+              begin={beginOffset}
+              repeatCount="indefinite"
+              rotate="auto"
+              path={path}
+            />
+          </g>
+        );
+      })}
     </>
   );
 }

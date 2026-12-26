@@ -286,6 +286,15 @@ export function LoginForm({
         disabled={submitting}
         nextPath={isModal ? undefined : safeNextPath}
         onError={(msg) => setFeedback({ type: "error", text: msg })}
+        onWeb3Success={() => {
+          setFeedback({ type: "success", text: t.auth.loginSuccess });
+          router.refresh();
+          if (onSuccess) {
+            window.setTimeout(onSuccess, 450);
+          } else {
+            router.push(safeNextPath);
+          }
+        }}
       />
 
       <p

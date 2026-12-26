@@ -210,7 +210,7 @@ export function CapacitorBridge() {
         await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
         if (Capacitor.getPlatform() === "android") {
           await StatusBar.setBackgroundColor({
-            color: isDark ? "#15151E" : "#EAE8E3",
+            color: isDark ? "#0B0B10" : "#EAE8E3",
           });
         }
       } catch {

@@ -30,6 +30,7 @@ export interface Messages {
     simulator: string;
     predictions: string;
     radio: string;
+    lounge: string;
     pricing: string;
     profile: string;
     admin: string;
@@ -57,6 +58,7 @@ export interface Messages {
       simulator: string;
       predictions: string;
       radio: string;
+      lounge: string;
     };
   };
   auth: {
@@ -120,6 +122,14 @@ export interface Messages {
     orContinueWith: string;
     continueWithGoogle: string;
     continueWithKakao: string;
+    orWeb3Wallet: string;
+    continueWithEthereum: string;
+    continueWithSolana: string;
+    walletConnecting: string;
+    errorWalletNotFoundEth: string;
+    errorWalletNotFoundSol: string;
+    errorWalletRejected: string;
+    errorWalletDisabled: string;
     errorInvalidCredentials: string;
     errorEmailNotConfirmed: string;
     errorAlreadyRegistered: string;
@@ -728,6 +738,7 @@ export const messages: Record<Locale, Messages> = {
       simulator: "Title Simulator",
       predictions: "Predictions",
       radio: "Radio",
+      lounge: "Paddock Lounge",
       pricing: "Membership",
       profile: "My Paddock",
       admin: "Admin",
@@ -755,6 +766,7 @@ export const messages: Record<Locale, Messages> = {
         simulator: "2026 WDC & WCC points permutation calculator",
         predictions: "Grand Prix podium predictions",
         radio: "Live F1 & worldwide radio streams",
+        lounge: "Multi-room team chat, 1:1 DMs & live polls",
       },
     },
     auth: {
@@ -818,6 +830,17 @@ export const messages: Record<Locale, Messages> = {
       orContinueWith: "OR CONTINUE WITH",
       continueWithGoogle: "Continue with Google",
       continueWithKakao: "Continue with Kakao",
+      orWeb3Wallet: "OR CRYPTO WALLET",
+      continueWithEthereum: "Ethereum",
+      continueWithSolana: "Solana",
+      walletConnecting: "Signing...",
+      errorWalletNotFoundEth:
+        "No Ethereum wallet detected. Please install MetaMask or an EVM-compatible browser wallet.",
+      errorWalletNotFoundSol:
+        "No Solana wallet detected. Please install Phantom, Solflare, or Brave Wallet.",
+      errorWalletRejected: "Wallet connection or signature request was cancelled.",
+      errorWalletDisabled:
+        "Web3 wallet login is not enabled on Supabase yet. Enable Ethereum/Solana under Authentication > Providers > Web3.",
       errorInvalidCredentials: "Incorrect email or password. Please try again.",
       errorEmailNotConfirmed: "Your email is not verified yet. Check your inbox or resend the link below.",
       errorAlreadyRegistered:
@@ -1476,6 +1499,7 @@ export const messages: Record<Locale, Messages> = {
       simulator: "우승 시뮬레이터",
       predictions: "승부 예측",
       radio: "라디오",
+      lounge: "패독 라운지",
       pricing: "멤버십",
       profile: "마이페이지",
       admin: "관리자",
@@ -1503,6 +1527,7 @@ export const messages: Record<Locale, Messages> = {
         simulator: "2026 월드 챔피언 경우의 수 계산기",
         predictions: "그랑프리 포디움 승부 예측",
         radio: "실시간 F1 · 글로벌 라디오",
+        lounge: "팀별 멀티 채팅방 · 1:1 DM · 실시간 팬 투표",
       },
     },
     auth: {
@@ -1566,6 +1591,17 @@ export const messages: Record<Locale, Messages> = {
       orContinueWith: "또는 소셜 계정으로 계속하기",
       continueWithGoogle: "Google로 계속하기",
       continueWithKakao: "카카오로 계속하기",
+      orWeb3Wallet: "또는 암호화폐 지갑 로그인",
+      continueWithEthereum: "Ethereum",
+      continueWithSolana: "Solana",
+      walletConnecting: "서명 중...",
+      errorWalletNotFoundEth:
+        "이더리움 지갑이 감지되지 않았습니다. MetaMask 등 브라우저 확장 지갑을 설치한 뒤 다시 시도해 주세요.",
+      errorWalletNotFoundSol:
+        "솔라나 지갑이 감지되지 않았습니다. Phantom, Solflare 등 브라우저 확장 지갑을 설치한 뒤 다시 시도해 주세요.",
+      errorWalletRejected: "지갑 연결 또는 서명이 취소되었습니다.",
+      errorWalletDisabled:
+        "Supabase 프로젝트에서 Web3 지갑 로그인이 아직 활성화되지 않았습니다. Authentication > Providers > Web3에서 Ethereum/Solana를 켜 주세요.",
       errorInvalidCredentials: "이메일 또는 비밀번호가 올바르지 않습니다.",
       errorEmailNotConfirmed: "이메일 인증이 아직 완료되지 않았습니다. 메일함을 확인하거나 아래에서 재발송해 주세요.",
       errorAlreadyRegistered:

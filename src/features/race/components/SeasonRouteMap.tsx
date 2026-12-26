@@ -14,23 +14,17 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
-import {
-  haversineKm,
-  resolveRaceCoordinates,
-  type GeoPoint,
-} from "../data/historicCircuitCoords";
 import type { Race } from "../types/race";
+import {
+  computeSeasonTourSummary,
+  type SeasonTourSummary,
+} from "../utils/seasonTourStats";
 
 interface SeasonRouteMapProps {
   season: number;
   races: Race[];
+  summary?: SeasonTourSummary;
   isLoading?: boolean;
-}
-
-interface MappedRound {
-  race: Race;
-  coords: GeoPoint;
-  legDistanceKm: number; // distance from previous round (0 for R1)
 }
 
 // Equirectangular projection matching 1000 x 480 world viewport
@@ -85,24 +79,21 @@ function buildCurvedLegPath(
 export function SeasonRouteMap({
   season,
   races,
+  summary,
   isLoading = false,
 }: SeasonRouteMapProps) {
   const { locale, dateLocale } = useI18n();
   const isKo = locale === "ko";
   const hasGoogleApiKey = Boolean(env.googleMapsApiKey);
 
-  const mappedRounds: MappedRound[] = useMemo(() => {
-    const sorted = [...races].sort((a, b) => a.round - b.round);
-    return sorted.map((race, idx) => {
-      const coords = resolveRaceCoordinates(race);
-      const prevCoords = idx > 0 ? resolveRaceCoordinates(sorted[idx - 1]) : null;
-      return {
-        race,
-        coords,
-        legDistanceKm: prevCoords ? haversineKm(prevCoords, coords) : 0,
-      };
-    });
-  }, [races]);
+  const computedSummary = useMemo(
+    () => (summary ? null : computeSeasonTourSummary(races)),
+    [summary, races]
+  );
+  const tourSummary = summary ?? computedSummary!;
+  const mappedRounds = tourSummary.rounds;
+  const totalDistanceKm = tourSummary.totalTravelKm;
+  const longestLeg = tourSummary.longestLeg;
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlayingTour, setIsPlayingTour] = useState(false);
@@ -121,22 +112,13 @@ export function SeasonRouteMap({
       ? Math.min(activeIndex, mappedRounds.length - 1)
       : 0;
   const activeRound = mappedRounds[safeIndex] ?? null;
-
-  const totalDistanceKm = useMemo(
-    () => mappedRounds.reduce((sum, r) => sum + r.legDistanceKm, 0),
-    [mappedRounds]
-  );
-
-  const longestLeg = useMemo(() => {
-    let best: { from: MappedRound; to: MappedRound; km: number } | null = null;
-    for (let i = 1; i < mappedRounds.length; i++) {
-      const km = mappedRounds[i].legDistanceKm;
-      if (!best || km > best.km) {
-        best = { from: mappedRounds[i - 1], to: mappedRounds[i], km };
-      }
-    }
-    return best;
-  }, [mappedRounds]);
+  const cumulativeProgressPct =
+    activeRound && totalDistanceKm > 0
+      ? Math.min(
+          100,
+          Math.round((activeRound.cumulativeDistanceKm / totalDistanceKm) * 100)
+        )
+      : 0;
 
   // Auto-step tour animation (R1 -> R2 -> ... -> Final)
   useEffect(() => {
@@ -169,6 +151,7 @@ export function SeasonRouteMap({
             center: mappedRounds[0].coords,
             zoom: 2,
             mapTypeId: mapType,
+            backgroundColor: "#0B0B10",
             scrollwheel: true,
             gestureHandling: "greedy",
             streetViewControl: false,
@@ -191,19 +174,28 @@ export function SeasonRouteMap({
           return r.coords;
         });
 
-        const arrowIcon = {
-          path: gmaps.SymbolPath.FORWARD_CLOSED_ARROW,
-          scale: 3.1,
-          fillColor: "#FFFFFF",
-          fillOpacity: 1,
-          strokeColor: "#0B0B10",
-          strokeWeight: 1.3,
-        };
+        const getStageColorForPct = (pct: number) =>
+          pct < 33.333
+            ? "#10B981" // Opening leg (Emerald)
+            : pct < 66.667
+              ? "#E10600" // Mid-season rounds (F1 Red)
+              : "#F59E0B"; // Championship finale run-in (Gold)
+
         const buildRouteIcons = (shiftPct: number) =>
-          [0, 25, 50, 75].map((base) => ({
-            icon: arrowIcon,
-            offset: `${((base + shiftPct) % 100).toFixed(2)}%`,
-          }));
+          [0, 25, 50, 75].map((base) => {
+            const pct = (base + shiftPct) % 100;
+            return {
+              icon: {
+                path: gmaps.SymbolPath.FORWARD_CLOSED_ARROW,
+                scale: 3.3,
+                fillColor: getStageColorForPct(pct),
+                fillOpacity: 1,
+                strokeColor: "#FFFFFF",
+                strokeWeight: 1.4,
+              },
+              offset: `${pct.toFixed(2)}%`,
+            };
+          });
 
         // Full season ordered geodesic polyline (R1 -> Final) with animated directional arrows
         const routeLine = new gmaps.Polyline({
@@ -454,7 +446,7 @@ export function SeasonRouteMap({
       </div>
 
       {/* Season Tour Metrics */}
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2.5">
           <div className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
             {isKo ? "개막전 (R01)" : "OPENER (R01)"}
@@ -478,8 +470,29 @@ export function SeasonRouteMap({
           <div className="mt-0.5 font-mono text-sm font-black text-f1-text tabular-nums">
             {totalDistanceKm.toLocaleString()} km
           </div>
+          <div className="mt-0.5 font-mono text-[10px] font-bold text-cyan-700 tabular-nums dark:text-cyan-400">
+            {isKo
+              ? `🌍 지구 둘레 약 ${tourSummary.earthLaps.toFixed(2)}바퀴`
+              : `🌍 ≈ ${tourSummary.earthLaps.toFixed(2)}× Earth`}
+          </div>
         </div>
         <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2.5">
+          <div className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
+            {isKo ? "총 서킷 주행거리" : "TOTAL RACE DISTANCE"}
+          </div>
+          <div className="mt-0.5 font-mono text-sm font-black text-f1-text tabular-nums">
+            {tourSummary.hasAllExactRaceDistances ? "" : "~"}
+            {Math.round(tourSummary.totalRaceDistanceKm).toLocaleString()} km
+          </div>
+          <div className="mt-0.5 font-mono text-[10px] font-semibold text-f1-text-muted tabular-nums">
+            {tourSummary.hasAllExactRaceDistances
+              ? `${tourSummary.totalKnownLaps.toLocaleString()} Laps`
+              : isKo
+                ? "FIA 규정 기준 추정 포함"
+                : "Incl. FIA standard est."}
+          </div>
+        </div>
+        <div className="col-span-2 rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2.5 sm:col-span-1">
           <div className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
             {isKo ? "최장 이동 구간" : "LONGEST FLIGHT LEG"}
           </div>
@@ -488,6 +501,11 @@ export function SeasonRouteMap({
               ? `R${longestLeg.from.race.round}→R${longestLeg.to.race.round} (${longestLeg.km.toLocaleString()} km)`
               : "-"}
           </div>
+          {longestLeg ? (
+            <div className="mt-0.5 truncate text-[10px] text-f1-text-muted">
+              {longestLeg.from.race.country} → {longestLeg.to.race.country}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -584,26 +602,40 @@ export function SeasonRouteMap({
                   );
                 })}
 
-                {/* Continuous Flowing Directional Arrows along full R1 -> Final path */}
+                {/* Stage-Colored Flowing Directional Arrows along full R1 -> Final path */}
                 {fullSeasonSvgPath
-                  ? [0, 1, 2].map((idx) => (
-                      <g key={idx}>
-                        <path
-                          d="M-6 -4.5 L6.5 0 L-6 4.5 L-2.6 0 Z"
-                          fill="#FFFFFF"
-                          stroke="#0B0B10"
-                          strokeWidth="1.5"
-                          strokeLinejoin="round"
-                        />
-                        <animateMotion
-                          dur={`${Math.max(10, mappedRounds.length * 0.9)}s`}
-                          begin={`${-(idx * Math.max(3, mappedRounds.length * 0.3))}s`}
-                          repeatCount="indefinite"
-                          rotate="auto"
-                          path={fullSeasonSvgPath}
-                        />
-                      </g>
-                    ))
+                  ? [0, 1, 2].map((idx) => {
+                      const durSec = Math.max(10, mappedRounds.length * 0.9);
+                      const beginOffset = `${-(idx * (durSec / 3)).toFixed(2)}s`;
+                      return (
+                        <g key={idx}>
+                          <path
+                            d="M-6 -4.5 L6.5 0 L-6 4.5 L-2.6 0 Z"
+                            fill="#10B981"
+                            stroke="#FFFFFF"
+                            strokeWidth="1.5"
+                            strokeLinejoin="round"
+                          >
+                            <animate
+                              attributeName="fill"
+                              values="#10B981;#E10600;#F59E0B"
+                              keyTimes="0;0.3333;0.6667"
+                              calcMode="discrete"
+                              dur={`${durSec}s`}
+                              begin={beginOffset}
+                              repeatCount="indefinite"
+                            />
+                          </path>
+                          <animateMotion
+                            dur={`${durSec}s`}
+                            begin={beginOffset}
+                            repeatCount="indefinite"
+                            rotate="auto"
+                            path={fullSeasonSvgPath}
+                          />
+                        </g>
+                      );
+                    })
                   : null}
 
                 {/* Numbered Round Markers (1..N) */}
@@ -699,20 +731,41 @@ export function SeasonRouteMap({
               <p className="text-xs text-f1-text-secondary">
                 {activeRound.race.circuitName} · {activeRound.race.country}
               </p>
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold text-f1-red">
-                  {activeRound.legDistanceKm > 0
-                    ? `✈ +${activeRound.legDistanceKm.toLocaleString()} km`
-                    : isKo
-                      ? "🏁 시즌 개막전"
-                      : "🏁 Season Opener"}
-                </span>
-                <Link
-                  href={`${ROUTES.races}/${activeRound.race.id}`}
-                  className="font-display text-xs font-bold text-f1-red hover:underline"
-                >
-                  {isKo ? "레이스 상세 →" : "Race Detail →"}
-                </Link>
+              <div className="mt-2.5 space-y-2 rounded-lg border border-f1-border bg-f1-bg-alt p-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                  <span className="font-semibold text-f1-red">
+                    {activeRound.legDistanceKm > 0
+                      ? `✈ +${activeRound.legDistanceKm.toLocaleString()} km`
+                      : isKo
+                        ? "🏁 시즌 개막전"
+                        : "🏁 Season Opener"}
+                  </span>
+                  <span className="font-bold text-f1-text tabular-nums">
+                    {isKo ? "누적" : "CUM"}{" "}
+                    {activeRound.cumulativeDistanceKm.toLocaleString()} km (
+                    {cumulativeProgressPct}%)
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-f1-border">
+                  <div
+                    className="h-full rounded-full bg-f1-red transition-all duration-300"
+                    style={{ width: `${cumulativeProgressPct}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-mono text-f1-text-secondary tabular-nums">
+                    {isKo ? "레이스 거리" : "Race"}:{" "}
+                    {activeRound.isRaceDistanceEstimated ? "~" : ""}
+                    {activeRound.raceDistanceKm.toFixed(1)} km
+                    {activeRound.laps ? ` (${activeRound.laps} Laps)` : ""}
+                  </span>
+                  <Link
+                    href={`${ROUTES.races}/${activeRound.race.id}`}
+                    className="font-display font-bold text-f1-red hover:underline"
+                  >
+                    {isKo ? "레이스 상세 →" : "Race Detail →"}
+                  </Link>
+                </div>
               </div>
             </div>
           ) : null}
@@ -759,11 +812,19 @@ export function SeasonRouteMap({
                       </div>
                     </div>
                   </div>
-                  <span className="shrink-0 font-mono text-[10px] text-f1-text-muted tabular-nums">
-                    {item.legDistanceKm > 0
-                      ? `${item.legDistanceKm.toLocaleString()}km`
-                      : "START"}
-                  </span>
+                  <div className="shrink-0 text-right font-mono tabular-nums">
+                    <div className="text-[10px] font-bold text-f1-text-secondary">
+                      {item.legDistanceKm > 0
+                        ? `+${item.legDistanceKm.toLocaleString()}km`
+                        : "START"}
+                    </div>
+                    {item.cumulativeDistanceKm > 0 ? (
+                      <div className="text-[9px] text-f1-text-muted">
+                        {isKo ? "누적" : "Σ"}{" "}
+                        {item.cumulativeDistanceKm.toLocaleString()}km
+                      </div>
+                    ) : null}
+                  </div>
                 </button>
               );
             })}
