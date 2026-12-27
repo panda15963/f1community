@@ -196,7 +196,7 @@ export function SeasonWeatherStrip() {
             : "No host circuits match this weather condition right now."}
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {visibleItems.map((item) => {
             const w = item.weather;
             const isWeeklyOpen = Boolean(openWeeklyIds[item.raceId]);
@@ -239,8 +239,8 @@ export function SeasonWeatherStrip() {
                   />
                 </Link>
 
-                <div className="flex items-center justify-between gap-2 border-t border-f1-border pt-2 font-mono text-[11px]">
-                  <div className="flex items-center gap-2 font-bold text-f1-text tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-f1-border pt-2 font-mono text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-bold text-f1-text tabular-nums">
                     <span className="text-sm font-black">
                       {w.temperatureC.toFixed(1)}°C
                     </span>
@@ -279,11 +279,11 @@ export function SeasonWeatherStrip() {
                         {w.daily.map((day, dIdx) => (
                           <div
                             key={day.date || dIdx}
-                            className="flex items-center justify-between gap-1.5 rounded bg-f1-bg-alt px-2 py-1"
+                            className="grid grid-cols-[minmax(2.5rem,auto)_1rem_1fr_auto] items-center gap-2 rounded bg-f1-bg-alt px-2.5 py-1.5"
                           >
                             <span
                               className={cn(
-                                "w-9 shrink-0 font-bold",
+                                "whitespace-nowrap font-bold",
                                 dIdx === 0
                                   ? "text-f1-red"
                                   : "text-f1-text-secondary"
@@ -296,7 +296,7 @@ export function SeasonWeatherStrip() {
                               rainMm={day.trackCondition === "WET" ? 1 : 0}
                               className="h-3.5 w-3.5 shrink-0"
                             />
-                            <span className="font-bold text-f1-text tabular-nums">
+                            <span className="text-center whitespace-nowrap font-bold text-f1-text tabular-nums">
                               {day.tempMaxC}°/
                               <span className="font-normal text-f1-text-muted">
                                 {day.tempMinC}°
@@ -304,7 +304,7 @@ export function SeasonWeatherStrip() {
                             </span>
                             <span
                               className={cn(
-                                "w-9 text-right tabular-nums",
+                                "min-w-[2.25rem] text-right whitespace-nowrap tabular-nums",
                                 day.precipProbPct >= 40
                                   ? "font-bold text-sky-600 dark:text-sky-300"
                                   : "text-f1-text-muted"

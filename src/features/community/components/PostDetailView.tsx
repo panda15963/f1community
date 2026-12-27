@@ -18,6 +18,7 @@ import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
 import { useTheme } from "@/stores/themeStore";
 import { useUiStore } from "@/stores/uiStore";
+import { localizeCommunityPost } from "../constants/officialNotices";
 import {
   getMyBookmarkedPostIds,
   togglePostBookmark,
@@ -39,8 +40,9 @@ const CATEGORY_COLORS: Record<Post["category"], string> = {
   general: "#76768A",
 };
 
-export function PostDetailView({ post, initialComments }: PostDetailViewProps) {
+export function PostDetailView({ post: rawPost, initialComments }: PostDetailViewProps) {
   const { locale, t, dateLocale } = useI18n();
+  const post = localizeCommunityPost(rawPost, locale);
   const isKo = locale === "ko";
   const { resolvedTheme } = useTheme();
   const { user, isAuthenticated } = useAuth();
@@ -219,9 +221,11 @@ export function PostDetailView({ post, initialComments }: PostDetailViewProps) {
         ) : null}
       </Card>
 
-      <Card variant="default" className="p-6">
-        <CommentList postId={post.id} initialComments={initialComments} />
-      </Card>
+      <div id="comments" className="scroll-mt-28">
+        <Card variant="default" className="p-6">
+          <CommentList postId={post.id} initialComments={initialComments} />
+        </Card>
+      </div>
     </div>
   );
 }

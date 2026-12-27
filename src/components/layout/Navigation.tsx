@@ -217,7 +217,7 @@ export function Navigation() {
               href={entry.href}
               onClick={() => setOpenGroup(null)}
               className={cn(
-                "flex h-16 items-center px-4 font-display text-sm font-bold tracking-wider uppercase transition-colors",
+                "flex h-16 shrink-0 items-center px-3.5 font-display text-sm font-bold tracking-wider whitespace-nowrap uppercase transition-colors lg:px-4",
                 isActive
                   ? "text-f1-text dark:text-white"
                   : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
@@ -259,7 +259,7 @@ export function Navigation() {
                 );
               }}
               className={cn(
-                "flex h-16 cursor-pointer items-center gap-1.5 px-4 font-display text-sm font-bold tracking-wider uppercase transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f1-red/60",
+                "flex h-16 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 font-display text-sm font-bold tracking-wider whitespace-nowrap uppercase transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-f1-red/60 lg:px-4",
                 isGroupActive || isOpen
                   ? "text-f1-text dark:text-white"
                   : "text-f1-text-secondary hover:bg-f1-bg-alt hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"

@@ -132,9 +132,72 @@ function PaddockLoungeContent({
 
       {/* Tab 1: Multi-Room Chat */}
       {activeTab === "rooms" ? (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Room Directory */}
-          <Card variant="default" className="space-y-4 p-4 lg:col-span-4 xl:col-span-3">
+        <div className="space-y-4 lg:space-y-0">
+          {/* Mobile Horizontal Room Strip (< lg) so chat stays immediately above the fold */}
+          <div className="space-y-2 lg:hidden">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {GENERAL_LOUNGE_ROOMS.map((room) => {
+                const isSelected = room.id === activeRoom.id;
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    onClick={() => setSelectedRoomId(room.id)}
+                    className={cn(
+                      "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 font-display text-xs font-bold transition-colors",
+                      isSelected
+                        ? "border-f1-red bg-f1-red text-white"
+                        : "border-f1-border bg-f1-surface text-f1-text-secondary"
+                    )}
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: isSelected ? "#FFFFFF" : room.colorHex,
+                      }}
+                    />
+                    <span>{isKo ? room.nameKo : room.nameEn}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {TEAM_LOUNGE_ROOMS.map((room) => {
+                const isSelected = room.id === activeRoom.id;
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    onClick={() => setSelectedRoomId(room.id)}
+                    className={cn(
+                      "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 font-display text-[11px] font-bold transition-colors",
+                      isSelected
+                        ? "border-f1-red bg-f1-red/15 text-f1-red"
+                        : "border-f1-border bg-f1-bg-alt text-f1-text-secondary"
+                    )}
+                  >
+                    {room.teamId ? (
+                      <TeamLogoBadge
+                        teamId={room.teamId}
+                        teamName={room.nameEn}
+                        colorHex={room.colorHex}
+                        size="sm"
+                        className="h-5 w-5 rounded-full"
+                      />
+                    ) : null}
+                    <span>{isKo ? room.nameKo.replace(" 팬 라운지", "") : room.nameEn.replace(" Fan Room", "")}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* Desktop Room Directory */}
+            <Card
+              variant="default"
+              className="hidden space-y-4 p-4 lg:col-span-4 lg:block xl:col-span-3"
+            >
             <div>
               <p className="mb-2 font-mono text-[10px] font-bold tracking-[0.16em] text-f1-red uppercase">
                 {isKo ? "오픈 라운지" : "OPEN CHANNELS"}
@@ -246,6 +309,7 @@ function PaddockLoungeContent({
                 </li>
               </ul>
             </Card>
+          </div>
           </div>
         </div>
       ) : null}

@@ -77,6 +77,17 @@ function readStoredLocale(): Locale | null {
   return null;
 }
 
+function detectDefaultLocale(isKoreaRegion: boolean): Locale {
+  if (isKoreaRegion) return "ko";
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.language?.toLowerCase().startsWith("ko")
+  ) {
+    return "ko";
+  }
+  return "en";
+}
+
 function ensureInitialized() {
   if (initialized || typeof window === "undefined") return;
   initialized = true;
@@ -85,8 +96,8 @@ function ensureInitialized() {
   const isKoreaRegion = countryCode === "KR";
   const stored = readStoredLocale();
 
-  // Outside Korea: strictly English only. Inside Korea: support both Korean and English (defaulting to ko on first visit).
-  const resolvedLocale: Locale = isKoreaRegion ? (stored ?? "ko") : "en";
+  // Respect explicit user choice worldwide; fall back to region/browser language on first visit.
+  const resolvedLocale: Locale = stored ?? detectDefaultLocale(isKoreaRegion);
 
   currentSnapshot = {
     locale: resolvedLocale,
@@ -113,8 +124,7 @@ function getServerSnapshot(): LocaleSnapshot {
 
 export function setLocale(locale: Locale) {
   ensureInitialized();
-  // Outside Korea, keep English locked
-  const nextLocale: Locale = currentSnapshot.isKoreaRegion ? locale : "en";
+  const nextLocale: Locale = locale === "ko" ? "ko" : "en";
   if (currentSnapshot.locale === nextLocale) return;
 
   currentSnapshot = {
@@ -160,7 +170,7 @@ function applyVerifiedServerGeo(countryCode: string, isKorea: boolean) {
   ensureInitialized();
   const normalizedCode = /^[A-Z]{2}$/.test(countryCode) ? countryCode : "XX";
   const stored = readStoredLocale();
-  const nextLocale: Locale = isKorea ? (stored ?? "ko") : "en";
+  const nextLocale: Locale = stored ?? detectDefaultLocale(isKorea);
 
   if (
     currentSnapshot.countryCode === normalizedCode &&

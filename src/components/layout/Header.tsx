@@ -54,7 +54,7 @@ export function Header() {
 
   return (
     <>
-      <header className="sticky top-[var(--f1-safe-top)] z-40 border-b-2 border-f1-red bg-f1-surface/95 text-f1-text shadow-sm backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-md">
+      <header className="relative border-b-2 border-f1-red bg-f1-surface/95 text-f1-text shadow-sm backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-md">
       <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6 lg:px-10">
         <Link
           href={ROUTES.home}
@@ -85,7 +85,7 @@ export function Header() {
 
           <Link
             href={ROUTES.pricing}
-            className="hidden items-center gap-1.5 rounded-md border border-amber-500/50 bg-amber-500/12 px-2.5 py-1.5 font-display text-xs font-black tracking-wider text-amber-700 uppercase transition-colors hover:border-amber-500 hover:bg-amber-500/20 sm:inline-flex dark:border-amber-400/50 dark:text-amber-300 dark:hover:border-amber-400"
+            className="hidden shrink-0 items-center gap-1.5 rounded-md border border-amber-500/50 bg-amber-500/12 px-2.5 py-1.5 font-display text-xs font-black tracking-wider whitespace-nowrap text-amber-700 uppercase transition-colors hover:border-amber-500 hover:bg-amber-500/20 sm:inline-flex dark:border-amber-400/50 dark:text-amber-300 dark:hover:border-amber-400"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
             <span>
@@ -103,7 +103,7 @@ export function Header() {
               {user.role === "admin" ? (
                 <Link
                   href={ROUTES.admin}
-                  className="hidden rounded-md border border-f1-red/60 bg-f1-red/15 px-2.5 py-1.5 font-display text-xs font-bold tracking-wider text-f1-red uppercase transition-colors hover:bg-f1-red hover:text-white sm:inline-flex"
+                  className="hidden shrink-0 rounded-md border border-f1-red/60 bg-f1-red/15 px-2.5 py-1.5 font-display text-xs font-bold tracking-wider whitespace-nowrap text-f1-red uppercase transition-colors hover:bg-f1-red hover:text-white sm:inline-flex"
                 >
                   {t.nav.admin}
                 </Link>
@@ -140,7 +140,7 @@ export function Header() {
               </button>
 
               {isAccountMenuOpen ? (
-                <div className="absolute top-full right-0 z-50 mt-2 w-60 overflow-hidden rounded-tr-2xl rounded-b-lg rounded-tl-sm border border-f1-border border-t-2 border-t-f1-red bg-f1-surface text-xs text-f1-text-secondary shadow-xl dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200 dark:shadow-2xl">
+                <div className="absolute top-full right-0 z-50 mt-2 w-60 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-tr-2xl rounded-b-lg rounded-tl-sm border border-f1-border border-t-2 border-t-f1-red bg-f1-surface text-xs text-f1-text-secondary shadow-xl dark:border-f1-carbon-border dark:bg-f1-carbon dark:text-zinc-200 dark:shadow-2xl">
                   <div className="border-b border-f1-border bg-f1-bg-alt px-3.5 py-3 dark:border-f1-carbon-border dark:bg-f1-carbon-deep">
                     <div className="text-[10px] font-semibold text-f1-text-muted uppercase dark:text-zinc-400">
                       {t.auth.signedInAs}
@@ -171,6 +171,14 @@ export function Header() {
                       className="flex items-center justify-between rounded-md px-3 py-2 font-display font-bold text-f1-text-secondary transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-200 dark:hover:bg-white/10 dark:hover:text-white"
                     >
                       <span>{t.nav.profile}</span>
+                      <span className="text-f1-text-muted dark:text-zinc-500">&rsaquo;</span>
+                    </Link>
+                    <Link
+                      href={`${ROUTES.lounge}?tab=dm`}
+                      onClick={() => setIsAccountMenuOpen(false)}
+                      className="flex items-center justify-between rounded-md px-3 py-2 font-display font-bold text-f1-text-secondary transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-200 dark:hover:bg-white/10 dark:hover:text-white"
+                    >
+                      <span>{t.nav.lounge} · DM</span>
                       <span className="text-f1-text-muted dark:text-zinc-500">&rsaquo;</span>
                     </Link>
                     <Link
@@ -220,7 +228,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => openAuthModal("login")}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-f1-red px-3.5 py-1.5 font-display text-xs font-bold tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-f1-red px-3 py-1.5 font-display text-xs font-bold tracking-wider whitespace-nowrap text-white uppercase transition-colors hover:bg-f1-red-hover sm:px-3.5"
             >
               <svg
                 className="h-3.5 w-3.5"

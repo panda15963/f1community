@@ -59,6 +59,34 @@ function RadioWaveMark({ className }: { className: string }) {
   );
 }
 
+function AudioEqualizer({
+  colorClass,
+  className,
+}: {
+  colorClass: string;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("inline-flex h-3.5 items-end gap-[2px]", className)}
+    >
+      <span
+        className={cn("f1-eq-bar h-3 w-[2.5px] rounded-full", colorClass)}
+        style={{ animationDelay: "0ms" }}
+      />
+      <span
+        className={cn("f1-eq-bar h-3.5 w-[2.5px] rounded-full", colorClass)}
+        style={{ animationDelay: "180ms" }}
+      />
+      <span
+        className={cn("f1-eq-bar h-2.5 w-[2.5px] rounded-full", colorClass)}
+        style={{ animationDelay: "340ms" }}
+      />
+    </span>
+  );
+}
+
 function TransportControls({
   isPlaying,
   onPrev,
@@ -76,10 +104,12 @@ function TransportControls({
 }) {
   const isCard = variant === "card";
   const stepCls = isCard
-    ? "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-f1-text-secondary transition-colors hover:bg-f1-red/10 hover:text-f1-text dark:text-white/90 dark:hover:bg-white/15 dark:hover:text-white"
-    : "inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-f1-text-secondary transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white";
+    ? "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-f1-text-secondary transition-colors hover:bg-black/5 hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
+    : "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-f1-text-secondary transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white";
   const playCls = isCard
-    ? "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-f1-red text-white shadow-md transition-transform hover:scale-105 active:scale-95 dark:bg-white dark:text-[#9e0500]"
+    ? accent === "radio"
+      ? "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-f1-red text-white shadow-md transition-transform hover:scale-105 active:scale-95"
+      : "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#1DB954] text-black shadow-md transition-transform hover:scale-105 active:scale-95"
     : accent === "radio"
       ? "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-f1-red text-white transition-transform hover:scale-105 active:scale-95"
       : "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#1DB954] text-black transition-transform hover:scale-105 active:scale-95";
@@ -223,6 +253,15 @@ export function SpotifyTopRadio() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const radioAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [radioMuted, setRadioMuted] = useState(false);
+
+  const toggleRadioMute = () => {
+    const audio = radioAudioRef.current;
+    if (!audio) return;
+    const next = !radioMuted;
+    audio.muted = next;
+    setRadioMuted(next);
+  };
 
   const [audioMode, setAudioMode] = useState<AudioMode>("spotify");
   const [tab, setTab] = useState<PickerTab>("curated");
@@ -475,8 +514,10 @@ export function SpotifyTopRadio() {
       <div
         aria-hidden={!(isPickerOpen && !isCollapsed)}
         className={cn(
-          "absolute right-0 bottom-full left-0 mb-2 flex max-h-[calc(100dvh-10.5rem-var(--f1-safe-top)-var(--f1-safe-bottom))] flex-col overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 bg-f1-surface text-f1-text shadow-[0_16px_40px_rgba(15,15,25,0.16)] transition-all sm:left-auto sm:w-[400px] md:max-h-[calc(100dvh-6rem)] dark:border-f1-carbon-border dark:shadow-2xl",
-          isRadioMode ? "border-t-f1-red" : "border-t-[#1DB954]",
+          "absolute right-0 bottom-full left-0 mb-2.5 flex max-h-[calc(100dvh-10.5rem-var(--f1-safe-top)-var(--f1-safe-bottom))] flex-col overflow-hidden rounded-2xl border border-f1-border bg-f1-surface/98 text-f1-text shadow-[0_20px_50px_rgba(15,15,25,0.2)] backdrop-blur-xl transition-all sm:left-auto sm:w-[400px] md:max-h-[calc(100dvh-6rem)] dark:border-f1-carbon-border dark:bg-f1-carbon/98 dark:shadow-[0_24px_56px_rgba(0,0,0,0.6)]",
+          isRadioMode
+            ? "border-t-2 border-t-f1-red"
+            : "border-t-2 border-t-[#1DB954]",
           isPickerOpen && !isCollapsed
             ? "pointer-events-auto translate-y-0 opacity-100"
             : "pointer-events-none -z-10 translate-y-2 opacity-0 shadow-none"
@@ -598,12 +639,14 @@ export function SpotifyTopRadio() {
             ) : null}
 
             {/* Custom Now Playing Card + Background Embed Engine */}
-            <div className="relative mb-3 overflow-hidden rounded-xl border border-f1-red/35 shadow-sm dark:border-f1-red/50">
-              <div className="relative z-10 flex items-center gap-3 bg-gradient-to-r from-[#fff5f5] via-f1-surface to-[#f8f0f0] p-3 text-f1-text transition-colors dark:from-[#9e0500] dark:via-[#6e0404] dark:to-[#2b0608] dark:text-white">
-                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-f1-red/40 bg-[#0b0b10] p-2 shadow-md">
-                  <F1Logo variant="onDark" className="h-auto w-full" />
+            <div className="relative mb-3 overflow-hidden rounded-xl border border-[#1DB954]/35 shadow-sm dark:border-[#1DB954]/40">
+              <div className="relative z-10 flex items-center gap-3.5 bg-gradient-to-br from-[#edf9f1] via-f1-surface to-f1-bg-alt p-3.5 text-f1-text transition-colors dark:from-[#0f291b] dark:via-[#141a18] dark:to-[#15151e] dark:text-white">
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-[#1DB954]/40 bg-[#0b100e] p-2.5 shadow-md">
+                  <F1Logo variant="onDark" className="h-auto w-full opacity-95" />
                   {isPlaying ? (
-                    <span className="f1-live-dot absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-[#0b0b10] bg-[#1DB954]" />
+                    <span className="absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1 py-0.5">
+                      <AudioEqualizer colorClass="bg-[#1DB954]" className="h-3" />
+                    </span>
                   ) : null}
                 </div>
 
@@ -614,7 +657,7 @@ export function SpotifyTopRadio() {
                         {displayTitle}
                       </div>
                       {displaySubtitle ? (
-                        <div className="mt-0.5 truncate text-xs text-f1-text-secondary dark:text-red-100/80">
+                        <div className="mt-0.5 truncate text-xs text-f1-text-secondary dark:text-zinc-300">
                           {displaySubtitle}
                         </div>
                       ) : null}
@@ -625,25 +668,31 @@ export function SpotifyTopRadio() {
                       rel="noreferrer"
                       title="Open in Spotify"
                       aria-label="Open in Spotify"
-                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#1DB954] transition-opacity hover:opacity-80 dark:text-white"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1DB954]/12 text-[#1DB954] transition-opacity hover:opacity-80"
                     >
-                      <SpotifyMark className="h-4 w-4" />
+                      <SpotifyMark className="h-3.5 w-3.5" />
                     </a>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded bg-f1-red/12 px-1.5 py-0.5 font-mono text-[10px] font-bold text-f1-red dark:bg-black/35 dark:text-red-100">
-                      {isPlaying
-                        ? "ON AIR"
-                        : sdkReady
-                          ? "SDK"
-                          : embedReady
-                            ? "Preview"
-                            : "Loading"}
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1DB954]/35 bg-[#1DB954]/12 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:text-[#1DB954]">
+                      {isPlaying ? (
+                        <span className="f1-live-dot h-1.5 w-1.5 rounded-full bg-[#1DB954]" />
+                      ) : null}
+                      <span>
+                        {isPlaying
+                          ? "ON AIR"
+                          : sdkReady
+                            ? "SDK"
+                            : embedReady
+                              ? "Preview"
+                              : "Loading"}
+                      </span>
                     </span>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1">
                       <TransportControls
                         variant="card"
+                        accent="spotify"
                         isPlaying={isPlaying}
                         onPrev={() => handleStep(-1)}
                         onToggle={handleTogglePlay}
@@ -707,13 +756,18 @@ export function SpotifyTopRadio() {
           title={t.spotify.expand}
           aria-label={t.spotify.expand}
           className={cn(
-            "relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border bg-f1-surface shadow-[0_8px_24px_rgba(15,15,25,0.16)] transition-all hover:scale-105 dark:bg-f1-carbon dark:shadow-2xl",
+            "relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border bg-f1-surface/95 shadow-[0_10px_28px_rgba(15,15,25,0.18)] backdrop-blur-xl transition-all hover:scale-105 active:scale-95 dark:bg-f1-carbon/95 dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)]",
             isRadioMode
               ? "border-f1-red/80 text-f1-red"
               : "border-[#1DB954]/80 text-[#1DB954]"
           )}
         >
-          {isRadioMode ? (
+          {barIsPlaying ? (
+            <AudioEqualizer
+              colorClass={isRadioMode ? "bg-f1-red" : "bg-[#1DB954]"}
+              className="h-4"
+            />
+          ) : isRadioMode ? (
             <RadioWaveMark className="h-5 w-5" />
           ) : (
             <SpotifyMark className="h-5 w-5" />
@@ -721,7 +775,7 @@ export function SpotifyTopRadio() {
           {barIsPlaying ? (
             <span
               className={cn(
-                "f1-live-dot absolute top-1.5 right-1.5 h-2 w-2 rounded-full",
+                "f1-live-dot absolute top-1 right-1 h-2 w-2 rounded-full",
                 isRadioMode ? "bg-f1-red" : "bg-[#1DB954]"
               )}
             />
@@ -730,7 +784,7 @@ export function SpotifyTopRadio() {
       ) : (
         <div
           className={cn(
-            "flex h-11 items-center justify-between gap-2 rounded-tr-2xl rounded-b-xl rounded-tl-md border bg-f1-surface/95 px-2.5 text-f1-text shadow-[0_10px_28px_rgba(15,15,25,0.14)] backdrop-blur-md transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]",
+            "flex h-12 items-center justify-between gap-2 rounded-2xl border bg-f1-surface/95 px-3 text-f1-text shadow-[0_12px_32px_rgba(15,15,25,0.16)] backdrop-blur-xl transition-colors dark:bg-f1-carbon/95 dark:text-white dark:shadow-[0_14px_36px_rgba(0,0,0,0.5)]",
             isPickerOpen || barIsPlaying
               ? isRadioMode
                 ? "border-f1-red/85"
@@ -745,27 +799,25 @@ export function SpotifyTopRadio() {
             onClick={togglePicker}
             aria-expanded={isPickerOpen}
             title={t.spotify.chooseList}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-1 py-1 text-left transition-colors hover:bg-f1-bg-alt dark:hover:bg-white/5"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-1 py-1 text-left transition-colors hover:bg-f1-bg-alt dark:hover:bg-white/5"
           >
             <span
               className={cn(
-                "relative flex h-5 w-5 shrink-0 items-center justify-center",
-                isRadioMode ? "text-f1-red" : "text-[#1DB954]"
+                "relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                isRadioMode
+                  ? "bg-f1-red/12 text-f1-red"
+                  : "bg-[#1DB954]/12 text-[#1DB954]"
               )}
             >
-              {isRadioMode ? (
+              {barIsPlaying ? (
+                <AudioEqualizer
+                  colorClass={isRadioMode ? "bg-f1-red" : "bg-[#1DB954]"}
+                />
+              ) : isRadioMode ? (
                 <RadioWaveMark className="h-4 w-4" />
               ) : (
                 <SpotifyMark className="h-4 w-4" />
               )}
-              {barIsPlaying ? (
-                <span
-                  className={cn(
-                    "f1-live-dot absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full",
-                    isRadioMode ? "bg-f1-red" : "bg-[#1DB954]"
-                  )}
-                />
-              ) : null}
             </span>
 
             <div className="min-w-0 flex-1 leading-tight">
@@ -798,32 +850,69 @@ export function SpotifyTopRadio() {
           <span className="h-5 w-px shrink-0 bg-f1-border dark:bg-f1-carbon-border" />
 
           <div className="flex shrink-0 items-center gap-1">
-            <TransportControls
-              variant="bar"
-              accent={isRadioMode ? "radio" : "spotify"}
-              isPlaying={barIsPlaying}
-              onPrev={() =>
-                audioMode === "spotify"
-                  ? handleStep(-1)
-                  : radio.stepForMode(audioMode, -1)
-              }
-              onToggle={() =>
-                audioMode === "spotify"
-                  ? handleTogglePlay()
-                  : radio.togglePlayForMode(audioMode)
-              }
-              onNext={() =>
-                audioMode === "spotify"
-                  ? handleStep(1)
-                  : radio.stepForMode(audioMode, 1)
-              }
-            />
+            {/* Hide duplicate Spotify transport buttons when popup card is already open */}
+            {!(isPickerOpen && !isRadioMode) ? (
+              <TransportControls
+                variant="bar"
+                accent={isRadioMode ? "radio" : "spotify"}
+                isPlaying={barIsPlaying}
+                onPrev={() =>
+                  audioMode === "spotify"
+                    ? handleStep(-1)
+                    : radio.stepForMode(audioMode, -1)
+                }
+                onToggle={() =>
+                  audioMode === "spotify"
+                    ? handleTogglePlay()
+                    : radio.togglePlayForMode(audioMode)
+                }
+                onNext={() =>
+                  audioMode === "spotify"
+                    ? handleStep(1)
+                    : radio.stepForMode(audioMode, 1)
+                }
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={closePicker}
+                className="cursor-pointer rounded-md px-2 py-1 font-display text-[11px] font-bold text-f1-text-secondary transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
+              >
+                {isKo ? "접기" : "Hide"}
+              </button>
+            )}
+
+            {isRadioMode ? (
+              <button
+                type="button"
+                onClick={toggleRadioMute}
+                title={
+                  radioMuted
+                    ? isKo
+                      ? "음소거 해제"
+                      : "Unmute"
+                    : isKo
+                      ? "음소거"
+                      : "Mute"
+                }
+                aria-label={radioMuted ? "Unmute" : "Mute"}
+                className={cn(
+                  "inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-xs transition-colors hover:bg-f1-chip dark:hover:bg-white/10",
+                  radioMuted
+                    ? "text-f1-red"
+                    : "text-f1-text-secondary dark:text-zinc-300"
+                )}
+              >
+                {radioMuted ? "🔇" : "🔊"}
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={toggleCollapse}
               title={t.spotify.minimize}
               aria-label={t.spotify.minimize}
-              className="ml-0.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-f1-text-muted transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+              className="ml-0.5 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-f1-text-muted transition-colors hover:bg-f1-chip hover:text-f1-text dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <span className="font-mono text-sm leading-none">−</span>
             </button>

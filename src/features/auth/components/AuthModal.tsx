@@ -150,7 +150,7 @@ export function AuthModal() {
         </div>
 
         {/* Shared Auth Form Body */}
-        <div className="px-5 py-4 pb-[calc(1rem+var(--f1-safe-bottom))] sm:pb-5">
+        <div className="px-5 py-4 pb-[calc(1.5rem+var(--f1-safe-bottom))] sm:pb-5">
           {authModalMode === "login" ? (
             <LoginForm
               variant="modal"

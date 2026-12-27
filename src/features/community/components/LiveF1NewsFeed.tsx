@@ -99,16 +99,20 @@ export function LiveF1NewsFeed({
     text: string;
   } | null>(null);
 
-  const fetchNewsData = useCallback(async (forceRefresh: boolean) => {
-    const res = await fetch(
-      forceRefresh ? "/api/f1/news?refresh=1" : "/api/f1/news",
-      { cache: "no-store" }
-    );
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    return (await res.json()) as F1NewsFeedResponse;
-  }, []);
+  const fetchNewsData = useCallback(
+    async (forceRefresh: boolean) => {
+      const params = new URLSearchParams({ lang: locale });
+      if (forceRefresh) params.set("refresh", "1");
+      const res = await fetch(`/api/f1/news?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return (await res.json()) as F1NewsFeedResponse;
+    },
+    [locale]
+  );
 
   const applyNewsPayload = useCallback((data: F1NewsFeedResponse) => {
     setItems(Array.isArray(data.items) ? data.items : []);
@@ -136,11 +140,18 @@ export function LiveF1NewsFeed({
     }
   };
 
+  const [loadedLocale, setLoadedLocale] = useState<string | null>(null);
+  const isTranslatingLocale =
+    !loading && loadedLocale !== null && loadedLocale !== locale;
+
   useEffect(() => {
     let active = true;
     void fetchNewsData(false)
       .then((data) => {
-        if (active) applyNewsPayload(data);
+        if (active) {
+          applyNewsPayload(data);
+          setLoadedLocale(locale);
+        }
       })
       .catch(() => {
         if (active) setErrorCode("failed");
@@ -151,7 +162,7 @@ export function LiveF1NewsFeed({
     return () => {
       active = false;
     };
-  }, [fetchNewsData, applyNewsPayload]);
+  }, [fetchNewsData, applyNewsPayload, locale]);
 
   const errorText =
     errorCode === "degraded"
@@ -208,6 +219,8 @@ export function LiveF1NewsFeed({
       return (
         item.title.toLowerCase().includes(q) ||
         item.summary.toLowerCase().includes(q) ||
+        (item.originalTitle?.toLowerCase().includes(q) ?? false) ||
+        (item.originalSummary?.toLowerCase().includes(q) ?? false) ||
         item.sourceName.toLowerCase().includes(q) ||
         item.tags.some((t) => t.toLowerCase().includes(q))
       );
@@ -309,13 +322,25 @@ export function LiveF1NewsFeed({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {isTranslatingLocale ? (
+            <span className="inline-flex items-center gap-1 rounded-md border border-f1-red/40 bg-f1-red/10 px-2 py-1 font-mono text-[10px] font-bold text-f1-red">
+              <span className="animate-spin">↻</span>
+              <span>{isKo ? "한국어 번역 중..." : "Loading EN..."}</span>
+            </span>
+          ) : null}
           <button
             type="button"
-            disabled={refreshing || loading}
+            disabled={refreshing || loading || isTranslatingLocale}
             onClick={() => void handleRefresh()}
             className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-1.5 font-mono text-[11px] font-bold text-f1-text transition-colors hover:border-f1-red hover:text-f1-red disabled:opacity-50"
           >
-            <span className={cn(refreshing && "animate-spin")}>↻</span>
+            <span
+              className={cn(
+                (refreshing || isTranslatingLocale) && "animate-spin"
+              )}
+            >
+              ↻
+            </span>
             <span>{isKo ? "새로고침" : "Refresh"}</span>
           </button>
           <button
@@ -390,7 +415,7 @@ export function LiveF1NewsFeed({
                   ? "뉴스 검색 (FIA, Ferrari, Hamilton, LVMH...)"
                   : "Filter wire (FIA, Ferrari, Hamilton...)"
               }
-              className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:w-64"
+              className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 text-base text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:w-64 sm:text-xs"
             />
           </div>
 

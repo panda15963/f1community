@@ -88,7 +88,7 @@ export function SpotifyPickerTabs({
 
   return (
     <>
-      <div className="mb-3 grid grid-cols-3 gap-1 rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
+      <div className="mb-3 grid grid-cols-3 border-b border-f1-border font-display text-xs font-bold">
         {(
           [
             { id: "curated", label: t.spotify.tabCurated },
@@ -101,10 +101,10 @@ export function SpotifyPickerTabs({
             type="button"
             onClick={() => onChangeTab(item.id)}
             className={cn(
-              "cursor-pointer rounded-md py-1.5 transition-colors",
+              "cursor-pointer border-b-2 py-2 transition-colors",
               tab === item.id
-                ? "bg-f1-red text-white"
-                : "text-f1-text-secondary hover:text-f1-text"
+                ? "border-[#1DB954] text-emerald-700 dark:text-[#1DB954]"
+                : "border-transparent text-f1-text-muted hover:text-f1-text"
             )}
           >
             {item.label}
@@ -121,7 +121,7 @@ export function SpotifyPickerTabs({
               value={catalogQuery}
               onChange={(e) => onChangeCatalogQuery(e.target.value)}
               placeholder={t.spotify.searchPlaceholder}
-              className="w-full rounded-md border border-f1-border bg-f1-bg-alt py-1.5 pr-7 pl-2.5 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-[#1DB954] focus:outline-none"
+              className="w-full rounded-lg border border-f1-border bg-f1-bg-alt py-1.5 pr-7 pl-3 text-base text-f1-text placeholder:text-f1-text-muted focus:border-[#1DB954] focus:outline-none sm:text-xs"
             />
             {catalogQuery ? (
               <button
@@ -151,8 +151,8 @@ export function SpotifyPickerTabs({
                 className={cn(
                   "cursor-pointer rounded-full border px-2.5 py-0.5 font-display text-[11px] font-bold transition-colors",
                   catalogFilter === chip.id
-                    ? "border-f1-red bg-f1-red text-white"
-                    : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-f1-red hover:text-f1-text"
+                    ? "border-[#1DB954] bg-[#1DB954] text-black"
+                    : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-[#1DB954]/70 hover:text-f1-text"
                 )}
               >
                 {chip.label}
@@ -182,7 +182,7 @@ export function SpotifyPickerTabs({
                       "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors",
                       isSelected
                         ? "border-[#1DB954] bg-[#1DB954]/10 text-f1-text"
-                        : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-f1-red hover:text-f1-text"
+                        : "border-f1-border bg-f1-bg-alt text-f1-text-secondary hover:border-[#1DB954]/70 hover:text-f1-text"
                     )}
                   >
                     <div className="min-w-0">
@@ -222,7 +222,7 @@ export function SpotifyPickerTabs({
                 type="button"
                 disabled={catalogLoadingMore || catalogLoading}
                 onClick={() => void onLoadMoreCatalog()}
-                className="w-full cursor-pointer rounded-lg border border-f1-border bg-f1-surface py-1.5 font-display text-xs font-bold text-f1-text-secondary transition-colors hover:border-f1-red hover:text-f1-text disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full cursor-pointer rounded-lg border border-f1-border bg-f1-surface py-1.5 font-display text-xs font-bold text-f1-text-secondary transition-colors hover:border-[#1DB954] hover:text-f1-text disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {catalogLoadingMore
                   ? t.spotify.loadingMore
@@ -242,7 +242,7 @@ export function SpotifyPickerTabs({
               value={customUrl}
               onChange={(e) => setCustomUrl(e.target.value)}
               placeholder={t.spotify.customPlaceholder}
-              className="min-w-0 flex-1 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-[#1DB954] focus:outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2 text-base text-f1-text placeholder:text-f1-text-muted focus:border-[#1DB954] focus:outline-none sm:text-xs"
             />
             <Button type="submit" size="sm" className="uppercase">
               {t.spotify.customLoad}

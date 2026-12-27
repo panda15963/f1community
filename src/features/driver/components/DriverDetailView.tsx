@@ -205,11 +205,11 @@ export function DriverDetailView({
                     {detail.birthDate}
                   </dd>
                 </div>
-                <div className="col-span-2 sm:col-span-1">
+                <div className="min-w-0">
                   <dt className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
                     {isKo ? "출생지" : "Birthplace"}
                   </dt>
-                  <dd className="mt-0.5 text-xs font-bold text-f1-text">
+                  <dd className="mt-0.5 truncate text-xs font-bold text-f1-text">
                     {isKo ? detail.birthPlaceKo : detail.birthPlaceEn}
                   </dd>
                 </div>

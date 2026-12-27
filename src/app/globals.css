@@ -156,6 +156,21 @@ body {
   animation: f1LivePulse 1.6s ease-in-out infinite;
 }
 
+@keyframes f1EqBounce {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.f1-eq-bar {
+  transform-origin: bottom;
+  animation: f1EqBounce 0.9s ease-in-out infinite;
+}
+
 /* Custom F1 Scrollbar (Light & Dark Adaptive) */
 ::-webkit-scrollbar {
   width: 8px;

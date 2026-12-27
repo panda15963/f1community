@@ -6,6 +6,7 @@ import { Card } from "@/components/common/Card";
 import { PlanBadge } from "@/components/common/PlanBadge";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { CircuitWeatherBadge } from "@/features/circuit/components/CircuitWeatherBadge";
+import { localizeCommunityPost } from "@/features/community/constants/officialNotices";
 import type { Post } from "@/features/community/types/post";
 import type { Driver } from "@/features/driver/types/driver";
 import { resolveRaceCoordinates } from "@/features/race/data/historicCircuitCoords";
@@ -48,7 +49,9 @@ export function HomeHubView({
     races[races.length - 1];
   const nextRaceCoords = nextRace ? resolveRaceCoordinates(nextRace) : null;
 
-  const topPosts = posts.slice(0, 4);
+  const topPosts = posts
+    .slice(0, 4)
+    .map((post) => localizeCommunityPost(post, locale));
 
   const standingsItems =
     standingTab === "wdc"
@@ -150,44 +153,44 @@ export function HomeHubView({
             ) : null}
           </div>
 
-          <div className="relative z-10 mt-7 flex flex-col justify-between gap-4 border-t border-f1-border pt-5 sm:flex-row sm:items-end">
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2">
-                <div className="font-display text-[11px] font-bold text-f1-text-muted uppercase">
+          <div className="relative z-10 mt-7 flex flex-col justify-between gap-4 border-t border-f1-border pt-5 xl:flex-row xl:items-end">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-2.5 py-2 sm:px-3">
+                <div className="truncate font-display text-[11px] font-bold text-f1-text-muted uppercase">
                   {t.home.sessionPractice}
                 </div>
-                <div className="mt-0.5 font-mono text-xs font-bold text-f1-text tabular-nums sm:text-sm">
+                <div className="mt-0.5 font-mono text-xs font-bold whitespace-nowrap text-f1-text tabular-nums sm:text-sm">
                   {t.home.sessionPracticeValue}
                 </div>
               </div>
-              <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2">
-                <div className="font-display text-[11px] font-bold text-f1-red uppercase">
+              <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-2.5 py-2 sm:px-3">
+                <div className="truncate font-display text-[11px] font-bold text-f1-red uppercase">
                   {t.home.sessionQualifying}
                 </div>
-                <div className="mt-0.5 font-mono text-xs font-bold text-f1-text tabular-nums sm:text-sm">
+                <div className="mt-0.5 font-mono text-xs font-bold whitespace-nowrap text-f1-text tabular-nums sm:text-sm">
                   {t.home.sessionQualifyingValue}
                 </div>
               </div>
-              <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-3 py-2">
-                <div className="font-display text-[11px] font-bold text-f1-red uppercase">
+              <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-2.5 py-2 sm:px-3">
+                <div className="truncate font-display text-[11px] font-bold text-f1-red uppercase">
                   {t.home.sessionRace}
                 </div>
-                <div className="mt-0.5 font-mono text-xs font-bold text-f1-text tabular-nums sm:text-sm">
+                <div className="mt-0.5 font-mono text-xs font-bold whitespace-nowrap text-f1-text tabular-nums sm:text-sm">
                   {t.home.sessionRaceValue}
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <Link
                 href={ROUTES.community}
-                className="inline-flex items-center justify-center rounded-md bg-f1-red px-4 py-2.5 font-display text-xs font-black tracking-wider text-white uppercase transition-colors hover:bg-f1-red-hover"
+                className="inline-flex shrink-0 items-center justify-center rounded-md bg-f1-red px-4 py-2.5 font-display text-xs font-black tracking-wider whitespace-nowrap text-white uppercase transition-colors hover:bg-f1-red-hover"
               >
                 {t.home.ctaJoinDiscussion} &rarr;
               </Link>
               <Link
                 href={ROUTES.races}
-                className="inline-flex items-center justify-center rounded-md border border-f1-border-strong bg-f1-surface px-3.5 py-2.5 font-display text-xs font-bold tracking-wider text-f1-text uppercase transition-colors hover:border-f1-red hover:bg-f1-surface-hover"
+                className="inline-flex shrink-0 items-center justify-center rounded-md border border-f1-border-strong bg-f1-surface px-3.5 py-2.5 font-display text-xs font-bold tracking-wider whitespace-nowrap text-f1-text uppercase transition-colors hover:border-f1-red hover:bg-f1-surface-hover"
               >
                 {t.home.ctaViewSchedule}
               </Link>
@@ -211,36 +214,60 @@ export function HomeHubView({
           </div>
 
           <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-            {topPosts.map((post) => (
-              <Link
-                key={post.id}
-                href={`${ROUTES.community}/${post.id}`}
-                className="group block"
+            {topPosts.length === 0 ? (
+              <Card
+                variant="bracket"
+                className="flex flex-col items-center justify-center p-6 text-center sm:col-span-2 lg:col-span-1"
               >
-                <Card
-                  variant="bracket"
-                  className="p-3.5 transition-colors group-hover:bg-f1-surface-hover"
+                <p className="font-display text-sm font-black text-f1-text">
+                  {isKo
+                    ? "아직 등록된 게시글이 없습니다"
+                    : "No community posts yet"}
+                </p>
+                <p className="mt-1 text-xs text-f1-text-muted">
+                  {isKo
+                    ? "커뮤니티에서 첫 번째 패독 이야기를 시작해 보세요."
+                    : "Start the first paddock discussion in the Community Cafe."}
+                </p>
+                <Link
+                  href={ROUTES.community}
+                  className="mt-3 inline-flex rounded-md bg-f1-red px-3.5 py-1.5 font-display text-xs font-bold text-white uppercase hover:bg-f1-red-hover"
                 >
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span
-                      className="font-display font-bold tracking-wider uppercase"
-                      style={{ color: CATEGORY_COLORS[post.category] }}
-                    >
-                      {t.community.categories[post.category]}
-                    </span>
-                    <span className="font-mono text-f1-text-muted tabular-nums">
-                      ▲ {post.likeCount} · 💬 {post.commentCount}
-                    </span>
-                  </div>
-                  <h3 className="line-clamp-1 font-display text-sm font-bold text-f1-text transition-colors group-hover:text-f1-red">
-                    {post.title}
-                  </h3>
-                  <p className="mt-1 line-clamp-1 text-xs text-f1-text-secondary">
-                    {post.content}
-                  </p>
-                </Card>
-              </Link>
-            ))}
+                  {isKo ? "커뮤니티 바로가기 →" : "Go to Community →"}
+                </Link>
+              </Card>
+            ) : (
+              topPosts.map((post) => (
+                <Link
+                  key={post.id}
+                  href={`${ROUTES.community}/${post.id}`}
+                  className="group block"
+                >
+                  <Card
+                    variant="bracket"
+                    className="p-3.5 transition-colors group-hover:bg-f1-surface-hover"
+                  >
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span
+                        className="font-display font-bold tracking-wider uppercase"
+                        style={{ color: CATEGORY_COLORS[post.category] }}
+                      >
+                        {t.community.categories[post.category]}
+                      </span>
+                      <span className="font-mono text-f1-text-muted tabular-nums">
+                        ▲ {post.likeCount} · 💬 {post.commentCount}
+                      </span>
+                    </div>
+                    <h3 className="line-clamp-1 font-display text-sm font-bold text-f1-text transition-colors group-hover:text-f1-red">
+                      {post.title}
+                    </h3>
+                    <p className="mt-1 line-clamp-1 text-xs text-f1-text-secondary">
+                      {post.content}
+                    </p>
+                  </Card>
+                </Link>
+              ))
+            )}
           </div>
         </div>
       </section>

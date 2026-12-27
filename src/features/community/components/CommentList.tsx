@@ -338,7 +338,7 @@ export function CommentList({ postId, initialComments }: CommentListProps) {
                 : `Write a reply to @${replyTarget.authorName}...`
               : t.postDetail.commentPlaceholder
           }
-          className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-sm text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+          className="w-full rounded-md border border-f1-border bg-f1-bg-alt px-3.5 py-2.5 text-base text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:text-sm"
         />
         {error ? <p className="text-xs font-medium text-f1-red">{error}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-2">

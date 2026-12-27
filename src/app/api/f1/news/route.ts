@@ -8,6 +8,8 @@ export interface F1NewsItem {
   id: string;
   title: string;
   summary: string;
+  originalTitle?: string;
+  originalSummary?: string;
   link: string;
   sourceId: string;
   sourceName: string;
@@ -23,6 +25,7 @@ export interface F1NewsFeedResponse {
   fetchedAt: string;
   activeSources: string[];
   degraded: boolean;
+  translated?: boolean;
 }
 
 interface NewsSourceConfig {
@@ -81,6 +84,7 @@ interface NewsCacheEntry {
 
 declare global {
   var __f1NewsCacheV2: NewsCacheEntry | undefined;
+  var __f1NewsCacheKoV2: NewsCacheEntry | undefined;
 }
 
 const FIA_PATTERNS = [
@@ -380,79 +384,186 @@ async function fetchSourceFeed(
   };
 }
 
+const TRANSLATE_SEP = "\n<<<F1_SEG>>>\n";
+
+async function translateBatchToKorean(texts: string[]): Promise<string[] | null> {
+  if (texts.length === 0) return [];
+  try {
+    const joined = texts.join(TRANSLATE_SEP);
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t&q=${encodeURIComponent(joined)}`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "F1CommunityBot/1.0 (+https://f1community-minseok-chois-projects.vercel.app)",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5500),
+    });
+    if (!res.ok) return null;
+    const raw = (await res.json()) as unknown;
+    if (!Array.isArray(raw) || !Array.isArray(raw[0])) return null;
+    const full = (raw[0] as unknown[])
+      .map((seg) => (Array.isArray(seg) && typeof seg[0] === "string" ? seg[0] : ""))
+      .join("");
+    const split = full.split(/\s*<<<\s*F1_SEG\s*>>>\s*/i);
+    if (split.length !== texts.length) return null;
+    return split.map((s) => s.trim());
+  } catch {
+    return null;
+  }
+}
+
+async function translateItemsToKorean(
+  items: F1NewsItem[]
+): Promise<{ items: F1NewsItem[]; translated: boolean }> {
+  const CHUNK_SIZE = 6;
+  const chunks: F1NewsItem[][] = [];
+  for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+    chunks.push(items.slice(i, i + CHUNK_SIZE));
+  }
+
+  let anyTranslated = false;
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      const inputs: string[] = [];
+      for (const item of chunk) {
+        inputs.push(item.title);
+        inputs.push(item.summary || item.title);
+      }
+      const translated = await translateBatchToKorean(inputs);
+      if (!translated) return chunk;
+      anyTranslated = true;
+      return chunk.map((item, idx) => ({
+        ...item,
+        originalTitle: item.title,
+        originalSummary: item.summary,
+        title: translated[idx * 2] || item.title,
+        summary: item.summary ? translated[idx * 2 + 1] || item.summary : "",
+      }));
+    })
+  );
+
+  return {
+    items: results.flat(),
+    translated: anyTranslated,
+  };
+}
+
 export async function GET(request: NextRequest) {
   const limited = enforceRateLimit(request, "f1-news", 30, 60_000);
   if (limited) return limited;
 
   const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1";
+  const lang = request.nextUrl.searchParams.get("lang") === "ko" ? "ko" : "en";
   const now = Date.now();
 
   if (
+    lang === "ko" &&
     !forceRefresh &&
-    globalThis.__f1NewsCacheV2 &&
-    globalThis.__f1NewsCacheV2.expiresAt > now
+    globalThis.__f1NewsCacheKoV2 &&
+    globalThis.__f1NewsCacheKoV2.expiresAt > now
   ) {
-    return NextResponse.json(globalThis.__f1NewsCacheV2.payload, {
+    return NextResponse.json(globalThis.__f1NewsCacheKoV2.payload, {
       headers: {
         "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
       },
     });
   }
 
-  const settled = await Promise.allSettled(
-    NEWS_SOURCES.map((src) => fetchSourceFeed(src))
-  );
+  let basePayload: F1NewsFeedResponse | null =
+    !forceRefresh &&
+    globalThis.__f1NewsCacheV2 &&
+    globalThis.__f1NewsCacheV2.expiresAt > now
+      ? globalThis.__f1NewsCacheV2.payload
+      : null;
 
-  const activeSources: string[] = [];
-  const allItems: F1NewsItem[] = [];
+  if (!basePayload) {
+    const settled = await Promise.allSettled(
+      NEWS_SOURCES.map((src) => fetchSourceFeed(src))
+    );
 
-  for (const outcome of settled) {
-    if (outcome.status === "fulfilled" && outcome.value.items.length > 0) {
-      activeSources.push(outcome.value.sourceName);
-      allItems.push(...outcome.value.items);
+    const activeSources: string[] = [];
+    const allItems: F1NewsItem[] = [];
+
+    for (const outcome of settled) {
+      if (outcome.status === "fulfilled" && outcome.value.items.length > 0) {
+        activeSources.push(outcome.value.sourceName);
+        allItems.push(...outcome.value.items);
+      }
     }
-  }
 
-  // Deduplicate by normalized URL and normalized title prefix across feeds
-  const seenLinks = new Set<string>();
-  const seenTitles = new Set<string>();
-  const deduped: F1NewsItem[] = [];
+    // Deduplicate by normalized URL and normalized title prefix across feeds
+    const seenLinks = new Set<string>();
+    const seenTitles = new Set<string>();
+    const deduped: F1NewsItem[] = [];
 
-  allItems.sort(
-    (a, b) =>
-      new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
-  );
+    allItems.sort(
+      (a, b) =>
+        new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    );
 
-  for (const item of allItems) {
-    const normLink = item.link.replace(/[?#].*$/, "").replace(/\/$/, "").toLowerCase();
-    const normTitle = item.title
-      .toLowerCase()
-      .replace(/[^a-z0-9가-힣]+/g, "")
-      .slice(0, 48);
-    if (seenLinks.has(normLink) || (normTitle.length > 16 && seenTitles.has(normTitle))) {
-      continue;
+    for (const item of allItems) {
+      const normLink = item.link
+        .replace(/[?#].*$/, "")
+        .replace(/\/$/, "")
+        .toLowerCase();
+      const normTitle = item.title
+        .toLowerCase()
+        .replace(/[^a-z0-9가-힣]+/g, "")
+        .slice(0, 48);
+      if (
+        seenLinks.has(normLink) ||
+        (normTitle.length > 16 && seenTitles.has(normTitle))
+      ) {
+        continue;
+      }
+      seenLinks.add(normLink);
+      if (normTitle.length > 16) seenTitles.add(normTitle);
+      deduped.push(item);
+      if (deduped.length >= MAX_NEWS_ITEMS) break;
     }
-    seenLinks.add(normLink);
-    if (normTitle.length > 16) seenTitles.add(normTitle);
-    deduped.push(item);
-    if (deduped.length >= MAX_NEWS_ITEMS) break;
-  }
 
-  const payload: F1NewsFeedResponse = {
-    items: deduped,
-    fetchedAt: new Date().toISOString(),
-    activeSources,
-    degraded: deduped.length === 0,
-  };
-
-  if (deduped.length > 0) {
-    globalThis.__f1NewsCacheV2 = {
-      payload,
-      expiresAt: now + NEWS_TTL_MS,
+    basePayload = {
+      items: deduped,
+      fetchedAt: new Date().toISOString(),
+      activeSources,
+      degraded: deduped.length === 0,
+      translated: false,
     };
+
+    if (deduped.length > 0) {
+      globalThis.__f1NewsCacheV2 = {
+        payload: basePayload,
+        expiresAt: now + NEWS_TTL_MS,
+      };
+    }
   }
 
-  return NextResponse.json(payload, {
+  if (lang === "ko" && basePayload.items.length > 0) {
+    const { items: koItems, translated } = await translateItemsToKorean(
+      basePayload.items
+    );
+    const koPayload: F1NewsFeedResponse = {
+      ...basePayload,
+      items: koItems,
+      translated,
+    };
+    if (translated) {
+      globalThis.__f1NewsCacheKoV2 = {
+        payload: koPayload,
+        expiresAt: now + NEWS_TTL_MS * 3,
+      };
+    }
+    return NextResponse.json(koPayload, {
+      headers: {
+        "Cache-Control": forceRefresh
+          ? "no-store"
+          : "public, s-maxage=300, stale-while-revalidate=600",
+      },
+    });
+  }
+
+  return NextResponse.json(basePayload, {
     headers: {
       "Cache-Control": forceRefresh
         ? "no-store"

@@ -1,6 +1,6 @@
 import { hasSupabaseEnv } from "@/config/env";
+import { isUuid } from "@/features/social/utils/mentionText";
 import type { PostCategory } from "@/lib/constants/f1";
-import { SEED_COMMENTS, SEED_POSTS } from "@/lib/data/f1SeedData";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import type { ActionResult, PaginationParams } from "@/types/common";
@@ -50,70 +50,50 @@ function mapCommentRow(row: CommentRow): Comment {
 
 export async function getPosts(params: GetPostsParams = {}): Promise<Post[]> {
   const supabase = createSupabasePublicClient();
-  if (supabase) {
-    let query = supabase
-      .from("posts")
-      .select("*")
-      .order("is_pinned", { ascending: false })
-      .order("created_at", { ascending: false });
+  if (!supabase) return [];
 
-    if (params.category) {
-      query = query.eq("category", params.category);
-    }
-
-    if (params.query?.trim()) {
-      const q = params.query.trim();
-      query = query.or(`title.ilike.%${q}%,content.ilike.%${q}%`);
-    }
-
-    const { data, error } = await query;
-    if (!error && data && data.length > 0) {
-      return data.map(mapPostRow);
-    }
-  }
-
-  let posts = [...SEED_POSTS];
+  let query = supabase
+    .from("posts")
+    .select("*")
+    .order("is_pinned", { ascending: false })
+    .order("created_at", { ascending: false });
 
   if (params.category) {
-    posts = posts.filter((post) => post.category === params.category);
+    query = query.eq("category", params.category);
   }
 
-  if (params.query) {
-    const q = params.query.trim().toLowerCase();
-    posts = posts.filter(
-      (post) =>
-        post.title.toLowerCase().includes(q) ||
-        post.content.toLowerCase().includes(q)
-    );
+  if (params.query?.trim()) {
+    const q = params.query.trim();
+    query = query.or(`title.ilike.%${q}%,content.ilike.%${q}%`);
   }
 
-  return posts;
+  const { data, error } = await query;
+  if (error || !data) return [];
+  return data.map(mapPostRow);
 }
 
 export async function getPostById(id: string): Promise<Post | null> {
+  if (!isUuid(id)) return null;
   const supabase = createSupabasePublicClient();
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("posts")
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
+  if (!supabase) return null;
 
-    if (!error && data) {
-      return mapPostRow(data);
-    }
-  }
+  const { data, error } = await supabase
+    .from("posts")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
 
-  return SEED_POSTS.find((post) => post.id === id) ?? null;
+  if (error || !data) return null;
+  return mapPostRow(data);
 }
 
 export async function incrementPostView(postId: string): Promise<void> {
-  if (!hasSupabaseEnv()) return;
+  if (!hasSupabaseEnv() || !isUuid(postId)) return;
   try {
     const supabase = createSupabaseBrowserClient();
     await supabase.rpc("increment_post_view", { target_post_id: postId });
   } catch {
-    // Ignore view counter errors for seed IDs
+    // Ignore view counter errors
   }
 }
 
@@ -190,6 +170,9 @@ export async function togglePostLike(
   if (!hasSupabaseEnv()) {
     return { data: { liked: !currentlyLiked } };
   }
+  if (!isUuid(postId)) {
+    return { error: "Invalid post ID." };
+  }
 
   const supabase = createSupabaseBrowserClient();
   const {
@@ -221,20 +204,18 @@ export async function togglePostLike(
 }
 
 export async function getCommentsByPostId(postId: string): Promise<Comment[]> {
+  if (!isUuid(postId)) return [];
   const supabase = createSupabasePublicClient();
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("comments")
-      .select("*")
-      .eq("post_id", postId)
-      .order("created_at", { ascending: true });
+  if (!supabase) return [];
 
-    if (!error && data && data.length > 0) {
-      return data.map(mapCommentRow);
-    }
-  }
+  const { data, error } = await supabase
+    .from("comments")
+    .select("*")
+    .eq("post_id", postId)
+    .order("created_at", { ascending: true });
 
-  return SEED_COMMENTS.filter((comment) => comment.postId === postId);
+  if (error || !data) return [];
+  return data.map(mapCommentRow);
 }
 
 export async function createComment(
@@ -247,6 +228,9 @@ export async function createComment(
   const trimmed = content.trim();
   if (!trimmed) {
     return { error: "Comment cannot be empty." };
+  }
+  if (hasSupabaseEnv() && !isUuid(postId)) {
+    return { error: "Invalid post ID." };
   }
 
   if (!hasSupabaseEnv()) {
@@ -320,7 +304,7 @@ export async function createComment(
 }
 
 export async function deleteComment(commentId: string): Promise<ActionResult> {
-  if (!hasSupabaseEnv() || commentId.startsWith("local-")) {
+  if (!hasSupabaseEnv() || commentId.startsWith("local-") || !isUuid(commentId)) {
     return {};
   }
 

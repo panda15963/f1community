@@ -5,10 +5,7 @@ import { useI18n } from "@/stores/localeStore";
 import { cn } from "@/lib/utils/cn";
 
 export function LanguageToggle() {
-  const { locale, isKoreaRegion, setLocale } = useI18n();
-
-  // Only show EN/KO language switcher for Korea IP visitors; non-KR visitors use English only
-  if (!isKoreaRegion) return null;
+  const { locale, setLocale } = useI18n();
 
   return (
     <div

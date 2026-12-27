@@ -1,4 +1,5 @@
 import { hasSupabaseEnv } from "@/config/env";
+import { isUuid } from "@/features/social/utils/mentionText";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { ActionResult } from "@/types/common";
 import type { Post } from "../types/post";
@@ -121,7 +122,7 @@ export async function togglePostBookmark(
     ? local.filter((id) => id !== postId)
     : Array.from(new Set([postId, ...local]));
 
-  if (!hasSupabaseEnv()) {
+  if (!hasSupabaseEnv() || !isUuid(postId)) {
     writeLocalBookmarks(nextLocal);
     return { data: { bookmarked: !currentlyBookmarked } };
   }

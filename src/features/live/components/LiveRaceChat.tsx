@@ -13,7 +13,7 @@ import {
   renderTextWithMentions,
 } from "@/features/social/utils/mentionText";
 import { ROUTES } from "@/lib/constants/routes";
-import { SEED_LIVE_CHAT, type LiveChatMessage } from "@/lib/data/f1SeedData";
+import type { LiveChatMessage } from "@/lib/data/f1SeedData";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 import { useTeamFlair } from "@/stores/flairStore";
@@ -69,9 +69,7 @@ export function LiveRaceChat({
   const { favoriteTeamId } = useTeamFlair();
   const { openAuthModal } = useUiStore();
 
-  const [messages, setMessages] = useState<LiveChatMessage[]>(() =>
-    roomId === "global-race-weekend" ? SEED_LIVE_CHAT : []
-  );
+  const [messages, setMessages] = useState<LiveChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
@@ -114,7 +112,7 @@ export function LiveRaceChat({
 
       if (!active) return;
       if (!data || data.length === 0) {
-        setMessages(roomId === "global-race-weekend" ? SEED_LIVE_CHAT : []);
+        setMessages([]);
         return;
       }
       const mapped: LiveChatMessage[] = data.reverse().map((row) => ({
@@ -329,7 +327,7 @@ export function LiveRaceChat({
         ref={listRef}
         className={cn(
           "mt-3 space-y-2.5 overflow-y-auto pr-1",
-          tall ? "h-[420px] sm:h-[460px]" : "max-h-64"
+          tall ? "h-[340px] sm:h-[460px]" : "max-h-64"
         )}
       >
         {messages.length === 0 ? (
@@ -419,7 +417,7 @@ export function LiveRaceChat({
           onChange={(e) => setDraft(e.target.value)}
           maxLength={400}
           placeholder={t.liveChat.placeholder}
-          className="min-w-0 flex-1 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+          className="min-w-0 flex-1 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-base text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:text-xs"
         />
         <Button
           type="submit"

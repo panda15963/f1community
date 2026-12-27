@@ -146,7 +146,7 @@ export function CircuitWeatherBadge({
   return (
     <div className={cn("w-full space-y-2", className)}>
       <div>{pill}</div>
-      <div className="grid grid-cols-7 gap-1.5 overflow-x-auto">
+      <div className="flex gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-7 sm:overflow-visible sm:pb-0">
         {weather.daily.map((day, idx) => (
           <div
             key={day.date || idx}
@@ -156,7 +156,7 @@ export function CircuitWeatherBadge({
                 : `${day.date} · ${day.conditionEn} · ${day.tempMaxC}°/${day.tempMinC}°C · Rain ${day.precipProbPct}%`
             }
             className={cn(
-              "flex min-w-[54px] flex-col items-center rounded-lg border px-1.5 py-2 text-center font-mono transition-colors",
+              "flex min-w-[64px] shrink-0 flex-col items-center rounded-lg border px-1.5 py-2 text-center font-mono transition-colors sm:min-w-0",
               idx === 0
                 ? "border-f1-red/50 bg-f1-red/10"
                 : "border-f1-border bg-f1-bg-alt/90"

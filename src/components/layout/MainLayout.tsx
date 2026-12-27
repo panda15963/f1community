@@ -16,9 +16,12 @@ export function MainLayout({ children }: MainLayoutProps) {
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 z-[45] h-[var(--f1-safe-top)] bg-f1-bg-alt transition-colors dark:bg-f1-carbon-deep"
       />
-      <RaceTickerBar />
-      <Header />
-      <main className="w-full flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+      {/* Unified Sticky Top Chrome (Ticker Bar + Main Header) so top controls stay visible while scrolling */}
+      <div className="sticky top-0 z-40">
+        <RaceTickerBar />
+        <Header />
+      </div>
+      <main className="w-full flex-1 px-4 pt-6 pb-14 sm:px-6 sm:pt-8 md:pb-8 lg:px-10">
         {children}
       </main>
       <Footer />

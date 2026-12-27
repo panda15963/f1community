@@ -55,6 +55,9 @@ export function DirectMessagesPanel({
   const [activePartner, setActivePartner] = useState<ActivePartner | null>(
     null
   );
+  const [mobileView, setMobileView] = useState<"inbox" | "thread">(() =>
+    initialPartnerId && isUuid(initialPartnerId) ? "thread" : "inbox"
+  );
   const [messages, setMessages] = useState<DirectMessageItem[]>([]);
   const [loadingThread, setLoadingThread] = useState(false);
 
@@ -331,7 +334,13 @@ export function DirectMessagesPanel({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left: Member Search & Conversations Inbox */}
-        <Card variant="default" className="flex flex-col p-4 lg:col-span-4">
+        <Card
+          variant="default"
+          className={cn(
+            "flex-col p-4 lg:col-span-4 lg:flex",
+            mobileView === "thread" && activePartner ? "hidden" : "flex"
+          )}
+        >
           <div className="border-b border-f1-border pb-3">
             <h3 className="font-display text-sm font-black tracking-wider text-f1-text uppercase">
               {isKo ? "대화 목록 · 멤버 검색" : "Inbox & Find Members"}
@@ -347,7 +356,7 @@ export function DirectMessagesPanel({
               placeholder={
                 isKo ? "닉네임으로 새 대화 상대 검색..." : "Search nickname to message..."
               }
-              className="mt-2.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+              className="mt-2.5 w-full rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-base text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:text-xs"
             />
           </div>
 
@@ -379,6 +388,7 @@ export function DirectMessagesPanel({
                         name: member.nickname,
                         teamId: member.favoriteTeamId,
                       });
+                      setMobileView("thread");
                       setSearchQuery("");
                       setSearchResults([]);
                     }}
@@ -414,13 +424,14 @@ export function DirectMessagesPanel({
                   <button
                     key={conv.partnerId}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
                       setActivePartner({
                         id: conv.partnerId,
                         name: conv.partnerName,
                         teamId: conv.partnerTeamId,
-                      })
-                    }
+                      });
+                      setMobileView("thread");
+                    }}
                     className={cn(
                       "w-full cursor-pointer rounded-lg border p-3 text-left transition-colors",
                       isSelected
@@ -454,7 +465,10 @@ export function DirectMessagesPanel({
         {/* Right: Active 1:1 Conversation Thread */}
         <Card
           variant="red"
-          className="flex flex-col p-4 sm:p-5 lg:col-span-8"
+          className={cn(
+            "flex-col p-4 sm:p-5 lg:col-span-8 lg:flex",
+            mobileView === "thread" && activePartner ? "flex" : "hidden"
+          )}
         >
           {!activePartner ? (
             <div className="flex h-[440px] flex-col items-center justify-center text-center">
@@ -471,6 +485,13 @@ export function DirectMessagesPanel({
             <>
               <div className="flex items-center justify-between gap-2 border-b border-f1-border pb-3">
                 <div className="flex min-w-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMobileView("inbox")}
+                    className="inline-flex shrink-0 cursor-pointer items-center rounded border border-f1-border bg-f1-bg-alt px-2 py-1 font-display text-xs font-bold text-f1-text-secondary hover:border-f1-red hover:text-f1-text lg:hidden"
+                  >
+                    &larr; {isKo ? "목록" : "Inbox"}
+                  </button>
                   <Link
                     href={`${ROUTES.users}/${activePartner.id}`}
                     className="truncate font-display text-base font-black text-f1-text hover:text-f1-red"
@@ -548,7 +569,7 @@ export function DirectMessagesPanel({
                       ? `${activePartner.name}님에게 메시지 입력...`
                       : `Message ${activePartner.name}...`
                   }
-                  className="min-w-0 flex-1 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none"
+                  className="min-w-0 flex-1 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-base text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:text-xs"
                 />
                 <Button
                   type="submit"

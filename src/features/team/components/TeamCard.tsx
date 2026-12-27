@@ -34,8 +34,8 @@ export function TeamCard({ team }: TeamCardProps) {
 
         <div>
           {/* Top Header: Formula1.com-style Constructor Identity (no points clutter) */}
-          <div className="relative z-10 flex items-center justify-between gap-3 border-b border-f1-border pb-3.5">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="relative z-10 flex items-center justify-between gap-2 border-b border-f1-border pb-3.5 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <span
                 className="h-9 w-1.5 shrink-0 rounded-full"
                 style={{ backgroundColor: team.colorHex }}
@@ -47,7 +47,7 @@ export function TeamCard({ team }: TeamCardProps) {
                 size="md"
               />
               <div className="min-w-0">
-                <h2 className="truncate font-display text-xl font-black tracking-tight text-f1-text transition-colors group-hover:text-f1-red sm:text-2xl">
+                <h2 className="truncate font-display text-lg font-black tracking-tight text-f1-text transition-colors group-hover:text-f1-red sm:text-2xl">
                   {team.name}
                 </h2>
                 <p className="mt-0.5 truncate text-xs font-medium text-f1-text-secondary">
@@ -56,7 +56,7 @@ export function TeamCard({ team }: TeamCardProps) {
               </div>
             </div>
 
-            <span className="shrink-0 rounded-md border border-f1-border bg-f1-bg-alt px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider text-f1-text-secondary uppercase">
+            <span className="shrink-0 rounded-md border border-f1-border bg-f1-bg-alt px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-f1-text-secondary uppercase sm:px-2.5 sm:py-1 sm:text-[11px]">
               {team.powerUnit}
             </span>
           </div>

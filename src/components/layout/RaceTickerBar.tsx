@@ -50,15 +50,15 @@ export function RaceTickerBar() {
           href={`${ROUTES.races}/${NEXT_SEASON_OPENER.id}`}
           className="flex min-w-0 items-center gap-2 truncate transition-opacity hover:opacity-90 sm:gap-2.5"
         >
-          <span className="inline-flex shrink-0 items-center gap-1.5 font-display font-bold tracking-wider text-f1-red uppercase">
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-display font-bold tracking-wider whitespace-nowrap text-f1-red uppercase">
             <span className="f1-live-dot h-2 w-2 rounded-full bg-f1-red" />
             {t.ticker.nextGp} · {t.ticker.roundShort}
             {NEXT_SEASON_OPENER.round}
           </span>
-          <span className="truncate font-display font-bold tracking-wide text-f1-text uppercase dark:text-white">
+          <span className="truncate font-display font-bold tracking-wide whitespace-nowrap text-f1-text uppercase dark:text-white">
             {NEXT_SEASON_OPENER.name}
           </span>
-          <span className="hidden font-mono text-[11px] tabular-nums text-f1-text-muted md:inline dark:text-zinc-400">
+          <span className="hidden shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums text-f1-text-muted md:inline dark:text-zinc-400">
             {t.ticker.lightsOut}{" "}
             <span className="rounded border border-f1-border bg-f1-surface px-1.5 py-0.5 font-semibold text-f1-text dark:border-transparent dark:bg-f1-carbon dark:text-zinc-100">
               {pad(days)}D : {pad(hours)}H : {pad(minutes)}M : {pad(seconds)}S
@@ -67,7 +67,7 @@ export function RaceTickerBar() {
         </Link>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <span className="hidden font-mono text-[11px] font-semibold tracking-wider text-f1-text-muted xl:inline dark:text-zinc-400">
+          <span className="hidden font-mono text-[11px] font-semibold tracking-wider whitespace-nowrap text-f1-text-muted xl:inline dark:text-zinc-400">
             {CURRENT_F1_SEASON} {t.ticker.season} &rarr; {NEXT_F1_SEASON}
           </span>
           <PwaInstallButton />

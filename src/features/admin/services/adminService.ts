@@ -7,7 +7,6 @@ import type { RaceStatus } from "@/features/race/types/race";
 import { writeAuditLog, type AuditLogRow } from "@/lib/audit/writeAuditLog";
 import {
   SEED_DRIVERS,
-  SEED_POSTS,
   SEED_RACES,
   SEED_TEAMS,
 } from "@/lib/data/f1SeedData";
@@ -143,7 +142,7 @@ export async function getAdminConsoleBundle(
         paidUsers: 0,
         totalRevenueKrw: 0,
         completedPayments: 0,
-        totalPosts: SEED_POSTS.length,
+        totalPosts: 0,
         totalComments: 0,
         totalChatMessages: 0,
         totalPredictions: 0,
@@ -309,7 +308,7 @@ export async function getAdminConsoleBundle(
       paidUsers: members.filter((m) => m.plan !== "free").length,
       totalRevenueKrw,
       completedPayments: donePayments.length,
-      totalPosts: postsCount.count ?? SEED_POSTS.length,
+      totalPosts: postsCount.count ?? 0,
       totalComments: comments.length,
       totalChatMessages: chatMessages.length,
       totalPredictions: predictions.length,

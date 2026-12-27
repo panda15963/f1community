@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/formatDate";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
+import { localizeCommunityPost } from "../constants/officialNotices";
 import { togglePostLike } from "../services/postService";
 import type { Post } from "../types/post";
 
@@ -28,8 +29,9 @@ const CATEGORY_COLORS: Record<Post["category"], string> = {
   general: "#76768A",
 };
 
-export function PostCard({ post, isHot }: PostCardProps) {
-  const { t, dateLocale } = useI18n();
+export function PostCard({ post: rawPost, isHot }: PostCardProps) {
+  const { locale, t, dateLocale } = useI18n();
+  const post = localizeCommunityPost(rawPost, locale);
   const { isAuthenticated } = useAuth();
   const { openAuthModal } = useUiStore();
   const [liked, setLiked] = useState(false);
