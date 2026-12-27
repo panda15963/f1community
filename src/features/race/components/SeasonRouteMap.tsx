@@ -227,7 +227,7 @@ export function SeasonRouteMap({
           rafId = window.requestAnimationFrame(step);
         }
 
-        map.fitBounds?.(bounds, 40);
+        map.fitBounds?.(bounds, { top: 56, right: 20, bottom: 48, left: 20 });
       })
       .catch(() => {
         // Keep SVG fallback map when Google Maps fails to load
@@ -511,10 +511,10 @@ export function SeasonRouteMap({
 
       {/* Main Map + Sequential Round List */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="relative min-h-[340px] overflow-hidden rounded-xl border border-f1-border bg-[#0c1424] sm:min-h-[430px] lg:col-span-8">
+        <div className="relative min-h-[380px] overflow-hidden rounded-xl border border-f1-border bg-[#0c1424] sm:min-h-[450px] lg:col-span-8">
           {hasGoogleApiKey ? (
             <>
-              <div ref={mapContainerRef} className="h-full min-h-[340px] w-full sm:min-h-[430px]" />
+              <div ref={mapContainerRef} className="h-full min-h-[380px] w-full sm:min-h-[450px]" />
               {!gmapsReady ? (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0c1424]/80 font-mono text-xs text-zinc-300">
                   Loading Google Maps...
@@ -525,14 +525,14 @@ export function SeasonRouteMap({
             <iframe
               title={`${activeRound.race.name} Google Maps`}
               src={googleEmbedUrl}
-              className="h-full min-h-[340px] w-full border-0 sm:min-h-[430px]"
+              className="h-full min-h-[380px] w-full border-0 sm:min-h-[450px]"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
             />
           ) : (
             <div
               className={cn(
-                "relative flex h-full min-h-[340px] w-full items-center justify-center sm:min-h-[430px]",
+                "relative flex h-full min-h-[380px] w-full items-center justify-center sm:min-h-[450px]",
                 mapType === "hybrid"
                   ? "bg-gradient-to-b from-[#0b192c] via-[#0e2238] to-[#081322]"
                   : "bg-gradient-to-b from-[#171923] via-[#12141c] to-[#0b0d13]"

@@ -164,7 +164,7 @@ export function RaceDetailView({ race, circuit }: RaceDetailViewProps) {
             race={race}
             circuit={circuit}
             variant="detailed"
-            heightClass="h-64 sm:h-72 lg:h-[310px]"
+            heightClass="h-80 sm:h-96 lg:h-[360px]"
           />
         </div>
       </Card>

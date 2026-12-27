@@ -7,6 +7,13 @@ export interface GoogleMapsLatLngBoundsInstance {
   extend: (pos: GoogleMapsLatLngLiteral) => void;
 }
 
+export interface GoogleMapsPadding {
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+}
+
 export interface GoogleMapsMapInstance {
   panTo: (pos: GoogleMapsLatLngLiteral) => void;
   setCenter?: (pos: GoogleMapsLatLngLiteral) => void;
@@ -19,7 +26,10 @@ export interface GoogleMapsMapInstance {
   setZoom: (zoom: number) => void;
   setMapTypeId: (type: string) => void;
   setTilt?: (tilt: number) => void;
-  fitBounds?: (bounds: GoogleMapsLatLngBoundsInstance, padding?: number) => void;
+  fitBounds?: (
+    bounds: GoogleMapsLatLngBoundsInstance,
+    padding?: number | GoogleMapsPadding
+  ) => void;
 }
 
 export interface GoogleMapsMarkerInstance {

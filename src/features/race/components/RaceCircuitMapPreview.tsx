@@ -162,7 +162,7 @@ export function RaceCircuitMapPreview({
   race,
   circuit = null,
   variant = "compact",
-  heightClass = "h-56 sm:h-64",
+  heightClass = "h-72",
   className,
 }: RaceCircuitMapPreviewProps) {
   const apiKey = env.googleMapsApiKey;
@@ -188,6 +188,50 @@ export function RaceCircuitMapPreview({
   } | null>(null);
   const [fitTick, setFitTick] = useState(0);
   const [embedResetTick, setEmbedResetTick] = useState(0);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+
+  // Track container resizes in mobile app WebViews so fitBounds re-centers after layout settles
+  useEffect(() => {
+    const el = containerRef.current;
+    const syncCompact = () => {
+      if (typeof window !== "undefined") {
+        setIsCompactViewport(window.innerWidth < 640);
+      }
+    };
+    syncCompact();
+
+    let resizeTimer: number | null = null;
+    let lastW = el?.clientWidth ?? 0;
+    let lastH = el?.clientHeight ?? 0;
+
+    const handleResize = () => {
+      syncCompact();
+      if (!el) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (Math.abs(w - lastW) > 16 || Math.abs(h - lastH) > 16) {
+        lastW = w;
+        lastH = h;
+        if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => {
+          setFitTick((n) => n + 1);
+        }, 180);
+      }
+    };
+
+    const observer =
+      el && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(handleResize)
+        : null;
+    if (el && observer) observer.observe(el);
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", handleResize);
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+    };
+  }, [engine]);
 
   const focusedSector: SectorKey | null =
     focusedSectorState?.raceId === race.id ? focusedSectorState.sector : null;
@@ -552,7 +596,24 @@ export function RaceCircuitMapPreview({
         if (map.fitBounds && targetPath.length > 0) {
           const bounds = new gmaps.LatLngBounds();
           targetPath.forEach((pt) => bounds.extend(pt));
-          map.fitBounds(bounds, focusedSector ? 44 : isDetailed ? 36 : 28);
+          const compact =
+            typeof window !== "undefined" && window.innerWidth < 640;
+          map.fitBounds(
+            bounds,
+            focusedSector
+              ? {
+                  top: compact ? 64 : 52,
+                  right: compact ? 22 : 36,
+                  bottom: compact ? 58 : 52,
+                  left: compact ? 22 : 36,
+                }
+              : {
+                  top: compact ? 60 : isDetailed ? 48 : 44,
+                  right: compact ? 18 : isDetailed ? 32 : 24,
+                  bottom: compact ? 54 : isDetailed ? 48 : 44,
+                  left: compact ? 18 : isDetailed ? 32 : 24,
+                }
+          );
         } else {
           map.panTo({ lat: geoPoly.centerLat, lng: geoPoly.centerLng });
           map.setZoom(geoPoly.zoom);
@@ -746,7 +807,9 @@ export function RaceCircuitMapPreview({
   );
 
   if (!apiKey || engine === "embed") {
-    const embedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&hl=${locale}&z=${defaultZoom}&t=${mapType === "hybrid" ? "k" : "m"}&output=embed`;
+    const didZoomOut = isCompactViewport && defaultZoom > 12;
+    const embedZoom = didZoomOut ? defaultZoom - 1 : defaultZoom;
+    const embedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&hl=${locale}&z=${embedZoom}&t=${mapType === "hybrid" ? "k" : "m"}&output=embed`;
     const hasEmbedTrack = Boolean(embedGeo && showTrackLine);
     const showEmbedLegend = hasEmbedTrack || !isDetailed;
 
@@ -772,7 +835,7 @@ export function RaceCircuitMapPreview({
         {detailedHeader}
         <div className={cn("relative overflow-hidden", heightClass)}>
           <iframe
-            key={`${race.id}-${mapType}-${locale}-${embedResetTick}`}
+            key={`${race.id}-${mapType}-${locale}-${embedResetTick}-${embedZoom}`}
             src={embedUrl}
             title={`${race.circuitName} — Google Maps`}
             loading="lazy"
@@ -785,7 +848,10 @@ export function RaceCircuitMapPreview({
           {hasEmbedTrack && embedGeo ? (
             <svg
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 overflow-visible"
+              className={cn(
+                "pointer-events-none absolute top-1/2 left-1/2 z-10 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 overflow-visible",
+                didZoomOut ? "scale-50" : "scale-100"
+              )}
               viewBox="-380 -380 760 760"
               fill="none"
             >

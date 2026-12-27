@@ -774,7 +774,7 @@ export function RaceSchedule({
               <div className="md:col-span-5">
                 <RaceCircuitMapPreview
                   race={nextRace}
-                  heightClass="h-60 sm:h-68"
+                  heightClass="h-72 sm:h-80"
                 />
               </div>
             </Card>

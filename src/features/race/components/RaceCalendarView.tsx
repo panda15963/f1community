@@ -532,7 +532,7 @@ export function RaceCalendarView({ season, races }: RaceCalendarViewProps) {
 
               <RaceCircuitMapPreview
                 race={activeMapRace}
-                heightClass="h-52 sm:h-56"
+                heightClass="h-72"
               />
             </Card>
           ) : null}

@@ -87,6 +87,7 @@ export function InteractiveCircuitMap({
   const [lapTourSector, setLapTourSector] = useState<SectorKey>("s1");
   const [embedResetTick, setEmbedResetTick] = useState(0);
   const [googleFitTick, setGoogleFitTick] = useState(0);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const lastFittedKeyRef = useRef<string | null>(null);
 
   const focusedSector: SectorKey | null =
@@ -98,6 +99,49 @@ export function InteractiveCircuitMap({
     !worldMode &&
     engine === "google" &&
     showTrackLine;
+
+  // Re-fit circuit bounds after mobile WebView layout settles or orientation rotates
+  useEffect(() => {
+    const el = containerRef.current;
+    const syncCompact = () => {
+      if (typeof window !== "undefined") {
+        setIsCompactViewport(window.innerWidth < 640);
+      }
+    };
+    syncCompact();
+
+    let resizeTimer: number | null = null;
+    let lastW = el?.clientWidth ?? 0;
+    let lastH = el?.clientHeight ?? 0;
+
+    const handleResize = () => {
+      syncCompact();
+      if (!el || isLapTourActive) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (Math.abs(w - lastW) > 16 || Math.abs(h - lastH) > 16) {
+        lastW = w;
+        lastH = h;
+        if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => {
+          setGoogleFitTick((n) => n + 1);
+        }, 180);
+      }
+    };
+
+    const observer =
+      el && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(handleResize)
+        : null;
+    if (el && observer) observer.observe(el);
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", handleResize);
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+    };
+  }, [engine, isLapTourActive]);
 
   const geoPoly = useMemo(
     () => getCircuitGeoPolyline(activeCircuit.id),
@@ -252,7 +296,14 @@ export function InteractiveCircuitMap({
 
       worldMarkersRef.current = nextWorldMarkers;
       if (map.fitBounds && circuits.length > 1) {
-        map.fitBounds(bounds, 44);
+        const compact =
+          typeof window !== "undefined" && window.innerWidth < 640;
+        map.fitBounds(bounds, {
+          top: compact ? 84 : 52,
+          right: compact ? 20 : 40,
+          bottom: compact ? 44 : 44,
+          left: compact ? 20 : 40,
+        });
       } else {
         map.panTo({ lat: 25, lng: 15 });
         map.setZoom(2);
@@ -490,7 +541,24 @@ export function InteractiveCircuitMap({
         if (map.fitBounds && targetPath.length > 0) {
           const bounds = new gmaps.LatLngBounds();
           targetPath.forEach((pt) => bounds.extend(pt));
-          map.fitBounds(bounds, focusedSector ? 56 : 48);
+          const compact =
+            typeof window !== "undefined" && window.innerWidth < 640;
+          map.fitBounds(
+            bounds,
+            focusedSector
+              ? {
+                  top: compact ? 92 : 64,
+                  right: compact ? 22 : 52,
+                  bottom: compact ? 74 : 64,
+                  left: compact ? 22 : 52,
+                }
+              : {
+                  top: compact ? 92 : 60,
+                  right: compact ? 20 : 44,
+                  bottom: compact ? 70 : 60,
+                  left: compact ? 20 : 44,
+                }
+          );
         } else {
           map.panTo({ lat: geoPoly.centerLat, lng: geoPoly.centerLng });
           map.setZoom(geoPoly.zoom);
@@ -728,25 +796,30 @@ export function InteractiveCircuitMap({
   if (!apiKey || engine === "embed") {
     const centerLat = geoPoly?.centerLat ?? activeCircuit.latitude;
     const centerLng = geoPoly?.centerLng ?? activeCircuit.longitude;
-    const zoom = geoPoly?.zoom ?? 15;
+    const baseZoom = geoPoly?.zoom ?? 15;
+    const didZoomOut = isCompactViewport && baseZoom > 12;
+    const zoom = didZoomOut ? baseZoom - 1 : baseZoom;
     const googleEmbedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&hl=${locale}&z=${zoom}&t=${mapType}&output=embed`;
 
     return (
-      <div className="relative h-full min-h-[360px] w-full overflow-hidden sm:min-h-[440px]">
+      <div className="relative h-full min-h-[420px] w-full overflow-hidden sm:min-h-[480px]">
         <iframe
-          key={`${activeCircuit.id}-${mapType}-${locale}-${embedResetTick}`}
+          key={`${activeCircuit.id}-${mapType}-${locale}-${embedResetTick}-${zoom}`}
           src={googleEmbedUrl}
           title={`${activeCircuit.name} — Google Maps`}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
           allowFullScreen
-          className="h-full min-h-[360px] w-full border-0 sm:min-h-[440px]"
+          className="h-full min-h-[420px] w-full border-0 sm:min-h-[480px]"
         />
 
         {showTrackLine && embedOverlay ? (
           <svg
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 overflow-visible"
+            className={cn(
+              "pointer-events-none absolute top-1/2 left-1/2 z-10 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 overflow-visible",
+              didZoomOut ? "scale-50" : "scale-100"
+            )}
             viewBox="-380 -380 760 760"
             fill="none"
           >
@@ -925,10 +998,10 @@ export function InteractiveCircuitMap({
   }
 
   return (
-    <div className="relative isolate z-0 h-full min-h-[360px] w-full sm:min-h-[440px]">
+    <div className="relative isolate z-0 h-full min-h-[420px] w-full sm:min-h-[480px]">
       <div
         ref={containerRef}
-        className="h-full min-h-[360px] w-full sm:min-h-[440px]"
+        className="h-full min-h-[420px] w-full sm:min-h-[480px]"
       />
 
       {/* Top-Left Virtual Lap Tour Live Telemetry HUD (drops below controls on very narrow screens) */}
