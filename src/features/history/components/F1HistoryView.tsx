@@ -13,9 +13,56 @@ import {
   type IncidentCategory,
   type MemorialEventType,
 } from "@/features/history/data/f1HistoryData";
+import {
+  AUTO_BODY_DESIGN_EVOLUTION,
+  AUTO_CHRONOLOGY_MILESTONES,
+  AUTO_POWERTRAIN_EVOLUTION,
+  EXTRA_F1_TO_ROAD_TECH,
+  F1_ADDITIONAL_INCIDENTS,
+  F1_CHRONOLOGY_MILESTONES,
+  KOREAN_AUTO_MILESTONES,
+  type AutoChronologyItem,
+} from "@/features/history/data/f1HistoryExpandedData";
 import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
+
+const ALL_F1_INCIDENTS = [...F1_MAJOR_INCIDENTS, ...F1_ADDITIONAL_INCIDENTS].sort(
+  (a, b) => a.year - b.year || a.date.localeCompare(b.date)
+);
+
+const ALL_F1_TO_ROAD_TECH = [...F1_TO_ROAD_TECH, ...EXTRA_F1_TO_ROAD_TECH];
+
+const AUTO_CAT_LABELS: Record<
+  AutoChronologyItem["category"],
+  { ko: string; en: string; cls: string }
+> = {
+  powertrain: {
+    ko: "동력원",
+    en: "Powertrain",
+    cls: "border-f1-red/35 bg-f1-red/10 text-f1-red",
+  },
+  safety: {
+    ko: "안전",
+    en: "Safety",
+    cls: "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  },
+  chassis: {
+    ko: "차체·구동",
+    en: "Chassis",
+    cls: "border-blue-500/35 bg-blue-500/10 text-blue-700 dark:text-blue-300",
+  },
+  korea: {
+    ko: "한국차",
+    en: "Korea",
+    cls: "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  },
+  future: {
+    ko: "미래 기술",
+    en: "Future",
+    cls: "border-cyan-500/35 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300",
+  },
+};
 
 type HistoryTab = "f1" | "accidents" | "automobile";
 
@@ -91,6 +138,9 @@ export function F1HistoryView() {
   const isKo = locale === "ko";
 
   const [activeTab, setActiveTab] = useState<HistoryTab>("f1");
+  const [f1ChronoEra, setF1ChronoEra] = useState<string>("all");
+  const [f1ChronoLandmarkOnly, setF1ChronoLandmarkOnly] = useState(false);
+  const [f1ChronoQuery, setF1ChronoQuery] = useState("");
   const [incidentCategory, setIncidentCategory] = useState<
     IncidentCategory | "all"
   >("all");
@@ -102,10 +152,49 @@ export function F1HistoryView() {
   >("all");
   const [memorialQuery, setMemorialQuery] = useState("");
   const [showFullMemorial, setShowFullMemorial] = useState(false);
+  const [autoChronoCat, setAutoChronoCat] = useState<
+    AutoChronologyItem["category"] | "all"
+  >("all");
+  const [autoLandmarkOnly, setAutoLandmarkOnly] = useState(false);
+  const [autoChronoQuery, setAutoChronoQuery] = useState("");
+
+  const filteredF1Chrono = useMemo(() => {
+    const q = f1ChronoQuery.trim().toLowerCase();
+    return F1_CHRONOLOGY_MILESTONES.filter((ev) => {
+      if (f1ChronoEra !== "all" && ev.eraId !== f1ChronoEra) return false;
+      if (f1ChronoLandmarkOnly && !ev.isLandmark) return false;
+      if (!q) return true;
+      return (
+        String(ev.year).includes(q) ||
+        ev.titleKo.toLowerCase().includes(q) ||
+        ev.titleEn.toLowerCase().includes(q) ||
+        ev.detailKo.toLowerCase().includes(q) ||
+        ev.detailEn.toLowerCase().includes(q)
+      );
+    });
+  }, [f1ChronoEra, f1ChronoLandmarkOnly, f1ChronoQuery]);
+
+  const filteredAutoChrono = useMemo(() => {
+    const q = autoChronoQuery.trim().toLowerCase();
+    return AUTO_CHRONOLOGY_MILESTONES.filter((item) => {
+      if (autoChronoCat !== "all" && item.category !== autoChronoCat) {
+        return false;
+      }
+      if (autoLandmarkOnly && !item.isLandmark) return false;
+      if (!q) return true;
+      return (
+        String(item.year).includes(q) ||
+        item.titleKo.toLowerCase().includes(q) ||
+        item.titleEn.toLowerCase().includes(q) ||
+        item.detailKo.toLowerCase().includes(q) ||
+        item.detailEn.toLowerCase().includes(q)
+      );
+    });
+  }, [autoChronoCat, autoChronoQuery, autoLandmarkOnly]);
 
   const filteredIncidents = useMemo(() => {
     const q = incidentQuery.trim().toLowerCase();
-    return F1_MAJOR_INCIDENTS.filter((item) => {
+    return ALL_F1_INCIDENTS.filter((item) => {
       if (incidentCategory !== "all" && item.category !== incidentCategory) {
         return false;
       }
@@ -186,13 +275,16 @@ export function F1HistoryView() {
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
           <span className="rounded-md border border-f1-border bg-f1-surface px-3 py-1.5 font-bold text-f1-text">
-            {F1_HISTORY_ERAS.length} {isKo ? "개 F1 시대" : "F1 Eras"}
+            {F1_CHRONOLOGY_MILESTONES.length}{" "}
+            {isKo ? "개 F1 연표" : "F1 Milestones"}
+          </span>
+          <span className="rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-1.5 font-bold text-f1-red">
+            {ALL_F1_INCIDENTS.length} {isKo ? "건 사고" : "Incidents"} ·{" "}
+            {F1_MEMORIAL_ROLL.length} {isKo ? "명 추모" : "Memorial"}
           </span>
           <span className="rounded-md border border-f1-border bg-f1-surface px-3 py-1.5 font-bold text-f1-text">
-            {F1_MAJOR_INCIDENTS.length} {isKo ? "건 주요 사고" : "Key Incidents"}
-          </span>
-          <span className="rounded-md border border-f1-border bg-f1-surface px-3 py-1.5 font-bold text-f1-text">
-            {AUTO_HISTORY_ERAS.length} {isKo ? "개 자동차 시대" : "Auto Eras"}
+            {AUTO_CHRONOLOGY_MILESTONES.length}{" "}
+            {isKo ? "대 자동차 발명" : "Auto Landmarks"}
           </span>
         </div>
       </div>
@@ -345,6 +437,135 @@ export function F1HistoryView() {
               </Card>
             ))}
           </div>
+
+          {/* Complete 1906–2026 F1 Chronological Timeline */}
+          <Card variant="default" className="overflow-hidden p-0">
+            <div className="space-y-3 border-b border-f1-border bg-f1-bg-alt p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-display text-base font-black tracking-wide text-f1-text uppercase sm:text-lg">
+                    {isKo
+                      ? `F1 역사 전체 연표 (1906–2026 · ${F1_CHRONOLOGY_MILESTONES.length}대 사건)`
+                      : `Complete F1 Chronology (1906–2026 · ${F1_CHRONOLOGY_MILESTONES.length} Milestones)`}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-f1-text-secondary">
+                    {isKo
+                      ? "1906년 최초 프랑스 그랑프리부터 2026년 11개 팀·액티브 에어로 시대까지 결정적 순간을 연도순으로 정리했습니다."
+                      : "Every defining Formula One moment from the 1906 French GP to the 2026 Active-Aero reset."}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setF1ChronoLandmarkOnly((prev) => !prev)}
+                    className={cn(
+                      "cursor-pointer rounded-md border px-2.5 py-1.5 font-display text-xs font-black transition-colors",
+                      f1ChronoLandmarkOnly
+                        ? "border-f1-red bg-f1-red text-white"
+                        : "border-f1-red/40 bg-f1-red/10 text-f1-red hover:bg-f1-red/20"
+                    )}
+                  >
+                    {isKo ? "★ 핵심 분기점만" : "★ Landmarks Only"}
+                  </button>
+                  <input
+                    type="search"
+                    value={f1ChronoQuery}
+                    onChange={(e) => setF1ChronoQuery(e.target.value)}
+                    placeholder={
+                      isKo ? "연도, 세나, 터보, 헤일로 검색..." : "Search year, Senna, Halo..."
+                    }
+                    className="w-full rounded-md border border-f1-border bg-f1-surface px-3 py-1.5 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:w-56"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setF1ChronoEra("all")}
+                  className={cn(
+                    "cursor-pointer rounded px-2.5 py-1 font-mono text-[11px] font-bold transition-colors",
+                    f1ChronoEra === "all"
+                      ? "bg-f1-text text-f1-surface"
+                      : "bg-f1-surface text-f1-text-secondary hover:text-f1-text"
+                  )}
+                >
+                  {isKo ? "전체 시대" : "ALL ERAS"}
+                </button>
+                {F1_HISTORY_ERAS.map((era) => (
+                  <button
+                    key={era.id}
+                    type="button"
+                    onClick={() => setF1ChronoEra(era.id)}
+                    className={cn(
+                      "cursor-pointer rounded px-2.5 py-1 font-mono text-[11px] font-bold transition-colors",
+                      f1ChronoEra === era.id
+                        ? "bg-f1-red text-white"
+                        : "bg-f1-surface text-f1-text-secondary hover:text-f1-text"
+                    )}
+                  >
+                    {era.period}
+                  </button>
+                ))}
+                <span className="ml-auto font-mono text-[11px] text-f1-text-muted">
+                  {filteredF1Chrono.length} {isKo ? "건" : "events"}
+                </span>
+              </div>
+            </div>
+
+            {filteredF1Chrono.length === 0 ? (
+              <div className="p-8 text-center text-xs text-f1-text-muted">
+                {isKo
+                  ? "검색 조건에 일치하는 F1 역사 사건이 없습니다."
+                  : "No F1 historical milestones match your filter."}
+              </div>
+            ) : (
+              <div className="divide-y divide-f1-border">
+                {filteredF1Chrono.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className={cn(
+                      "grid grid-cols-1 gap-1.5 px-5 py-3 sm:grid-cols-[88px_1fr] sm:items-start sm:gap-4",
+                      ev.isLandmark
+                        ? "border-l-4 border-l-f1-red bg-f1-red/[0.04]"
+                        : "hover:bg-f1-bg-alt/50"
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm font-black text-f1-red tabular-nums">
+                        {ev.year}
+                      </span>
+                      {ev.isLandmark ? (
+                        <span className="rounded bg-f1-red px-1.5 py-0.5 font-mono text-[9px] font-black text-white sm:hidden">
+                          ★ {isKo ? "핵심" : "KEY"}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3
+                          className={cn(
+                            "font-display text-xs text-f1-text sm:text-sm",
+                            ev.isLandmark ? "font-black" : "font-bold"
+                          )}
+                        >
+                          {isKo ? ev.titleKo : ev.titleEn}
+                        </h3>
+                        {ev.isLandmark ? (
+                          <span className="hidden rounded bg-f1-red px-1.5 py-0.5 font-mono text-[9px] font-black text-white sm:inline">
+                            ★ {isKo ? "핵심 분기점" : "LANDMARK"}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-f1-text-secondary">
+                        {isKo ? ev.detailKo : ev.detailEn}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
 
           {/* Cross-links to deep archives */}
           <Card
@@ -860,19 +1081,272 @@ export function F1HistoryView() {
             ))}
           </div>
 
+          {/* 7-Stage Powertrain Evolution Table */}
+          <Card variant="default" className="overflow-hidden p-0">
+            <div className="border-b border-f1-border bg-f1-bg-alt px-5 py-4">
+              <h2 className="font-display text-lg font-black text-f1-text">
+                {isKo
+                  ? "자동차 동력원(파워트레인) 7단계 대변천사 (1769–2026+)"
+                  : "7-Stage Automobile Powertrain Evolution (1769–2026+)"}
+              </h2>
+              <p className="mt-0.5 text-xs text-f1-text-secondary">
+                {isKo
+                  ? "증기기관과 초기 전기·가솔린 경쟁을 거쳐 대량 내연기관, 하이브리드, 800V 전기차, 전고체·수소·100% e-Fuel까지의 진화입니다."
+                  : "From 1769 steam carriages through mass ICE, EFI/turbos, hybrids, 800V EVs, and solid-state / e-Fuel."}
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-f1-border bg-f1-surface font-display text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
+                    <th className="w-28 px-4 py-3">{isKo ? "시대" : "Period"}</th>
+                    <th className="w-56 px-4 py-3">{isKo ? "동력 세대" : "Powertrain Era"}</th>
+                    <th className="px-4 py-3">{isKo ? "대표 모델" : "Iconic Vehicles"}</th>
+                    <th className="px-4 py-3">{isKo ? "효율 · 기술 특징" : "Key Breakthrough"}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-f1-border">
+                  {AUTO_POWERTRAIN_EVOLUTION.map((row) => {
+                    const isCurrent = row.id === "pt-bev" || row.id === "pt-future";
+                    return (
+                      <tr
+                        key={row.id}
+                        className={cn(
+                          "transition-colors hover:bg-f1-bg-alt/60",
+                          isCurrent ? "bg-f1-red/[0.04]" : ""
+                        )}
+                      >
+                        <td className="px-4 py-3 font-mono font-black text-f1-red">
+                          {row.period}
+                        </td>
+                        <td className="px-4 py-3 font-display font-black text-f1-text">
+                          {isKo ? row.stageKo : row.stageEn}
+                        </td>
+                        <td className="px-4 py-3 text-f1-text-secondary">
+                          {isKo ? row.representativeKo : row.representativeEn}
+                        </td>
+                        <td className="px-4 py-3 text-f1-text-secondary">
+                          <span className="font-bold text-f1-text">
+                            {isKo ? row.shareOrRoleKo : row.shareOrRoleEn}
+                          </span>
+                          {" — "}
+                          {isKo ? row.efficiencyNoteKo : row.efficiencyNoteEn}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          {/* 7-Stage Body & Chassis Design Evolution */}
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="inline-block h-5 w-1.5 bg-f1-red" />
+              <h2 className="font-display text-lg font-black tracking-wide text-f1-text uppercase">
+                {isKo
+                  ? "자동차 차체 · 디자인 · 섀시 7단계 변천"
+                  : "7-Stage Body, Design & Chassis Evolution"}
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+              {AUTO_BODY_DESIGN_EVOLUTION.map((stage) => (
+                <Card key={stage.id} variant="default" className="p-4">
+                  <div className="font-mono text-xs font-black text-f1-red">
+                    {stage.period}
+                  </div>
+                  <h3 className="mt-1 font-display text-sm font-black text-f1-text">
+                    {isKo ? stage.styleKo : stage.styleEn}
+                  </h3>
+                  <div className="mt-1.5 rounded bg-f1-bg-alt px-2 py-1 text-[11px] font-bold text-f1-text-secondary">
+                    {isKo ? stage.chassisKo : stage.chassisEn}
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-f1-text-secondary">
+                    {isKo ? stage.highlightKo : stage.highlightEn}
+                  </p>
+                  <div className="mt-2 font-mono text-[10px] text-f1-text-muted">
+                    {stage.icons}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </section>
+
+          {/* Korean Automotive History Strip */}
+          <Card variant="default" className="p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-base font-black tracking-wide text-f1-text uppercase sm:text-lg">
+                {isKo
+                  ? "🇰🇷 대한민국 자동차 변천사 (1955 시발 → 2026 글로벌 Top 3 & 800V EV)"
+                  : "🇰🇷 South Korean Automotive History (1955 Sibal → 2026 Global Top 3)"}
+              </h2>
+              <span className="font-mono text-xs font-bold text-f1-red">
+                1955 – 2026
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {KOREAN_AUTO_MILESTONES.map((kr) => (
+                <div
+                  key={kr.year}
+                  className="rounded-lg border border-f1-border bg-f1-bg-alt p-3.5"
+                >
+                  <div className="font-mono text-xs font-black text-f1-red">
+                    {kr.year}
+                  </div>
+                  <div className="mt-1 font-display text-sm font-black text-f1-text">
+                    {isKo ? kr.modelKo : kr.modelEn}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-f1-text-secondary">
+                    {isKo ? kr.significanceKo : kr.significanceEn}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          {/* Searchable 30 World & Korean Auto Landmarks (1769–2026+) */}
+          <Card variant="default" className="overflow-hidden p-0">
+            <div className="space-y-3 border-b border-f1-border bg-f1-bg-alt p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-display text-base font-black tracking-wide text-f1-text uppercase sm:text-lg">
+                    {isKo
+                      ? `세계 · 한국 자동차 핵심 발명 연표 (1769–2026 · ${AUTO_CHRONOLOGY_MILESTONES.length}선)`
+                      : `Complete Automobile Invention Timeline (1769–2026 · ${AUTO_CHRONOLOGY_MILESTONES.length} Landmarks)`}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-f1-text-secondary">
+                    {isKo
+                      ? "동력원·안전·차체·한국차·미래 기술 분야별 모든 결정적 발명을 연도순으로 검색할 수 있습니다."
+                      : "Search every major breakthrough in powertrains, safety, chassis engineering, Korea, and future mobility."}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAutoLandmarkOnly((prev) => !prev)}
+                    className={cn(
+                      "cursor-pointer rounded-md border px-2.5 py-1.5 font-display text-xs font-black transition-colors",
+                      autoLandmarkOnly
+                        ? "border-f1-red bg-f1-red text-white"
+                        : "border-f1-red/40 bg-f1-red/10 text-f1-red hover:bg-f1-red/20"
+                    )}
+                  >
+                    {isKo ? "★ 핵심 발명만" : "★ Core Only"}
+                  </button>
+                  <input
+                    type="search"
+                    value={autoChronoQuery}
+                    onChange={(e) => setAutoChronoQuery(e.target.value)}
+                    placeholder={
+                      isKo ? "벤츠, 안전벨트, ABS, 포니, EV 검색..." : "Search Benz, ABS, Prius, EV..."
+                    }
+                    className="w-full rounded-md border border-f1-border bg-f1-surface px-3 py-1.5 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:w-56"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  ["all", "powertrain", "safety", "chassis", "korea", "future"] as const
+                ).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setAutoChronoCat(cat)}
+                    className={cn(
+                      "cursor-pointer rounded px-2.5 py-1 font-display text-[11px] font-bold transition-colors",
+                      autoChronoCat === cat
+                        ? "bg-f1-red text-white"
+                        : "bg-f1-surface text-f1-text-secondary hover:text-f1-text"
+                    )}
+                  >
+                    {cat === "all"
+                      ? isKo
+                        ? "전체"
+                        : "All"
+                      : isKo
+                        ? AUTO_CAT_LABELS[cat].ko
+                        : AUTO_CAT_LABELS[cat].en}
+                  </button>
+                ))}
+                <span className="ml-auto font-mono text-[11px] text-f1-text-muted">
+                  {filteredAutoChrono.length} {isKo ? "건" : "items"}
+                </span>
+              </div>
+            </div>
+
+            {filteredAutoChrono.length === 0 ? (
+              <div className="p-8 text-center text-xs text-f1-text-muted">
+                {isKo
+                  ? "검색 조건에 일치하는 자동차 발명 기록이 없습니다."
+                  : "No automobile invention landmarks match your filter."}
+              </div>
+            ) : (
+              <div className="divide-y divide-f1-border">
+                {filteredAutoChrono.map((item) => {
+                  const catBadge = AUTO_CAT_LABELS[item.category];
+                  return (
+                    <div
+                      key={item.id}
+                      className={cn(
+                        "grid grid-cols-1 gap-1.5 px-5 py-3 sm:grid-cols-[88px_1fr] sm:items-start sm:gap-4",
+                        item.isLandmark
+                          ? "border-l-4 border-l-f1-red bg-f1-red/[0.04]"
+                          : "hover:bg-f1-bg-alt/50"
+                      )}
+                    >
+                      <div className="font-mono text-sm font-black text-f1-red tabular-nums">
+                        {item.year}
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3
+                            className={cn(
+                              "font-display text-xs text-f1-text sm:text-sm",
+                              item.isLandmark ? "font-black" : "font-bold"
+                            )}
+                          >
+                            {isKo ? item.titleKo : item.titleEn}
+                          </h3>
+                          <span
+                            className={cn(
+                              "rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold",
+                              catBadge.cls
+                            )}
+                          >
+                            {isKo ? catBadge.ko : catBadge.en}
+                          </span>
+                          {item.isLandmark ? (
+                            <span className="rounded bg-f1-red px-1.5 py-0.5 font-mono text-[9px] font-black text-white">
+                              ★ {isKo ? "핵심" : "KEY"}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-0.5 text-xs leading-relaxed text-f1-text-secondary">
+                          {isKo ? item.detailKo : item.detailEn}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
           {/* F1-to-Road Technology Transfer */}
           <section className="space-y-4">
             <div className="flex items-center gap-2">
               <span className="inline-block h-5 w-1.5 bg-f1-red" />
               <h2 className="font-display text-lg font-black tracking-wide text-f1-text uppercase">
                 {isKo
-                  ? "F1에서 일반 양산차로 전해진 8대 핵심 기술"
-                  : "8 Core F1 Innovations That Reached Everyday Road Cars"}
+                  ? `F1에서 일반 양산차로 전해진 ${ALL_F1_TO_ROAD_TECH.length}대 핵심 기술`
+                  : `${ALL_F1_TO_ROAD_TECH.length} Core F1 Innovations That Reached Everyday Road Cars`}
               </h2>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {F1_TO_ROAD_TECH.map((tech) => (
+              {ALL_F1_TO_ROAD_TECH.map((tech) => (
                 <Card key={tech.id} variant="default" className="p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-display text-sm font-black text-f1-text">

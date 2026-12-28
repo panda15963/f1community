@@ -23,36 +23,63 @@ export const F1_FLAG_RULES: F1FlagRule[] = [
     nameEn: "Yellow / Double Yellow",
     nameKo: "옐로우 / 더블 옐로우 (황색기)",
     pattern: "yellow",
+    isCritical: true,
     meaningEn: "Hazard on or beside the track (car stopped, debris, marshals).",
     meaningKo: "트랙 위 또는 주변에 위험 요소(정차 차량·파편·마샬) 발생.",
     driverActionEn:
-      "Single: reduce speed, no overtaking. Double: slow significantly and be prepared to stop.",
+      "Single: reduce speed, NO overtaking. Double: slow significantly & be ready to stop (Quali lap auto-deleted).",
     driverActionKo:
-      "싱글: 감속·추월 금지. 더블: 대폭 감속 및 즉시 정지 대비(예선 랩타임 자동 취소).",
+      "싱글: 감속·추월 절대 금지. 더블: 대폭 감속 및 즉시 정지 대비(예선 랩타임 자동 삭제 · 위반 시 +5그리드/스톱앤고).",
   },
   {
     id: "flag-red",
     nameEn: "Red Flag",
     nameKo: "레드 플래그 (적색기)",
     pattern: "red",
+    isCritical: true,
     meaningEn: "Session or race suspended due to severe crash or extreme weather.",
     meaningKo: "대형 사고·방벽 파손·악천후 등으로 세션 또는 레이스 즉시 중단.",
     driverActionEn:
-      "Return slowly to pit lane. Teams may repair cars and fit fresh tyres for free before restart.",
+      "Return slowly to pit lane immediately. Teams may repair cars and fit FRESH TYRES FOR FREE before restart.",
     driverActionKo:
       "즉시 감속해 피트레인 복귀. 중단 중 파손 수리 및 타이어 무상 교체 허용.",
+  },
+  {
+    id: "flag-yellow-red",
+    nameEn: "Yellow & Red Striped Flag",
+    nameKo: "황적 줄무늬기 (미끄러운 노면)",
+    pattern: "yellowRed",
+    meaningEn: "Deterioration of adhesion ahead (oil spill, coolant, standing water, or gravel).",
+    meaningKo: "전방 노면에 오일·냉각수·빗물 고임·자갈 등으로 급격한 접지력 저하 발생.",
+    driverActionEn:
+      "Exercise extreme caution on the affected line; no overtaking ban, purely an urgent surface grip warning.",
+    driverActionKo:
+      "추월 금지는 아니나 스핀 위험 구간이므로 주행 라인 및 브레이킹 각별 주의.",
+  },
+  {
+    id: "flag-white",
+    nameEn: "White Flag",
+    nameKo: "화이트 플래그 (백색기)",
+    pattern: "white",
+    meaningEn: "A much slower vehicle is on the track ahead (limping F1 car, medical/recovery vehicle).",
+    meaningKo: "전방 트랙에 현저히 느린 차량(고장 차량·구급차·작업 차량)이 주행 중.",
+    driverActionEn:
+      "Stay alert for massive closing-speed differences and pass safely.",
+    driverActionKo:
+      "극심한 속도 차이에 대비해 추돌하지 않도록 주의하며 안전하게 추월.",
   },
   {
     id: "flag-blue",
     nameEn: "Blue Flag",
     nameKo: "블루 플래그 (청색기)",
     pattern: "blue",
+    isCritical: true,
     meaningEn: "A faster car is about to lap you (or on a hot lap in practice).",
     meaningKo: "선두권 빠른 차량이 1바퀴 추월(랩다운) 직전임을 알림.",
     driverActionEn:
-      "Must yield within 3 marshal posts; ignoring triggers a 5-second penalty.",
+      "MUST yield within 3 marshal posts; ignoring triggers a 5-second penalty.",
     driverActionKo:
-      "3개 마샬 포스트 이내에 진로를 양보해야 하며, 불응 시 5초 페널티 부과.",
+      "3개 마샬 포스트 이내에 진로를 반드시 양보해야 하며, 불응 시 5초 페널티 부과.",
   },
   {
     id: "flag-black-white",
@@ -83,12 +110,13 @@ export const F1_FLAG_RULES: F1FlagRule[] = [
     nameEn: "Black Flag",
     nameKo: "블랙 플래그 (흑색기)",
     pattern: "black",
+    isCritical: true,
     meaningEn: "Immediate disqualification from the session or Grand Prix.",
     meaningKo: "해당 세션 또는 그랑프리 즉시 실격(DSQ).",
     driverActionEn:
-      "Driver must return to the garage immediately and retire from the event.",
+      "Driver MUST return to the garage immediately and retire from the event.",
     driverActionKo:
-      "드라이버는 즉시 피트 개러지로 복귀해 레이스를 종료해야 함.",
+      "드라이버는 즉시 피트 개러지로 복귀해 레이스를 종료해야 함 (모든 기록 박탈).",
   },
   {
     id: "flag-checkered",

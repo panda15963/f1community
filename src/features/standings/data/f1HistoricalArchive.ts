@@ -125,7 +125,7 @@ export const F1_DECADES: DecadeDefinition[] = [
 
 export const F1_HISTORICAL_SEASONS: HistoricalSeasonSummary[] = [
   // 2020s
-  { season: 2026, decade: "2020s", wdcDriver: "Lando Norris", wdcNationality: "GBR", wdcTeam: "McLaren", wdcTeamColor: COLOR.mclaren, wdcPoints: 398, wdcWins: 3, wccTeam: "McLaren", wccTeamColor: COLOR.mclaren, wccPoints: 722 },
+  { season: 2026, decade: "2020s", wdcDriver: "Lando Norris", wdcNationality: "GBR", wdcTeam: "McLaren", wdcTeamColor: COLOR.mclaren, wdcPoints: 398, wdcWins: 7, wccTeam: "McLaren", wccTeamColor: COLOR.mclaren, wccPoints: 722 },
   { season: 2025, decade: "2020s", wdcDriver: "Lando Norris", wdcNationality: "GBR", wdcTeam: "McLaren", wdcTeamColor: COLOR.mclaren, wdcPoints: 423, wdcWins: 7, wccTeam: "McLaren-Mercedes", wccTeamColor: COLOR.mclaren, wccPoints: 833 },
   { season: 2024, decade: "2020s", wdcDriver: "Max Verstappen", wdcNationality: "NED", wdcTeam: "Red Bull Racing", wdcTeamColor: COLOR.redBull, wdcPoints: 429, wdcWins: 9, wccTeam: "McLaren-Mercedes", wccTeamColor: COLOR.mclaren, wccPoints: 666 },
   { season: 2023, decade: "2020s", wdcDriver: "Max Verstappen", wdcNationality: "NED", wdcTeam: "Red Bull Racing", wdcTeamColor: COLOR.redBull, wdcPoints: 575, wdcWins: 19, wccTeam: "Red Bull Racing-Honda RBPT", wccTeamColor: COLOR.redBull, wccPoints: 860 },

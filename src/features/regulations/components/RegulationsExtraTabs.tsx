@@ -62,8 +62,35 @@ function FlagSwatch({ pattern }: { pattern: F1FlagRule["pattern"] }) {
     );
   }
 
+  if (pattern === "yellowRed") {
+    return (
+      <div
+        aria-hidden="true"
+        className="grid h-8 w-12 shrink-0 grid-cols-5 overflow-hidden rounded border border-amber-600 shadow-xs"
+      >
+        <span className="bg-amber-400" />
+        <span className="bg-f1-red" />
+        <span className="bg-amber-400" />
+        <span className="bg-f1-red" />
+        <span className="bg-amber-400" />
+      </div>
+    );
+  }
+
+  if (pattern === "white") {
+    return (
+      <div
+        aria-hidden="true"
+        className="h-8 w-12 shrink-0 rounded border border-zinc-400 bg-white shadow-xs"
+      />
+    );
+  }
+
   const solidColors: Record<
-    Exclude<F1FlagRule["pattern"], "checkered" | "blackOrange" | "blackWhite">,
+    Exclude<
+      F1FlagRule["pattern"],
+      "checkered" | "blackOrange" | "blackWhite" | "yellowRed" | "white"
+    >,
     string
   > = {
     green: "bg-emerald-500 border-emerald-600",
@@ -112,26 +139,50 @@ export function FlagsPenaltiesSection() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
           {F1_FLAG_RULES.map((flag) => (
             <Card
               key={flag.id}
               variant="default"
-              className="flex flex-col justify-between p-4"
+              className={cn(
+                "flex flex-col justify-between p-4",
+                flag.isCritical
+                  ? "border-2 border-f1-red/45 bg-gradient-to-br from-f1-red/[0.06] via-f1-surface to-f1-surface shadow-sm"
+                  : ""
+              )}
             >
               <div>
-                <div className="flex items-center gap-3">
-                  <FlagSwatch pattern={flag.pattern} />
-                  <h3 className="font-display text-sm font-black leading-snug text-f1-text">
-                    {isKo ? flag.nameKo : flag.nameEn}
-                  </h3>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <FlagSwatch pattern={flag.pattern} />
+                    <h3
+                      className={cn(
+                        "font-display text-sm leading-snug text-f1-text",
+                        flag.isCritical ? "font-black" : "font-bold"
+                      )}
+                    >
+                      {isKo ? flag.nameKo : flag.nameEn}
+                    </h3>
+                  </div>
+                  {flag.isCritical ? (
+                    <span className="shrink-0 rounded bg-f1-red px-1.5 py-0.5 font-mono text-[9px] font-black text-white uppercase">
+                      ★ {isKo ? "핵심" : "KEY"}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-f1-text-secondary">
                   {isKo ? flag.meaningKo : flag.meaningEn}
                 </p>
               </div>
-              <div className="mt-3 rounded-md border border-f1-border bg-f1-bg-alt px-3 py-2 text-[11px] leading-relaxed text-f1-text">
-                <span className="font-mono text-[10px] font-bold tracking-wider text-f1-red uppercase">
+              <div
+                className={cn(
+                  "mt-3 rounded-md border px-3 py-2 text-[11px] leading-relaxed text-f1-text",
+                  flag.isCritical
+                    ? "border-f1-red/35 bg-f1-red/10 font-bold"
+                    : "border-f1-border bg-f1-bg-alt"
+                )}
+              >
+                <span className="font-mono text-[10px] font-black tracking-wider text-f1-red uppercase">
                   {isKo ? "드라이버 의무: " : "ACTION: "}
                 </span>
                 {isKo ? flag.driverActionKo : flag.driverActionEn}
@@ -199,42 +250,62 @@ export function FlagsPenaltiesSection() {
               </tr>
             </thead>
             <tbody className="divide-y divide-f1-border text-sm">
-              {F1_PENALTY_RULES.map((pen) => (
-                <tr
-                  key={pen.id}
-                  className="transition-colors hover:bg-f1-bg-alt/60"
-                >
-                  <td className="px-4 py-3.5 font-display text-xs font-black text-f1-text">
-                    {isKo ? pen.nameKo : pen.nameEn}
-                  </td>
-                  <td className="px-4 py-3.5 text-center">
-                    <span
+              {F1_PENALTY_RULES.map((pen) => {
+                const isSevere = pen.severity === "severe";
+                return (
+                  <tr
+                    key={pen.id}
+                    className={cn(
+                      "transition-colors hover:bg-f1-bg-alt/60",
+                      isSevere ? "bg-f1-red/[0.05]" : ""
+                    )}
+                  >
+                    <td className="px-4 py-3.5 font-display text-xs font-black text-f1-text">
+                      <div className="flex items-center gap-1.5">
+                        {isSevere ? (
+                          <span className="text-f1-red" aria-hidden="true">
+                            ★
+                          </span>
+                        ) : null}
+                        <span>{isKo ? pen.nameKo : pen.nameEn}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-center">
+                      <span
+                        className={cn(
+                          "inline-block rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase",
+                          PENALTY_SEVERITY_STYLES[pen.severity]
+                        )}
+                      >
+                        {pen.severity === "minor"
+                          ? isKo
+                            ? "경징계"
+                            : "MINOR"
+                          : pen.severity === "major"
+                            ? isKo
+                              ? "중징계"
+                              : "MAJOR"
+                            : isKo
+                              ? "★ 최고수위"
+                              : "★ SEVERE"}
+                      </span>
+                    </td>
+                    <td
                       className={cn(
-                        "inline-block rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase",
-                        PENALTY_SEVERITY_STYLES[pen.severity]
+                        "px-4 py-3.5 text-xs",
+                        isSevere
+                          ? "font-bold text-f1-text"
+                          : "text-f1-text-secondary"
                       )}
                     >
-                      {pen.severity === "minor"
-                        ? isKo
-                          ? "경징계"
-                          : "MINOR"
-                        : pen.severity === "major"
-                          ? isKo
-                            ? "중징계"
-                            : "MAJOR"
-                          : isKo
-                            ? "최고수위"
-                            : "SEVERE"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 text-xs text-f1-text-secondary">
-                    {isKo ? pen.executionKo : pen.executionEn}
-                  </td>
-                  <td className="px-4 py-3.5 text-xs text-f1-text-secondary">
-                    {isKo ? pen.commonTriggersKo : pen.commonTriggersEn}
-                  </td>
-                </tr>
-              ))}
+                      {isKo ? pen.executionKo : pen.executionEn}
+                    </td>
+                    <td className="px-4 py-3.5 text-xs text-f1-text-secondary">
+                      {isKo ? pen.commonTriggersKo : pen.commonTriggersEn}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

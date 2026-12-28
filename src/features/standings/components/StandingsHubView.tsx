@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card } from "@/components/common/Card";
+import {
+  ALL_TIME_CONSTRUCTOR_TITLES,
+  ALL_TIME_CONSTRUCTOR_WINS,
+  ALL_TIME_DRIVER_RECORDS,
+  F1_MILESTONE_RECORDS,
+  type DriverRecordCategory,
+} from "@/features/standings/data/f1AllTimeRecords";
 import {
   F1_DECADES,
   F1_HISTORICAL_SEASONS,
@@ -24,7 +31,22 @@ interface StandingsHubViewProps {
   initialBundle: SeasonStandingsBundle;
 }
 
-type StandingsTab = "archive" | "drivers" | "constructors" | "races";
+type StandingsTab = "archive" | "records" | "drivers" | "constructors" | "races";
+
+const DRIVER_RECORD_TABS: Array<{
+  id: DriverRecordCategory;
+  labelKo: string;
+  labelEn: string;
+  unitKo: string;
+  unitEn: string;
+}> = [
+  { id: "titles", labelKo: "월드 챔피언십 (WDC)", labelEn: "World Titles", unitKo: "회", unitEn: "titles" },
+  { id: "wins", labelKo: "최다 우승", labelEn: "Most Wins", unitKo: "승", unitEn: "wins" },
+  { id: "poles", labelKo: "폴 포지션", labelEn: "Pole Positions", unitKo: "폴", unitEn: "poles" },
+  { id: "podiums", labelKo: "포디움", labelEn: "Podiums", unitKo: "회", unitEn: "podiums" },
+  { id: "fastestLaps", labelKo: "패스티스트 랩", labelEn: "Fastest Laps", unitKo: "회", unitEn: "FL" },
+  { id: "starts", labelKo: "GP 최다 출전", labelEn: "GP Starts", unitKo: "전", unitEn: "starts" },
+];
 
 const PODIUM_BADGE_STYLES: Record<number, string> = {
   1: "bg-amber-400/20 text-amber-600 border-amber-400/50 dark:text-amber-300",
@@ -44,6 +66,9 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
   );
   const [showAllDecades, setShowAllDecades] = useState(false);
   const [activeTab, setActiveTab] = useState<StandingsTab>("archive");
+  const [archiveQuery, setArchiveQuery] = useState("");
+  const [driverRecordCategory, setDriverRecordCategory] =
+    useState<DriverRecordCategory>("wins");
   const [cache, setCache] = useState<Record<number, SeasonStandingsBundle>>({
     [initialBundle.season]: initialBundle,
   });
@@ -90,14 +115,48 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
   function handleSelectDecade(decade: DecadeDefinition) {
     setSelectedDecade(decade.id);
     setShowAllDecades(false);
+    if (activeTab === "records") {
+      setActiveTab("archive");
+      return;
+    }
     if (activeTab !== "archive") {
       void loadSeason(decade.endYear);
     }
   }
 
-  const visibleDecades: DecadeDefinition[] = showAllDecades
-    ? F1_DECADES
-    : [activeDecadeObj];
+  const visibleDecades: DecadeDefinition[] =
+    showAllDecades || archiveQuery.trim().length > 0
+      ? F1_DECADES
+      : [activeDecadeObj];
+
+  const normalizedArchiveQuery = archiveQuery.trim().toLowerCase();
+  const matchingArchiveCount = useMemo(() => {
+    if (!normalizedArchiveQuery) return F1_HISTORICAL_SEASONS.length;
+    return F1_HISTORICAL_SEASONS.filter(
+      (item) =>
+        String(item.season).includes(normalizedArchiveQuery) ||
+        item.wdcDriver.toLowerCase().includes(normalizedArchiveQuery) ||
+        item.wdcTeam.toLowerCase().includes(normalizedArchiveQuery) ||
+        (item.wccTeam?.toLowerCase().includes(normalizedArchiveQuery) ?? false)
+    ).length;
+  }, [normalizedArchiveQuery]);
+
+  const activeDriverLeaderboard = ALL_TIME_DRIVER_RECORDS[driverRecordCategory];
+  const activeDriverMeta =
+    DRIVER_RECORD_TABS.find((tab) => tab.id === driverRecordCategory) ??
+    DRIVER_RECORD_TABS[0];
+  const maxDriverRecordVal = Math.max(
+    ...activeDriverLeaderboard.map((r) => r.value),
+    1
+  );
+  const maxConstructorTitles = Math.max(
+    ...ALL_TIME_CONSTRUCTOR_TITLES.map((r) => r.value),
+    1
+  );
+  const maxConstructorWins = Math.max(
+    ...ALL_TIME_CONSTRUCTOR_WINS.map((r) => r.value),
+    1
+  );
 
   const sourceBadgeLabel =
     bundle.source === "jolpica"
@@ -119,7 +178,7 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
               1950–2026 · {F1_HISTORICAL_SEASONS.length}{" "}
               {isKo ? "시즌" : "SEASONS"}
             </span>
-            {activeTab !== "archive" ? (
+            {activeTab !== "archive" && activeTab !== "records" ? (
               <span className="rounded-full border border-f1-border bg-f1-bg-alt px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-f1-text-muted uppercase">
                 {sourceBadgeLabel}
               </span>
@@ -128,7 +187,11 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
           <h1 className="mt-1 font-display text-3xl font-black tracking-tight text-f1-text sm:text-4xl">
             {activeTab === "archive"
               ? t.standings.archivePageTitle
-              : `${bundle.season} ${t.standings.title}`}
+              : activeTab === "records"
+                ? isKo
+                  ? "F1 역대 통산 기록 · 명예의 전당"
+                  : "F1 All-Time Records & Hall of Fame"
+                : `${bundle.season} ${t.standings.title}`}
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-f1-text-secondary">
             {t.standings.description}
@@ -148,7 +211,8 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
             value={selectedSeason}
             onChange={(e) =>
               void loadSeason(Number(e.target.value), {
-                openDriversTab: activeTab === "archive",
+                openDriversTab:
+                  activeTab === "archive" || activeTab === "records",
               })
             }
             disabled={isLoading}
@@ -310,6 +374,11 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
                   : activeDecadeObj.years.length,
               },
               {
+                key: "records" as const,
+                label: isKo ? "역대 통산 기록" : "All-Time Records",
+                count: F1_MILESTONE_RECORDS.length,
+              },
+              {
                 key: "drivers" as const,
                 label: `${selectedSeason} ${t.standings.tabDrivers}`,
                 count: bundle.drivers.length,
@@ -374,8 +443,49 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
       {/* TAB 1: 10-YEAR DECADE ARCHIVE (1950–2026) */}
       {activeTab === "archive" ? (
         <div className="space-y-6">
+          {/* Quick Champion / Team Search across all 77 seasons */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <input
+              type="search"
+              value={archiveQuery}
+              onChange={(e) => setArchiveQuery(e.target.value)}
+              placeholder={
+                isKo
+                  ? "역대 챔피언 · 팀 · 연도 검색 (예: Senna, Ferrari, Verstappen, 1988)..."
+                  : "Search champion, team, or year (e.g. Senna, Ferrari, 1988)..."
+              }
+              className="w-full rounded-md border border-f1-border bg-f1-surface px-3.5 py-2 text-xs text-f1-text placeholder:text-f1-text-muted focus:border-f1-red focus:outline-none sm:max-w-md"
+            />
+            {normalizedArchiveQuery ? (
+              <div className="flex items-center gap-2 font-mono text-xs text-f1-text-muted">
+                <span>
+                  {isKo
+                    ? `전체 77시즌 중 ${matchingArchiveCount}건 일치`
+                    : `${matchingArchiveCount} matching seasons across 1950–2026`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setArchiveQuery("")}
+                  className="cursor-pointer font-bold text-f1-red hover:underline"
+                >
+                  {isKo ? "초기화" : "Clear"}
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           {visibleDecades.map((decade) => {
-            const rows = getHistoryByDecade(decade.id);
+            const rows = getHistoryByDecade(decade.id).filter((item) => {
+              if (!normalizedArchiveQuery) return true;
+              return (
+                String(item.season).includes(normalizedArchiveQuery) ||
+                item.wdcDriver.toLowerCase().includes(normalizedArchiveQuery) ||
+                item.wdcTeam.toLowerCase().includes(normalizedArchiveQuery) ||
+                (item.wccTeam?.toLowerCase().includes(normalizedArchiveQuery) ??
+                  false)
+              );
+            });
+            if (rows.length === 0) return null;
             const stats = getDecadeTopStats(decade.id);
             return (
               <Card key={decade.id} variant="default" className="overflow-hidden">
@@ -531,8 +641,263 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
         </div>
       ) : null}
 
+      {/* TAB 2: F1 ALL-TIME RECORDS & HALL OF FAME (1950–2026) */}
+      {activeTab === "records" ? (
+        <div className="space-y-6">
+          {/* Driver All-Time Top 10 Leaderboards */}
+          <Card variant="default" className="overflow-hidden">
+            <div className="flex flex-col gap-3 border-b border-f1-border bg-f1-bg-alt p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-block h-4 w-1.5 rounded-full bg-f1-red" />
+                  <h2 className="font-display text-base font-black tracking-wide text-f1-text uppercase sm:text-lg">
+                    {isKo
+                      ? "드라이버 역대 통산 랭킹 Top 10 (1950–2026)"
+                      : "All-Time Driver Leaderboards Top 10 (1950–2026)"}
+                  </h2>
+                </div>
+                <span className="font-mono text-[10px] font-bold text-f1-text-muted uppercase">
+                  {isKo ? "녹색 배지 = 현역 드라이버" : "Green Badge = Active Driver"}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {DRIVER_RECORD_TABS.map((cat) => {
+                  const isSelected = driverRecordCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setDriverRecordCategory(cat.id)}
+                      className={cn(
+                        "cursor-pointer rounded-md border px-3 py-1.5 font-display text-xs font-bold uppercase transition-colors",
+                        isSelected
+                          ? "border-f1-red bg-f1-red text-white shadow-xs"
+                          : "border-f1-border bg-f1-surface text-f1-text-secondary hover:border-f1-red/50 hover:text-f1-text"
+                      )}
+                    >
+                      {isKo ? cat.labelKo : cat.labelEn}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="divide-y divide-f1-border">
+              {activeDriverLeaderboard.map((entry, idx) => {
+                const pct = Math.max(
+                  8,
+                  Math.round((entry.value / maxDriverRecordVal) * 100)
+                );
+                return (
+                  <div
+                    key={`${driverRecordCategory}-${entry.name}-${idx}`}
+                    className="grid grid-cols-1 gap-2 px-4 py-3 transition-colors hover:bg-f1-bg-alt/60 sm:grid-cols-[44px_1fr_180px] sm:items-center sm:gap-4 sm:px-5"
+                  >
+                    <div className="flex items-center justify-between sm:justify-center">
+                      <span
+                        className={cn(
+                          "inline-flex h-7 w-7 items-center justify-center rounded border font-mono text-xs font-black",
+                          PODIUM_BADGE_STYLES[entry.rank] ??
+                            "border-f1-border bg-f1-bg-alt text-f1-text-secondary"
+                        )}
+                      >
+                        {entry.rank}
+                      </span>
+                      <span className="font-mono text-sm font-black text-f1-text sm:hidden">
+                        {entry.valueLabel ?? entry.value}{" "}
+                        <span className="text-[11px] font-semibold text-f1-text-muted">
+                          {isKo ? activeDriverMeta.unitKo : activeDriverMeta.unitEn}
+                        </span>
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="h-7 w-1 shrink-0 rounded-full"
+                        style={{ backgroundColor: entry.accentColor }}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-display text-sm font-black text-f1-text">
+                            {entry.name}
+                          </span>
+                          <span className="font-mono text-[10px] text-f1-text-muted">
+                            {entry.nationality}
+                          </span>
+                          {entry.active ? (
+                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-700 uppercase dark:text-emerald-300">
+                              ACTIVE
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-[11px] text-f1-text-secondary">
+                          {isKo ? entry.eraNoteKo : entry.eraNoteEn}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="hidden flex-col items-end gap-1 sm:flex">
+                      <div className="font-mono text-sm font-black text-f1-text tabular-nums">
+                        {entry.valueLabel ?? entry.value}{" "}
+                        <span className="text-[11px] font-semibold text-f1-text-muted">
+                          {isKo ? activeDriverMeta.unitKo : activeDriverMeta.unitEn}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-36 overflow-hidden rounded-full bg-f1-bg-alt">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: entry.accentColor,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Constructor All-Time Titles & GP Wins */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {(
+              [
+                {
+                  id: "wcc-titles",
+                  titleKo: "컨스트럭터 챔피언십 최다 우승 (WCC)",
+                  titleEn: "All-Time Constructors' Titles (WCC)",
+                  unitKo: "회",
+                  unitEn: "titles",
+                  items: ALL_TIME_CONSTRUCTOR_TITLES,
+                  maxVal: maxConstructorTitles,
+                },
+                {
+                  id: "team-wins",
+                  titleKo: "컨스트럭터 통산 그랑프리 우승",
+                  titleEn: "All-Time Constructor GP Wins",
+                  unitKo: "승",
+                  unitEn: "wins",
+                  items: ALL_TIME_CONSTRUCTOR_WINS,
+                  maxVal: maxConstructorWins,
+                },
+              ] as const
+            ).map((board) => (
+              <Card key={board.id} variant="default" className="overflow-hidden">
+                <div className="border-b border-f1-border bg-f1-bg-alt px-5 py-3.5">
+                  <h3 className="font-display text-sm font-black tracking-wide text-f1-text uppercase sm:text-base">
+                    {isKo ? board.titleKo : board.titleEn}
+                  </h3>
+                </div>
+                <div className="divide-y divide-f1-border">
+                  {board.items.map((team, idx) => {
+                    const pct = Math.max(
+                      10,
+                      Math.round((team.value / board.maxVal) * 100)
+                    );
+                    return (
+                      <div
+                        key={`${board.id}-${team.name}-${idx}`}
+                        className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="w-5 text-center font-mono text-xs font-black text-f1-text-muted">
+                            {team.rank}
+                          </span>
+                          <span
+                            className="h-6 w-1 shrink-0 rounded-full"
+                            style={{ backgroundColor: team.accentColor }}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-display text-sm font-black text-f1-text">
+                                {team.name}
+                              </span>
+                              {team.active ? (
+                                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                              ) : null}
+                            </div>
+                            <div className="truncate text-[11px] text-f1-text-muted">
+                              {isKo ? team.eraNoteKo : team.eraNoteEn}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <span className="font-mono text-xs font-black text-f1-text tabular-nums">
+                            {team.valueLabel ?? team.value} {isKo ? board.unitKo : board.unitEn}
+                          </span>
+                          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-f1-bg-alt">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: team.accentColor,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          {/* 12 Legendary Single-Season, Age & Guinness Records */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="inline-block h-5 w-1.5 bg-f1-red" />
+              <h2 className="font-display text-lg font-black tracking-wide text-f1-text uppercase">
+                {isKo
+                  ? "F1 전설의 대기록 · 최연소/최고령 · 기네스 기록 12선"
+                  : "12 Iconic F1 Milestone, Age & World Records"}
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {F1_MILESTONE_RECORDS.map((rec) => (
+                <Card
+                  key={rec.id}
+                  variant="team"
+                  teamColor={rec.accentColor}
+                  className="flex flex-col justify-between p-4 sm:p-5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="rounded px-2 py-0.5 font-mono text-[10px] font-black text-white uppercase"
+                        style={{ backgroundColor: rec.accentColor }}
+                      >
+                        {isKo ? rec.categoryKo : rec.categoryEn}
+                      </span>
+                      <span className="font-mono text-sm font-black text-f1-red">
+                        {rec.recordValue}
+                      </span>
+                    </div>
+                    <h3 className="mt-2 font-display text-sm font-black text-f1-text sm:text-base">
+                      {isKo ? rec.titleKo : rec.titleEn}
+                    </h3>
+                    <div className="mt-1 font-display text-xs font-bold text-f1-text-secondary">
+                      🏆 {isKo ? rec.holderKo : rec.holderEn}
+                    </div>
+                  </div>
+                  <p className="mt-2.5 border-t border-f1-border pt-2.5 text-[11px] leading-relaxed text-f1-text-muted">
+                    {isKo ? rec.detailKo : rec.detailEn}
+                  </p>
+                </Card>
+              ))}
+            </div>
+          </section>
+        </div>
+      ) : null}
+
       {/* Archive-only fallback notice when viewing an older season without live full-grid feed */}
-      {activeTab !== "archive" && bundle.source === "archive" ? (
+      {activeTab !== "archive" &&
+      activeTab !== "records" &&
+      bundle.source === "archive" ? (
         <div className="rounded-lg border border-f1-border bg-f1-bg-alt px-4 py-3 text-xs text-f1-text-secondary">
           {t.standings.historicalSummaryNote}
         </div>
@@ -682,7 +1047,7 @@ export function StandingsHubView({ initialBundle }: StandingsHubViewProps) {
       ) : null}
 
       {/* Main Telemetry Table (Drivers / Constructors / Race Results) */}
-      {activeTab !== "archive" ? (
+      {activeTab !== "archive" && activeTab !== "records" ? (
         <Card
           variant="default"
           className={cn(

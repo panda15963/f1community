@@ -78,15 +78,60 @@ export interface F1FlagRule {
     | "green"
     | "yellow"
     | "red"
+    | "yellowRed"
+    | "white"
     | "blue"
     | "black"
     | "blackOrange"
     | "blackWhite"
     | "checkered";
+  /** Marks high-impact flags (e.g. Red, Yellow, Blue, Black) for visual emphasis */
+  isCritical?: boolean;
   meaningEn: string;
   meaningKo: string;
   driverActionEn: string;
   driverActionKo: string;
+}
+
+export type RulebookChapterId =
+  | "sporting"
+  | "driving"
+  | "pitTyre"
+  | "scrutineering"
+  | "technical"
+  | "financial";
+
+export type RuleImportance = "critical" | "major" | "standard";
+
+export interface RulebookChapterMeta {
+  id: RulebookChapterId;
+  code: string;
+  color: string;
+  titleEn: string;
+  titleKo: string;
+  subtitleEn: string;
+  subtitleKo: string;
+}
+
+export interface F1RulebookEntry {
+  id: string;
+  chapter: RulebookChapterId;
+  articleRef: string;
+  importance: RuleImportance;
+  /** Optional high-alert tag such as DSQ, RACE BAN, MANDATORY */
+  alertTagEn?: string;
+  alertTagKo?: string;
+  titleEn: string;
+  titleKo: string;
+  /** Single-line golden rule shown in an emphasized callout strip */
+  keyRuleEn: string;
+  keyRuleKo: string;
+  /** Detailed description supporting **bold** markers for key numbers/clauses */
+  detailEn: string;
+  detailKo: string;
+  /** Real-world example or steward consequence */
+  consequenceEn?: string;
+  consequenceKo?: string;
 }
 
 export interface F1PenaltyRule {

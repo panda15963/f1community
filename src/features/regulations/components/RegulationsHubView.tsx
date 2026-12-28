@@ -11,6 +11,10 @@ import {
   SPEC_2026_COMPARISONS,
 } from "@/features/regulations/data/f1RegulationsData";
 import {
+  F1_COMPLETE_RULEBOOK,
+  RULEBOOK_CHAPTERS,
+} from "@/features/regulations/data/f1CompleteRulebook";
+import {
   BANNED_INNOVATIONS,
   F1_FLAG_RULES,
 } from "@/features/regulations/data/f1SportingAndBannedData";
@@ -21,6 +25,7 @@ import type {
 } from "@/features/regulations/types/regulation";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
+import { CompleteRulebookSection } from "./CompleteRulebookSection";
 import {
   BannedTechSection,
   FlagsPenaltiesSection,
@@ -28,6 +33,7 @@ import {
 } from "./RegulationsExtraTabs";
 
 type RegulationsViewTab =
+  | "rulebook"
   | "timeline"
   | "reset2026"
   | "flagsPenalties"
@@ -58,7 +64,7 @@ export function RegulationsHubView() {
   const { locale, t } = useI18n();
   const isKo = locale === "ko";
 
-  const [activeTab, setActiveTab] = useState<RegulationsViewTab>("timeline");
+  const [activeTab, setActiveTab] = useState<RegulationsViewTab>("rulebook");
   const [selectedDecade, setSelectedDecade] = useState<
     RegulationDecade | "all"
   >("all");
@@ -131,14 +137,15 @@ export function RegulationsHubView() {
 
         {/* Summary KPI Chips */}
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span className="rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-1.5 font-black text-f1-red">
+            ★ {F1_COMPLETE_RULEBOOK.length}{" "}
+            {isKo ? `공식 규정 (${RULEBOOK_CHAPTERS.length}대 분야)` : `Rules (${RULEBOOK_CHAPTERS.length} Chapters)`}
+          </span>
           <span className="rounded-md border border-f1-border bg-f1-surface px-3 py-1.5 font-bold text-f1-text">
             {ENGINE_EVOLUTION_SPECS.length} {t.regulations.kpiEngineEras}
           </span>
           <span className="rounded-md border border-f1-border bg-f1-surface px-3 py-1.5 font-bold text-f1-text">
-            {POINTS_EVOLUTION_SPECS.length} {t.regulations.kpiPointsEras}
-          </span>
-          <span className="rounded-md border border-f1-red/40 bg-f1-red/10 px-3 py-1.5 font-bold text-f1-red">
-            2026 {t.regulations.kpiActiveAero}
+            {F1_FLAG_RULES.length} {isKo ? "종 공식 깃발" : "Official Flags"}
           </span>
         </div>
       </div>
@@ -151,6 +158,11 @@ export function RegulationsHubView() {
       >
         {(
           [
+            {
+              key: "rulebook" as const,
+              label: t.regulations.tabRulebook,
+              badge: String(F1_COMPLETE_RULEBOOK.length),
+            },
             {
               key: "timeline" as const,
               label: t.regulations.tabTimeline,
@@ -222,6 +234,9 @@ export function RegulationsHubView() {
           );
         })}
       </div>
+
+      {/* ===================== TAB 0: COMPLETE FIA RULEBOOK ===================== */}
+      {activeTab === "rulebook" ? <CompleteRulebookSection /> : null}
 
       {/* ===================== TAB 1: FULL 1950–2026 TIMELINE ===================== */}
       {activeTab === "timeline" ? (
@@ -350,12 +365,20 @@ export function RegulationsHubView() {
                       const catColor = REGULATION_CATEGORY_COLORS[item.category];
                       const beforeText = isKo ? item.beforeKo : item.beforeEn;
                       const afterText = isKo ? item.afterKo : item.afterEn;
+                      const isKeyMilestone =
+                        item.impact === "revolutionary" ||
+                        item.impact === "safety";
                       return (
                         <Card
                           key={item.id}
                           variant="team"
                           teamColor={catColor}
-                          className="flex flex-col justify-between p-4 sm:p-5"
+                          className={cn(
+                            "flex flex-col justify-between p-4 sm:p-5",
+                            isKeyMilestone
+                              ? "border-2 border-f1-red/30 bg-gradient-to-br from-f1-red/[0.04] via-f1-surface to-f1-surface shadow-sm"
+                              : ""
+                          )}
                         >
                           <div>
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -372,15 +395,23 @@ export function RegulationsHubView() {
                               </div>
                               <span
                                 className={cn(
-                                  "rounded border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase",
+                                  "rounded border px-2 py-0.5 font-mono text-[10px] font-black tracking-wider uppercase",
                                   IMPACT_STYLES[item.impact]
                                 )}
                               >
+                                {isKeyMilestone ? "★ " : ""}
                                 {t.regulations.impacts[item.impact]}
                               </span>
                             </div>
 
-                            <h3 className="mt-3 font-display text-base font-black leading-snug text-f1-text sm:text-lg">
+                            <h3
+                              className={cn(
+                                "mt-3 font-display leading-snug text-f1-text",
+                                isKeyMilestone
+                                  ? "text-base font-black sm:text-lg"
+                                  : "text-base font-bold"
+                              )}
+                            >
                               {isKo ? item.titleKo : item.titleEn}
                             </h3>
                             <p className="mt-2 text-xs leading-relaxed text-f1-text-secondary sm:text-sm">

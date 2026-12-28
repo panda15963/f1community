@@ -301,65 +301,6 @@ export const F1_HISTORY_ERAS: F1HistoryEra[] = [
   },
 ];
 
-export const F1_FATALITY_DECADES: F1FatalityDecadeStat[] = [
-  {
-    decade: "1950s",
-    gpWeekends: 4,
-    indyAndOther: 12,
-    safetyShiftKo: "안전벨트·롤바 부재, 천·가죽 헬멧 시대 (인디 500 8명 포함)",
-    safetyShiftEn: "No seatbelts or rollbars; cotton/leather helmets (incl. 8 Indy 500)",
-  },
-  {
-    decade: "1960s",
-    gpWeekends: 8,
-    indyAndOther: 6,
-    safetyShiftKo: "모노코크 보급, 방염 슈트·풀페이스 헬멧·6점식 벨트 도입 시작",
-    safetyShiftEn: "Monocoques arrive; fireproof suits, full-face helmets & 6-point belts begin",
-  },
-  {
-    decade: "1970s",
-    gpWeekends: 9,
-    indyAndOther: 3,
-    safetyShiftKo: "안전 연료탱크, 가드레일·런오프 확충, FIA 전임 의료팀 창설",
-    safetyShiftEn: "Safety fuel cells, Armco barriers, run-offs & FIA Medical Car established",
-  },
-  {
-    decade: "1980s",
-    gpWeekends: 2,
-    indyAndOther: 2,
-    safetyShiftKo: "카본 파이버 서바이벌 셀 & FIA 의무 충돌 테스트 도입",
-    safetyShiftEn: "Carbon-fibre survival cells & mandatory FIA frontal crash tests",
-  },
-  {
-    decade: "1990s",
-    gpWeekends: 2,
-    indyAndOther: 0,
-    safetyShiftKo: "1994 이몰라 이후 피트 속도 제한·측면 보호벽·서킷 대개조",
-    safetyShiftEn: "Post-Imola 1994 overhaul: pit limits, higher cockpit sides, track reprofiling",
-  },
-  {
-    decade: "2000s",
-    gpWeekends: 0,
-    indyAndOther: 0,
-    safetyShiftKo: "드라이버 사망 0명 — HANS(2003), 휠 테더, 75G 생존 증명",
-    safetyShiftEn: "Zero driver fatalities — HANS (2003), wheel tethers & 75G crash survival",
-  },
-  {
-    decade: "2010s",
-    gpWeekends: 1,
-    indyAndOther: 1,
-    safetyShiftKo: "2014 스즈카 이후 VSC 도입 & 2018 티타늄 헤일로(Halo) 의무화",
-    safetyShiftEn: "Post-Suzuka 2014 VSC & 2018 mandatory titanium Halo cockpit protection",
-  },
-  {
-    decade: "2020s",
-    gpWeekends: 0,
-    indyAndOther: 0,
-    safetyShiftKo: "드라이버 사망 0명 — 67G 화염 탈출·헤일로 다중 구조·롤 후프 강화",
-    safetyShiftEn: "Zero driver fatalities — 67G fireball escape, multiple Halo saves & stronger roll hoops",
-  },
-];
-
 export const F1_MAJOR_INCIDENTS: F1MajorIncident[] = [
   {
     id: "1955-lemans",
@@ -896,6 +837,7 @@ export const F1_MEMORIAL_ROLL: readonly MemorialEntryTuple[] = [
   [1960, "1960-05-13", "Harry Schell", "Cooper", "Silverstone", "non_champ"],
   [1960, "1960-06-19", "Chris Bristow", "Cooper", "Spa-Francorchamps", "gp"],
   [1960, "1960-06-19", "Alan Stacey", "Lotus", "Spa-Francorchamps", "gp"],
+  [1961, "1961-06-01", "Shane Summers", "Cooper", "Brands Hatch", "non_champ"],
   [1961, "1961-06-15", "Giulio Cabianca", "Cooper", "Modena Autodrome", "test"],
   [1961, "1961-09-10", "Wolfgang von Trips", "Ferrari", "Monza", "gp"],
   [1962, "1962-11-01", "Ricardo Rodríguez", "Lotus", "Magdalena Mixhuca (Mexico)", "non_champ"],
@@ -928,6 +870,91 @@ export const F1_MEMORIAL_ROLL: readonly MemorialEntryTuple[] = [
   [2013, "2013-10-11", "María de Villota", "Marussia (2012 test sequelae)", "Duxford Airfield", "test"],
   [2015, "2014-10-05", "Jules Bianchi", "Marussia (died 2015-07-17)", "Suzuka", "gp"],
 ];
+
+const FATALITY_DECADE_META: ReadonlyArray<{
+  decade: string;
+  startYear: number;
+  endYear: number;
+  safetyShiftKo: string;
+  safetyShiftEn: string;
+}> = [
+  {
+    decade: "1950s",
+    startYear: 1950,
+    endYear: 1959,
+    safetyShiftKo: "안전벨트·롤바 부재, 천·가죽 헬멧 시대 (인디 500 8명 포함)",
+    safetyShiftEn: "No seatbelts or rollbars; cotton/leather helmets (incl. 8 Indy 500)",
+  },
+  {
+    decade: "1960s",
+    startYear: 1960,
+    endYear: 1969,
+    safetyShiftKo: "모노코크 보급, 방염 슈트·풀페이스 헬멧·6점식 벨트 도입 시작",
+    safetyShiftEn: "Monocoques arrive; fireproof suits, full-face helmets & 6-point belts begin",
+  },
+  {
+    decade: "1970s",
+    startYear: 1970,
+    endYear: 1979,
+    safetyShiftKo: "안전 연료탱크, 가드레일·런오프 확충, FIA 전임 의료팀 창설",
+    safetyShiftEn: "Safety fuel cells, Armco barriers, run-offs & FIA Medical Car established",
+  },
+  {
+    decade: "1980s",
+    startYear: 1980,
+    endYear: 1989,
+    safetyShiftKo: "카본 파이버 서바이벌 셀 & FIA 의무 충돌 테스트 도입",
+    safetyShiftEn: "Carbon-fibre survival cells & mandatory FIA frontal crash tests",
+  },
+  {
+    decade: "1990s",
+    startYear: 1990,
+    endYear: 1999,
+    safetyShiftKo: "1994 이몰라 이후 피트 속도 제한·측면 보호벽·서킷 대개조",
+    safetyShiftEn: "Post-Imola 1994 overhaul: pit limits, higher cockpit sides, track reprofiling",
+  },
+  {
+    decade: "2000s",
+    startYear: 2000,
+    endYear: 2009,
+    safetyShiftKo: "드라이버 사망 0명 — HANS(2003), 휠 테더, 75G 생존 증명",
+    safetyShiftEn: "Zero driver fatalities — HANS (2003), wheel tethers & 75G crash survival",
+  },
+  {
+    decade: "2010s",
+    startYear: 2010,
+    endYear: 2019,
+    safetyShiftKo: "2014 스즈카 이후 VSC 도입 & 2018 티타늄 헤일로(Halo) 의무화",
+    safetyShiftEn: "Post-Suzuka 2014 VSC & 2018 mandatory titanium Halo cockpit protection",
+  },
+  {
+    decade: "2020s",
+    startYear: 2020,
+    endYear: 2029,
+    safetyShiftKo: "드라이버 사망 0명 — 67G 화염 탈출·헤일로 다중 구조·롤 후프 강화",
+    safetyShiftEn: "Zero driver fatalities — 67G fireball escape, multiple Halo saves & stronger roll hoops",
+  },
+];
+
+/** Derived directly from F1_MEMORIAL_ROLL so decade totals always stay in exact sync */
+export const F1_FATALITY_DECADES: F1FatalityDecadeStat[] =
+  FATALITY_DECADE_META.map((meta) => {
+    let gpWeekends = 0;
+    let indyAndOther = 0;
+    for (const [year, , , , , eventType] of F1_MEMORIAL_ROLL) {
+      if (year >= meta.startYear && year <= meta.endYear) {
+        if (eventType === "gp") gpWeekends += 1;
+        else indyAndOther += 1;
+      }
+    }
+    return {
+      decade: meta.decade,
+      gpWeekends,
+      indyAndOther,
+      safetyShiftKo: meta.safetyShiftKo,
+      safetyShiftEn: meta.safetyShiftEn,
+    };
+  });
 
 export const AUTO_HISTORY_ERAS: AutoHistoryEra[] = [
   {

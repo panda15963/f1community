@@ -612,8 +612,7 @@ export interface Messages {
     description: string;
     milestoneCountSuffix: string;
     kpiEngineEras: string;
-    kpiPointsEras: string;
-    kpiActiveAero: string;
+    tabRulebook: string;
     tabTimeline: string;
     tab2026Reset: string;
     tabFlagsPenalties: string;
@@ -695,7 +694,6 @@ export interface Messages {
     kpiTerms: string;
     tabOverview: string;
     tabTyres: string;
-    tabCar: string;
     tabGlossary: string;
     weekendFlowTitle: string;
     tyresSectionTitle: string;
@@ -1360,14 +1358,13 @@ export const messages: Record<Locale, Messages> = {
         "Showing the verified FIA World Champion summary from the built-in 1950–2026 archive (live full-grid external feed is temporarily unavailable for this season).",
     },
     regulations: {
-      eyebrow: "FIA TECHNICAL & SPORTING RULEBOOK",
-      title: "F1 Regulations History (1950–2026)",
+      eyebrow: "FIA FORMULA 1 COMPLETE RULEBOOK & ARCHIVE",
+      title: "F1 Complete Regulations & History (1950–2026)",
       description:
-        "Trace every major Formula 1 rule transformation from the inaugural 1950 season to the 2026 50/50 hybrid & active-aero reset across engines, aerodynamics, safety, points, tyres, and cost cap.",
+        "Every official FIA Formula 1 regulation — sporting, driving standards, pit & tyres, auto-DSQ scrutineering, technical, and financial rules with critical highlights — plus the full 1950–2026 rulebook history.",
       milestoneCountSuffix: "MILESTONES",
       kpiEngineEras: "Engine Eras",
-      kpiPointsEras: "Points Systems",
-      kpiActiveAero: "Active Aero + 50/50 PU",
+      tabRulebook: "Complete Rulebook",
       tabTimeline: "1950–2026 Timeline",
       tab2026Reset: "2026 Reset (vs 2025)",
       tabFlagsPenalties: "Flags & Penalties",
@@ -1419,7 +1416,7 @@ export const messages: Record<Locale, Messages> = {
       colFastestLap: "Fastest Lap",
       colNotes: "Key Sporting Notes",
       safetySectionTitle: "FIA Safety Revolution Timeline (1952–2026)",
-      flagsSectionTitle: "Official FIA Track Flags & Signals",
+      flagsSectionTitle: "All 10 Official FIA Track Flags & Signals",
       penaltiesTableTitle: "FIA Steward Penalties & Super Licence Points",
       penaltiesTableSubtitle:
         "How race-day infringements, track limits, and the 12-point Super Licence ban work.",
@@ -1458,7 +1455,6 @@ export const messages: Record<Locale, Messages> = {
       kpiTerms: "Key Terms",
       tabOverview: "F1 Overview",
       tabTyres: "Tyres & Strategy",
-      tabCar: "Car & Steering",
       tabGlossary: "F1 Glossary",
       weekendFlowTitle: "How a Grand Prix Weekend & Qualifying Work",
       tyresSectionTitle: "Pirelli 5-Colour Tyre Compound Guide",
@@ -2121,14 +2117,13 @@ export const messages: Record<Locale, Messages> = {
         "외부 전체 순위 피드가 일시적으로 응답하지 않아 내장 1950–2026 공식 챔피언 아카이브 요약 데이터를 표시합니다.",
     },
     regulations: {
-      eyebrow: "FIA 포뮬러 1 기술 · 경기 규정 아카이브",
-      title: "F1 규정 변천사 (1950–2026)",
+      eyebrow: "FIA 포뮬러 1 공식 전체 규정집 · 변천 아카이브",
+      title: "F1 공식 전체 규정집 & 변천사 (1950–2026)",
       description:
-        "1950년 초대 시즌부터 2026년 50:50 하이브리드·액티브 에어로 대개편까지, 엔진·공력·안전·포인트 제도·타이어·예산 상한제의 모든 변화를 한눈에 확인하세요.",
+        "경기 운영·주행 매너·피트/타이어·실격 직결 검차·파워유닛/안전·예산 상한제까지 F1의 모든 공식 규정을 핵심 강조 표시와 함께 정리했으며, 1950–2026 규정 변천사까지 한눈에 확인합니다.",
       milestoneCountSuffix: "핵심 규정",
       kpiEngineEras: "단계 엔진 변천",
-      kpiPointsEras: "단계 포인트 제도",
-      kpiActiveAero: "액티브 에어로 · 50:50",
+      tabRulebook: "FIA 전체 규정집",
       tabTimeline: "1950–2026 규정 타임라인",
       tab2026Reset: "2026 대개편 (vs 2025)",
       tabFlagsPenalties: "깃발 · 페널티",
@@ -2180,7 +2175,7 @@ export const messages: Record<Locale, Messages> = {
       colFastestLap: "패스티스트 랩",
       colNotes: "주요 규정 변화",
       safetySectionTitle: "FIA 안전 규정 혁신 타임라인 (1952–2026)",
-      flagsSectionTitle: "FIA 공식 트랙 깃발 시그널 8종",
+      flagsSectionTitle: "FIA 공식 트랙 깃발 시그널 10종 (전체)",
       penaltiesTableTitle: "FIA 스튜어드 페널티 & 슈퍼라이선스 벌점 제도",
       penaltiesTableSubtitle:
         "타임 페널티·트랙 리미트·그리드 강등 및 12개월 누적 12점 출전 정지 규정 정리입니다.",
@@ -2219,7 +2214,6 @@ export const messages: Record<Locale, Messages> = {
       kpiTerms: "개 필수 용어",
       tabOverview: "F1 한눈에 보기",
       tabTyres: "타이어 · 전략",
-      tabCar: "머신 · 핸들",
       tabGlossary: "F1 용어 사전",
       weekendFlowTitle: "그랑프리 3일 진행 & 예선(Q1·Q2·Q3) 이해하기",
       tyresSectionTitle: "피렐리 타이어 5종 컬러 가이드",
