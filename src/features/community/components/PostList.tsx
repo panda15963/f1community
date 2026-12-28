@@ -94,6 +94,28 @@ export function PostList({ posts: initialPosts }: PostListProps) {
     };
   }, [isAuthenticated]);
 
+  // Pre-fill composer when navigated via 1-click Share from /compare, /simulator, or /fantasy
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("compose") !== "1") return;
+    const sharedTitle = params.get("title");
+    const sharedContent = params.get("content");
+    const sharedCategory = params.get("category") as PostCategory | null;
+    const timer = window.setTimeout(() => {
+      if (sharedTitle) setDraftTitle(sharedTitle.slice(0, 120));
+      if (sharedContent) setDraftContent(sharedContent.slice(0, 3000));
+      if (
+        sharedCategory &&
+        POST_CATEGORIES.some((cat) => cat.id === sharedCategory)
+      ) {
+        setDraftCategory(sharedCategory);
+      }
+      setIsComposerOpen(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const currentUserId = user?.id ?? null;
   const effectiveSection: CommunitySection =
     !isAuthenticated && (activeSection === "mine" || activeSection === "saved")

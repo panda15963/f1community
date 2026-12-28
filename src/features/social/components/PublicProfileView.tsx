@@ -11,6 +11,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 import { PostCard } from "@/features/community/components/PostCard";
 import type { Post } from "@/features/community/types/post";
 import { TeamLogoBadge } from "@/features/team/components/TeamLogoBadge";
+import { UserBadgesCard } from "@/features/user/components/UserBadgesCard";
 import { DEFAULT_AVATAR_URL } from "@/lib/constants/f1";
 import { ROUTES } from "@/lib/constants/routes";
 import { SEED_TEAMS, TEAM_COLOR_MAP } from "@/lib/data/f1SeedData";
@@ -166,6 +167,14 @@ export function PublicProfileView({ profile, posts }: PublicProfileViewProps) {
           </div>
         </dl>
       </Card>
+
+      {/* Member Paddock Badges */}
+      <UserBadgesCard
+        favoriteTeamId={profile.favoriteTeamId}
+        plan={profile.plan}
+        postCount={profile.postCount}
+        isOwnProfile={isOwnProfile}
+      />
 
       {/* Recent Posts by this Member */}
       <div className="space-y-3">

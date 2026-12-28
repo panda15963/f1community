@@ -8,13 +8,23 @@ import {
   markAllNotificationsRead,
   type UserNotificationItem,
 } from "@/features/community/services/engagementService";
+import {
+  dispatchWebEmailNotification,
+  fireNativePhoneNotification,
+  isNativeAppPlatform,
+  loadNotificationPrefs,
+  readSeenNotificationIds,
+  writeSeenNotificationIds,
+} from "@/lib/notifications/platformNotify";
+import { usePwa } from "@/lib/pwa/pwaClient";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 
 export function NotificationBell() {
   const { locale } = useI18n();
   const isKo = locale === "ko";
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const { isNativeApp: isNative } = usePwa();
 
   const [open, setOpen] = useState(false);
   const [mobileTopPx, setMobileTopPx] = useState<number | null>(null);
@@ -26,12 +36,52 @@ export function NotificationBell() {
     if (!isAuthenticated) return;
     let active = true;
     void getMyNotifications().then((list) => {
-      if (active) setItems(list);
+      if (!active) return;
+      setItems(list);
+
+      // Dispatch newly arrived unread notifications to Phone (App) or Email (Web)
+      const seen = new Set(readSeenNotificationIds());
+      const freshUnread = list.filter((item) => !item.isRead && !seen.has(item.id));
+      if (freshUnread.length > 0) {
+        writeSeenNotificationIds([
+          ...freshUnread.map((i) => i.id),
+          ...Array.from(seen),
+        ]);
+        const latest = freshUnread[0];
+        const prefs = loadNotificationPrefs();
+        if (prefs.enabled && prefs.communityAlerts) {
+          const alertTitle = isKo
+            ? `[F1 Community] ${latest.actorName}님의 새 알림`
+            : `[F1 Community] New alert from ${latest.actorName}`;
+          const alertBody = latest.title;
+
+          if (isNativeAppPlatform()) {
+            void fireNativePhoneNotification(
+              4000 + (Date.now() % 1000),
+              alertTitle,
+              alertBody,
+              latest.link
+            );
+          } else {
+            const targetEmail = prefs.email || user?.email || "";
+            if (targetEmail.includes("@")) {
+              void dispatchWebEmailNotification({
+                action: "send_alert",
+                email: targetEmail,
+                subject: alertTitle,
+                title: alertTitle,
+                body: alertBody,
+                link: latest.link,
+              });
+            }
+          }
+        }
+      }
     });
     return () => {
       active = false;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isKo, user?.email]);
 
   useEffect(() => {
     if (!open) return;
@@ -127,10 +177,21 @@ export function NotificationBell() {
           className="fixed inset-x-3 top-[var(--notif-top,calc(var(--f1-safe-top)+4.5rem))] z-50 overflow-hidden rounded-tr-2xl rounded-b-xl rounded-tl-md border border-f1-border border-t-2 border-t-f1-red bg-f1-surface shadow-2xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-80"
         >
           <div className="flex items-center justify-between border-b border-f1-border bg-f1-bg-alt px-3.5 py-2.5">
-            <span className="font-display text-xs font-black tracking-wider text-f1-text uppercase">
-              {isKo ? "내 알림" : "Notifications"}
-              {unreadCount > 0 ? ` (${unreadCount})` : ""}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-display text-xs font-black tracking-wider text-f1-text uppercase">
+                {isKo ? "내 알림" : "Notifications"}
+                {unreadCount > 0 ? ` (${unreadCount})` : ""}
+              </span>
+              <span className="rounded bg-f1-chip px-1.5 py-0.5 font-mono text-[9px] font-bold text-f1-text-muted">
+                {isNative
+                  ? isKo
+                    ? "📱 폰 푸시"
+                    : "📱 Phone"
+                  : isKo
+                    ? "✉️ 이메일"
+                    : "✉️ Email"}
+              </span>
+            </div>
             {unreadCount > 0 ? (
               <button
                 type="button"

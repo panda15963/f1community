@@ -13,6 +13,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
+import { GlobalSearchButton } from "./GlobalSearchModal";
 import { MobileNavigation, Navigation } from "./Navigation";
 import { NotificationBell } from "./NotificationBell";
 
@@ -82,6 +83,7 @@ export function Header() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <GlobalSearchButton />
 
           <Link
             href={ROUTES.pricing}

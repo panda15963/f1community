@@ -15,6 +15,7 @@ import type { Team } from "@/features/team/types/team";
 import { ROUTES } from "@/lib/constants/routes";
 import { TEAM_COLOR_MAP } from "@/lib/data/f1SeedData";
 import { cn } from "@/lib/utils/cn";
+import { useTeamFlair } from "@/stores/flairStore";
 import { useI18n } from "@/stores/localeStore";
 import { SeasonWeatherStrip } from "./SeasonWeatherStrip";
 
@@ -41,8 +42,20 @@ export function HomeHubView({
   const { t, locale } = useI18n();
   const isKo = locale === "ko";
   const { user } = useAuth();
+  const { favoriteTeamId } = useTeamFlair();
   const [standingTab, setStandingTab] = useState<"wdc" | "wcc">("wdc");
   const showMembershipBanner = !user?.plan || user.plan === "free";
+
+  const activeFavTeamId = user?.favoriteTeamId ?? favoriteTeamId;
+  const favTeam = activeFavTeamId
+    ? teams.find((tm) => tm.id === activeFavTeamId) ?? null
+    : null;
+  const favTeamRank = favTeam
+    ? teams.findIndex((tm) => tm.id === favTeam.id) + 1
+    : 0;
+  const favTeamDrivers = favTeam
+    ? drivers.filter((d) => d.teamId === favTeam.id)
+    : [];
 
   const nextRace =
     races.find((r) => r.status === "live" || r.status === "upcoming") ??
@@ -105,6 +118,106 @@ export function HomeHubView({
 
   return (
     <div className="space-y-10">
+      {/* Personalized Favorite Team Paddock Strip + Quick Fan-Zone Launch */}
+      {favTeam ? (
+        <Card
+          variant="team"
+          teamColor={favTeam.colorHex}
+          className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-5"
+        >
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="rounded px-2 py-0.5 font-mono text-[10px] font-black text-white uppercase"
+                style={{ backgroundColor: favTeam.colorHex }}
+              >
+                {isKo ? "MY TEAM · 응원 팀 맞춤 패독" : "MY FAVORITE TEAM"}
+              </span>
+              <span className="font-mono text-xs font-bold text-f1-text-muted">
+                WCC #{favTeamRank} · {favTeam.points} PTS
+              </span>
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="font-display text-lg font-black text-f1-text">
+                {favTeam.name}
+              </h2>
+              <span className="text-xs text-f1-text-secondary">
+                {favTeamDrivers.map((d) => `#${d.number} ${d.name}`).join(" · ")}
+              </span>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Link
+              href={`${ROUTES.teams}/${favTeam.id}`}
+              className="rounded-md border border-f1-border bg-f1-bg-alt px-3 py-1.5 font-display text-xs font-bold text-f1-text hover:border-f1-red hover:text-f1-red"
+            >
+              {isKo ? "팀 상세 분석" : "Team Dossier"}
+            </Link>
+            <Link
+              href={ROUTES.lounge}
+              className="rounded-md px-3 py-1.5 font-display text-xs font-black text-white transition-opacity hover:opacity-90"
+              style={{ backgroundColor: favTeam.colorHex }}
+            >
+              {isKo ? "팀 팬 라운지 →" : "Team Lounge →"}
+            </Link>
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Quick Interactive Feature Strip: Live Second Screen · Fantasy · Arcade */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          {
+            href: ROUTES.live,
+            badge: "LIVE · SECOND SCREEN",
+            color: "#E10600",
+            title: isKo ? "⚡ 라이브 타이밍 & 워치 파티" : "⚡ Live Timing & Watch Party",
+            desc: isKo
+              ? "22대 실시간 순위·타이어·섹터 + 팬 채팅"
+              : "22-car live tower, tyres & watch party chat",
+          },
+          {
+            href: ROUTES.fantasy,
+            badge: "$100M CAP",
+            color: "#D97706",
+            title: isKo ? "🏆 F1 판타지 팀 빌더" : "🏆 F1 Fantasy League",
+            desc: isKo
+              ? "드라이버 5 + 팀 2 조합 · 2x 터보 리그"
+              : "Pick 5 drivers + 2 teams under $100M cap",
+          },
+          {
+            href: ROUTES.arcade,
+            badge: "PLAY · BADGES",
+            color: "#3671C6",
+            title: isKo ? "🚦 스타트 반응속도 & F1 퀴즈" : "🚦 Lights Out & F1 Quiz",
+            desc: isKo
+              ? "5불 소등 ms 기록 측정 & 20문 마스터 퀴즈"
+              : "Measure start reflexes & unlock profile badges",
+          },
+        ].map((item) => (
+          <Link key={item.href} href={item.href} className="group block">
+            <Card
+              variant="team"
+              teamColor={item.color}
+              className="h-full p-4 transition-transform group-hover:-translate-y-0.5"
+            >
+              <span
+                className="font-mono text-[10px] font-black tracking-wider uppercase"
+                style={{ color: item.color }}
+              >
+                {item.badge}
+              </span>
+              <div className="mt-1 font-display text-sm font-black text-f1-text group-hover:text-f1-red">
+                {item.title}
+              </div>
+              <p className="mt-0.5 text-xs text-f1-text-secondary">
+                {item.desc}
+              </p>
+            </Card>
+          </Link>
+        ))}
+      </section>
+
       {/* HERO GRID: Featured Race Weekend Hub + Trending Paddock Posts */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card

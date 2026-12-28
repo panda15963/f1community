@@ -1,14 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
 import { PageHeader } from "@/components/common/PageHeader";
+import {
+  DriverContractsTrackerSection,
+  TeammateH2hBoardSection,
+} from "@/features/compare/components/TeammateAndContractsSection";
 import { DriverPortrait } from "@/features/driver/components/DriverPortrait";
 import type { Driver } from "@/features/driver/types/driver";
 import { F1CarLiverySvg } from "@/features/team/components/F1CarLiverySvg";
 import type { Team } from "@/features/team/types/team";
+import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 
@@ -302,8 +308,16 @@ export function HeadToHeadCompareView({
   const { locale } = useI18n();
   const isKo = locale === "ko";
 
-  const initialMode = searchParams.get("mode") === "teams" ? "teams" : "drivers";
-  const [mode, setMode] = useState<"drivers" | "teams">(initialMode);
+  const initialParam = searchParams.get("mode");
+  const initialMode: "drivers" | "teams" | "teammates" | "contracts" =
+    initialParam === "teams" ||
+    initialParam === "teammates" ||
+    initialParam === "contracts"
+      ? initialParam
+      : "drivers";
+  const [mode, setMode] = useState<
+    "drivers" | "teams" | "teammates" | "contracts"
+  >(initialMode);
 
   const [driverAId, setDriverAId] = useState<string>(
     () =>
@@ -390,6 +404,26 @@ export function HeadToHeadCompareView({
     }
   };
 
+  const communityShareHref = useMemo(() => {
+    const title =
+      mode === "drivers"
+        ? isKo
+          ? `[1:1 비교] ${driverA?.name ?? ""} vs ${driverB?.name ?? ""} 누가 더 강할까?`
+          : `[H2H] ${driverA?.name ?? ""} vs ${driverB?.name ?? ""}`
+        : isKo
+          ? `[팀 비교] ${teamA?.name ?? ""} vs ${teamB?.name ?? ""} 전력 비교`
+          : `[Team H2H] ${teamA?.name ?? ""} vs ${teamB?.name ?? ""}`;
+    const content =
+      mode === "drivers"
+        ? isKo
+          ? `⚔️ ${driverA?.name} (${driverA?.points ?? 0} pts / 우승 ${statsA.wins}승) vs ${driverB?.name} (${driverB?.points ?? 0} pts / 우승 ${statsB.wins}승)\n\n• 페이스: ${statsA.paceRating} vs ${statsB.paceRating}\n• 레이스크래프트: ${statsA.racecraft} vs ${statsB.racecraft}\n• 일관성: ${statsA.consistency} vs ${statsB.consistency}\n\n여러분은 어느 드라이버 손을 들어주시겠나요?`
+          : `⚔️ ${driverA?.name} (${driverA?.points ?? 0} pts, ${statsA.wins} wins) vs ${driverB?.name} (${driverB?.points ?? 0} pts, ${statsB.wins} wins)\n\nWho wins this matchup?`
+        : isKo
+          ? `🏎️ ${teamA?.name} (WCC ${tStatsA.titles}회 · ${tStatsA.wins}승) vs ${teamB?.name} (WCC ${tStatsB.titles}회 · ${tStatsB.wins}승)\n\n• 공력: ${tStatsA.aeroRating} vs ${tStatsB.aeroRating}\n• 파워유닛: ${tStatsA.puRating} vs ${tStatsB.puRating}\n• 피트스톱: ${tStatsA.pitStopRating} vs ${tStatsB.pitStopRating}`
+          : `🏎️ ${teamA?.name} (${tStatsA.titles} WCC) vs ${teamB?.name} (${tStatsB.titles} WCC)`;
+    return `${ROUTES.community}?compose=1&category=tech&title=${encodeURIComponent(title)}&content=${encodeURIComponent(content)}`;
+  }, [driverA, driverB, isKo, mode, statsA, statsB, tStatsA, tStatsB, teamA, teamB]);
+
   const radarAxes: RadarAxis[] =
     mode === "drivers"
       ? [
@@ -470,25 +504,63 @@ export function HeadToHeadCompareView({
               >
                 {isKo ? "팀 비교" : "Constructors"}
               </button>
+              <button
+                type="button"
+                onClick={() => setMode("teammates")}
+                className={cn(
+                  "cursor-pointer rounded-md px-3 py-1.5 uppercase transition-colors",
+                  mode === "teammates"
+                    ? "bg-f1-red text-white"
+                    : "text-f1-text-secondary hover:text-f1-text"
+                )}
+              >
+                {isKo ? "팀메이트 H2H" : "Teammate H2H"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("contracts")}
+                className={cn(
+                  "cursor-pointer rounded-md px-3 py-1.5 uppercase transition-colors",
+                  mode === "contracts"
+                    ? "bg-f1-red text-white"
+                    : "text-f1-text-secondary hover:text-f1-text"
+                )}
+              >
+                {isKo ? "계약 · 이적 시장" : "Contracts"}
+              </button>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleCopyShareUrl()}
-              className="uppercase"
-            >
-              {copied
-                ? isKo
-                  ? "✓ 링크 복사됨"
-                  : "✓ Link Copied"
-                : isKo
-                  ? "비교 링크 공유"
-                  : "Share Matchup"}
-            </Button>
+            {mode === "drivers" || mode === "teams" ? (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleCopyShareUrl()}
+                  className="uppercase"
+                >
+                  {copied
+                    ? isKo
+                      ? "✓ 링크 복사됨"
+                      : "✓ Link Copied"
+                    : isKo
+                      ? "링크 복사"
+                      : "Copy Link"}
+                </Button>
+                <Link href={communityShareHref}>
+                  <Button variant="primary" size="sm" className="uppercase">
+                    {isKo ? "커뮤니티 공유 →" : "Share Post →"}
+                  </Button>
+                </Link>
+              </>
+            ) : null}
           </div>
         }
       />
 
+      {mode === "teammates" ? <TeammateH2hBoardSection /> : null}
+      {mode === "contracts" ? <DriverContractsTrackerSection /> : null}
+
+      {mode === "drivers" || mode === "teams" ? (
+        <>
       {/* Quick Rivalry Presets */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-[11px] font-bold tracking-wider text-f1-text-muted uppercase">
@@ -762,6 +834,8 @@ export function HeadToHeadCompareView({
           ) : null}
         </Card>
       </div>
+        </>
+      ) : null}
     </div>
   );
 }

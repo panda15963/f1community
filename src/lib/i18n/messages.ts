@@ -29,6 +29,9 @@ export interface Messages {
     compare: string;
     simulator: string;
     predictions: string;
+    live: string;
+    fantasy: string;
+    arcade: string;
     radio: string;
     lounge: string;
     pricing: string;
@@ -57,6 +60,9 @@ export interface Messages {
       compare: string;
       simulator: string;
       predictions: string;
+      live: string;
+      fantasy: string;
+      arcade: string;
       radio: string;
       lounge: string;
     };
@@ -735,6 +741,9 @@ export const messages: Record<Locale, Messages> = {
       compare: "1v1 Compare",
       simulator: "Title Simulator",
       predictions: "Predictions",
+      live: "Live Watch Party",
+      fantasy: "F1 Fantasy",
+      arcade: "Arcade & Quiz",
       radio: "Radio",
       lounge: "Paddock Lounge",
       pricing: "Membership",
@@ -760,9 +769,12 @@ export const messages: Record<Locale, Messages> = {
         circuits: "Global tracks & interactive map",
         drivers: "Official 2026 22-driver lineup",
         teams: "2026 constructors & 11 team cars",
-        compare: "Head-to-head driver & team radar stats",
+        compare: "Head-to-head radar, teammate H2H & 2026–2028 contracts",
         simulator: "2026 WDC & WCC points permutation calculator",
         predictions: "Grand Prix podium predictions",
+        live: "Live 22-car timing tower, tyres, Race Control & chat",
+        fantasy: "$100M 5-driver + 2-team fantasy builder & league",
+        arcade: "Lights Out ms reaction test & 20-question F1 quiz",
         radio: "Live F1 & worldwide radio streams",
         lounge: "Multi-room team chat, 1:1 DMs & live polls",
       },
@@ -1491,9 +1503,12 @@ export const messages: Record<Locale, Messages> = {
       drivers: "드라이버",
       teams: "팀",
       circuits: "서킷",
-      compare: "1:1 비교",
+      compare: "1:1 비교 · 이적",
       simulator: "우승 시뮬레이터",
       predictions: "승부 예측",
+      live: "라이브 워치 파티",
+      fantasy: "F1 판타지",
+      arcade: "스타트 게임 · 퀴즈",
       radio: "라디오",
       lounge: "패독 라운지",
       pricing: "멤버십",
@@ -1519,9 +1534,12 @@ export const messages: Record<Locale, Messages> = {
         circuits: "전세계 F1 서킷 · 구글 지도",
         drivers: "2026 공식 드라이버 22명 프로필",
         teams: "2026 컨스트럭터 11개 팀 · 차량",
-        compare: "드라이버 · 팀 1:1 레이더 스탯 비교",
+        compare: "1:1 레이더 · 팀메이트 H2H · 2026–2028 계약/이적 시장",
         simulator: "2026 월드 챔피언 경우의 수 계산기",
         predictions: "그랑프리 포디움 승부 예측",
+        live: "실시간 22대 타이밍 타워 · 타이어 · 워치 파티 채팅",
+        fantasy: "$100M 샐러리 캡 드라이버 5 + 팀 2 판타지 리그",
+        arcade: "라이츠 아웃 스타트 반응속도(ms) & F1 20문 퀴즈",
         radio: "실시간 F1 · 글로벌 라디오",
         lounge: "팀별 멀티 채팅방 · 1:1 DM · 실시간 팬 투표",
       },

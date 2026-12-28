@@ -29,6 +29,7 @@ import { useI18n } from "@/stores/localeStore";
 import { useUiStore } from "@/stores/uiStore";
 import { AccountSecurityCard } from "./AccountSecurityCard";
 import { ProfileActivityCard } from "./ProfileActivityCard";
+import { UserBadgesCard } from "./UserBadgesCard";
 import { BillingHistoryCard } from "@/features/payments/components/BillingHistoryCard";
 
 interface ProfileViewProps {
@@ -425,6 +426,13 @@ export function ProfileView({ teams, leaderboard = [] }: ProfileViewProps) {
               })}
             </div>
           </Card>
+
+          <UserBadgesCard
+            favoriteTeamId={effectiveTeamId}
+            plan={user?.plan}
+            predictionPoints={myPoints}
+            isOwnProfile
+          />
 
           {isAuthenticated && user ? (
             <>

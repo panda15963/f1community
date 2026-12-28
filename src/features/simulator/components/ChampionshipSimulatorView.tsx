@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import type { Driver } from "@/features/driver/types/driver";
 import type { Race } from "@/features/race/types/race";
 import type { Team } from "@/features/team/types/team";
+import { ROUTES } from "@/lib/constants/routes";
 import { cn } from "@/lib/utils/cn";
 import { useI18n } from "@/stores/localeStore";
 
@@ -295,6 +297,21 @@ export function ChampionshipSimulatorView({
             >
               {isKo ? "초기화" : "Reset"}
             </Button>
+            <Link
+              href={`${ROUTES.community}?compose=1&category=race&title=${encodeURIComponent(
+                isKo
+                  ? `[2026 시뮬레이터] 예상 WDC 1위: ${simulatedDrivers[0]?.name ?? ""} (${wdcLeaderPts} pts)`
+                  : `[2026 Simulator] Projected WDC: ${simulatedDrivers[0]?.name ?? ""} (${wdcLeaderPts} pts)`
+              )}&content=${encodeURIComponent(
+                isKo
+                  ? `🧮 2026 챔피언십 시뮬레이션 결과 (${simulatedRoundCount}/${remainingRaces.length} 라운드 반영)\n\n• WDC 1위: ${simulatedDrivers[0]?.name ?? ""} (${wdcLeaderPts} pts)\n• WDC 2위: ${simulatedDrivers[1]?.name ?? ""} (${wdcSecondPts} pts, 격차 ${wdcLeaderPts - wdcSecondPts}점)\n• WCC 1위: ${simulatedTeams[0]?.name ?? ""} (${wccLeaderPts} pts)\n\n/simulator 에서 직접 경우의 수를 계산해 보세요!`
+                  : `🧮 2026 Championship Simulation (${simulatedRoundCount}/${remainingRaces.length} rounds)\n• WDC P1: ${simulatedDrivers[0]?.name ?? ""} (${wdcLeaderPts} pts)\n• WCC P1: ${simulatedTeams[0]?.name ?? ""} (${wccLeaderPts} pts)`
+              )}`}
+            >
+              <Button variant="primary" size="sm" className="uppercase">
+                {isKo ? "결과 공유 →" : "Share →"}
+              </Button>
+            </Link>
           </div>
         }
       />
