@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SyncedEmbedMapStage } from "@/components/common/SyncedEmbedMapStage";
 import { env } from "@/config/env";
 import { getCircuitGeoPolyline } from "@/features/circuit/constants/circuitGeoPolylines";
 import {
@@ -301,13 +302,16 @@ export function RaceCircuitMapPreview({
           backgroundColor: "#0B0B10",
           gestureHandling: "greedy",
           scrollwheel: true,
+          disableDefaultUI: true,
+          clickableIcons: false,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
           cameraControl: false,
+          panControl: false,
           rotateControl: false,
           keyboardShortcuts: false,
-          zoomControl: true,
+          zoomControl: false,
         });
         mapRef.current = map;
         lastFittedKeyRef.current = null;
@@ -815,26 +819,23 @@ export function RaceCircuitMapPreview({
       >
         {detailedHeader}
         <div className={cn("relative overflow-hidden", heightClass)}>
-          <iframe
-            key={`${race.id}-k-${locale}-${embedResetTick}-${embedZoom}`}
+          <SyncedEmbedMapStage
+            key={`${race.id}-stage-${embedResetTick}-${embedZoom}`}
+            iframeKey={`${race.id}-k-${locale}-${embedResetTick}-${embedZoom}`}
             src={embedUrl}
             title={`${race.circuitName} — Google Maps`}
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-            className="h-full w-full border-0"
-          />
-
-          {/* SVG Circuit Track + S1/S2/S3 + DRS + Corners + Start/Finish + Circuit Logo Overlay */}
-          {hasEmbedTrack && embedGeo ? (
-            <svg
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute top-1/2 left-1/2 z-10 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 overflow-visible",
-                didZoomOut ? "scale-50" : "scale-100"
-              )}
-              viewBox="-380 -380 760 760"
-              fill="none"
-            >
+          >
+            {/* SVG Circuit Track + S1/S2/S3 + DRS + Corners + Start/Finish + Circuit Logo Overlay */}
+            {hasEmbedTrack && embedGeo ? (
+              <svg
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute top-1/2 left-1/2 z-10 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 overflow-visible",
+                  didZoomOut ? "scale-50" : "scale-100"
+                )}
+                viewBox="-380 -380 760 760"
+                fill="none"
+              >
               <path
                 d={embedGeo.pathD}
                 stroke="#0B0B10"
@@ -1053,8 +1054,9 @@ export function RaceCircuitMapPreview({
                 <rect x="-3" y="3.4" width="3" height="3.3" fill="#FFFFFF" />
                 <rect x="0" y="6.7" width="3" height="3.3" fill="#FFFFFF" />
               </g>
-            </svg>
-          ) : null}
+              </svg>
+            ) : null}
+          </SyncedEmbedMapStage>
 
           {renderTopControls(
             Boolean(embedGeo),

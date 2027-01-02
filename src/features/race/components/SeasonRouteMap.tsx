@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { Card } from "@/components/common/Card";
+import { SyncedEmbedMapStage } from "@/components/common/SyncedEmbedMapStage";
 import { env } from "@/config/env";
 import { ROUTES } from "@/lib/constants/routes";
 import {
@@ -165,13 +166,16 @@ export function SeasonRouteMap({
             backgroundColor: "#0B0B10",
             scrollwheel: true,
             gestureHandling: "greedy",
+            disableDefaultUI: true,
+            clickableIcons: false,
             mapTypeControl: false,
             streetViewControl: false,
             fullscreenControl: false,
             cameraControl: false,
+            panControl: false,
             rotateControl: false,
             keyboardShortcuts: false,
-            zoomControl: true,
+            zoomControl: false,
           });
         }
 
@@ -295,7 +299,7 @@ export function SeasonRouteMap({
     const gmaps = gmapsApiRef.current;
     const map = mapInstanceRef.current;
     if (
-      !hasGoogleApiKey ||
+      !showGoogleCanvas ||
       !gmapsReady ||
       !gmaps ||
       !map ||
@@ -350,7 +354,7 @@ export function SeasonRouteMap({
       for (const marker of markersRef.current) marker.setMap(null);
       markersRef.current = [];
     };
-  }, [hasGoogleApiKey, gmapsReady, mappedRounds, safeIndex]);
+  }, [showGoogleCanvas, gmapsReady, mappedRounds, safeIndex]);
 
   // Pan Google Map during playback
   useEffect(() => {
@@ -546,12 +550,12 @@ export function SeasonRouteMap({
               ) : null}
             </>
           ) : showGoogleDetail && activeRound ? (
-            <iframe
-              title={`${activeRound.race.name} Google Maps`}
+            <SyncedEmbedMapStage
+              key={`${activeRound.race.id}-detail`}
+              iframeKey={`${activeRound.race.id}-k-${locale}`}
               src={googleEmbedUrl}
-              className="h-full min-h-[380px] w-full border-0 sm:min-h-[450px]"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
+              title={`${activeRound.race.name} Google Maps`}
+              className="min-h-[380px] sm:min-h-[450px]"
             />
           ) : (
             <div className="relative flex h-full min-h-[380px] w-full items-center justify-center bg-gradient-to-b from-[#0b192c] via-[#0e2238] to-[#081322] sm:min-h-[450px]">

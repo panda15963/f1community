@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SyncedEmbedMapStage } from "@/components/common/SyncedEmbedMapStage";
 import { env } from "@/config/env";
 import {
   loadGoogleMapsJsApi,
@@ -71,9 +72,6 @@ export function InteractiveCircuitMap({
   const [engine, setEngine] = useState<"loading" | "google" | "embed">(
     apiKey ? "loading" : "embed"
   );
-  const [fallbackReason, setFallbackReason] = useState<
-    "no-key" | "auth" | "load" | null
-  >(apiKey ? null : "no-key");
   const [showTrackLine, setShowTrackLine] = useState(true);
   const [showDrsCorners, setShowDrsCorners] = useState(true);
   const [worldMode, setWorldMode] = useState(false);
@@ -177,7 +175,6 @@ export function InteractiveCircuitMap({
     let cancelled = false;
     const unsubscribeAuth = subscribeGoogleMapsAuthFailure(() => {
       if (!cancelled) {
-        setFallbackReason("auth");
         setEngine("embed");
       }
     });
@@ -198,22 +195,23 @@ export function InteractiveCircuitMap({
           backgroundColor: "#0B0B10",
           gestureHandling: "greedy",
           scrollwheel: true,
+          disableDefaultUI: true,
+          clickableIcons: false,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
           cameraControl: false,
+          panControl: false,
           rotateControl: false,
           keyboardShortcuts: false,
-          zoomControl: true,
+          zoomControl: false,
         });
 
         googleMapRef.current = map;
         lastFittedKeyRef.current = null;
-        setFallbackReason(null);
         setEngine("google");
       } catch {
         if (!cancelled) {
-          setFallbackReason("load");
           setEngine("embed");
         }
       }
@@ -798,25 +796,23 @@ export function InteractiveCircuitMap({
 
     return (
       <div className="relative h-full min-h-[420px] w-full overflow-hidden sm:min-h-[480px]">
-        <iframe
-          key={`${activeCircuit.id}-k-${locale}-${embedResetTick}-${zoom}`}
+        <SyncedEmbedMapStage
+          key={`${activeCircuit.id}-stage-${embedResetTick}-${zoom}`}
+          iframeKey={`${activeCircuit.id}-k-${locale}-${embedResetTick}-${zoom}`}
           src={googleEmbedUrl}
           title={`${activeCircuit.name} — Google Maps`}
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          className="h-full min-h-[420px] w-full border-0 sm:min-h-[480px]"
-        />
-
-        {showTrackLine && embedOverlay ? (
-          <svg
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none absolute top-1/2 left-1/2 z-10 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 overflow-visible",
-              didZoomOut ? "scale-50" : "scale-100"
-            )}
-            viewBox="-380 -380 760 760"
-            fill="none"
-          >
+          className="min-h-[420px] sm:min-h-[480px]"
+        >
+          {showTrackLine && embedOverlay ? (
+            <svg
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute top-1/2 left-1/2 z-10 h-[760px] w-[760px] -translate-x-1/2 -translate-y-1/2 overflow-visible",
+                didZoomOut ? "scale-50" : "scale-100"
+              )}
+              viewBox="-380 -380 760 760"
+              fill="none"
+            >
             <path
               d={embedOverlay.pathD}
               stroke="#0B0B10"
@@ -905,8 +901,9 @@ export function InteractiveCircuitMap({
               <rect x="-3" y="3.4" width="3" height="3.3" fill="#FFFFFF" />
               <rect x="0" y="6.7" width="3" height="3.3" fill="#FFFFFF" />
             </g>
-          </svg>
-        ) : null}
+            </svg>
+          ) : null}
+        </SyncedEmbedMapStage>
 
         {embedOverlay ? (
           <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
@@ -962,18 +959,8 @@ export function InteractiveCircuitMap({
                 S3
               </span>
               <span className="text-zinc-400">|</span>
-              <span className="text-[9px] text-amber-300">
-                {fallbackReason === "auth"
-                  ? isKo
-                    ? "JS API 키 인증 실패 (Cloud 결제·리퍼러 확인)"
-                    : "JS API Auth Failed (Check Cloud Key/Billing)"
-                  : fallbackReason === "load"
-                    ? isKo
-                      ? "JS API 로드 실패 (Embed 폴백)"
-                      : "JS API Load Failed (Embed Fallback)"
-                    : isKo
-                      ? "Embed 폴백 (API 키 적용 후 재시작/재배포 필요)"
-                      : "Embed Fallback (Restart/Redeploy with API Key)"}
+              <span className="text-[9px] text-zinc-300">
+                {isKo ? "위성 트랙 뷰" : "Satellite Track View"}
               </span>
             </div>
           ) : (
