@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Card } from "@/components/common/Card";
+import { F1AccidentsMap } from "@/features/history/components/F1AccidentsMap";
+import {
+  resolveAccidentVenue,
+  resolveAllAccidentVenues,
+} from "@/features/history/data/accidentMapCoords";
 import {
   AUTO_HISTORY_ERAS,
   F1_FATALITY_DECADES,
@@ -157,6 +162,24 @@ export function F1HistoryView() {
   >("all");
   const [autoLandmarkOnly, setAutoLandmarkOnly] = useState(false);
   const [autoChronoQuery, setAutoChronoQuery] = useState("");
+  const [focusedMapVenueId, setFocusedMapVenueId] = useState<string | null>(
+    null
+  );
+  const [mapFocusNonce, setMapFocusNonce] = useState(0);
+  const accidentsMapRef = useRef<HTMLDivElement | null>(null);
+
+  const handleJumpToAccidentMap = (rawCircuit: string) => {
+    const venue =
+      resolveAllAccidentVenues(rawCircuit)[0] ??
+      resolveAccidentVenue(rawCircuit);
+    if (!venue) return;
+    setFocusedMapVenueId(venue.id);
+    setMapFocusNonce((prev) => prev + 1);
+    accidentsMapRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
 
   const filteredF1Chrono = useMemo(() => {
     const q = f1ChronoQuery.trim().toLowerCase();
@@ -652,6 +675,17 @@ export function F1HistoryView() {
             </div>
           </Card>
 
+          {/* All-Seasons Interactive F1 Accidents World Map */}
+          <div ref={accidentsMapRef} className="scroll-mt-24">
+            <F1AccidentsMap
+              incidents={filteredIncidents}
+              memorialRoll={filteredMemorial}
+              activeDecade={incidentDecade}
+              focusedVenueId={focusedMapVenueId}
+              focusNonce={mapFocusNonce}
+            />
+          </div>
+
           {/* Decade Fatality Reduction Visual Chart */}
           <Card variant="default" className="p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -839,9 +873,16 @@ export function F1HistoryView() {
                         {isKo ? inc.titleKo : inc.titleEn}
                       </h3>
 
-                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-f1-text-muted">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-f1-text-muted">
                         <span>📍 {isKo ? inc.circuitKo : inc.circuitEn}</span>
                         <span>👤 {isKo ? inc.driversKo : inc.driversEn}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToAccidentMap(inc.circuitEn)}
+                          className="ml-auto cursor-pointer rounded border border-f1-border bg-f1-bg-alt px-2 py-0.5 font-mono text-[10px] font-bold text-f1-text transition-colors hover:border-f1-red hover:text-f1-red"
+                        >
+                          {isKo ? "🗺️ 지도 보기" : "🗺️ Show on Map"}
+                        </button>
                       </div>
 
                       <p className="mt-3 text-xs leading-relaxed text-f1-text-secondary">
@@ -947,7 +988,17 @@ export function F1HistoryView() {
                             {constructor}
                           </td>
                           <td className="px-4 py-2 text-f1-text-secondary">
-                            {circuit}
+                            <button
+                              type="button"
+                              onClick={() => handleJumpToAccidentMap(circuit)}
+                              className="inline-flex cursor-pointer items-center gap-1 text-left transition-colors hover:text-f1-red hover:underline"
+                              title={isKo ? "지도에서 위치 보기" : "Locate on map"}
+                            >
+                              <span>{circuit}</span>
+                              <span className="font-mono text-[10px] text-f1-red">
+                                ↗
+                              </span>
+                            </button>
                           </td>
                           <td className="px-4 py-2">
                             <span

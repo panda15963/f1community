@@ -20,14 +20,21 @@ export async function GET(request: NextRequest) {
       ? parsed
       : NEXT_F1_SEASON;
 
-  const bundle = await getSeasonCalendarBundle(season);
+  try {
+    const bundle = await getSeasonCalendarBundle(season);
 
-  return NextResponse.json(bundle, {
-    headers: {
-      "Cache-Control":
-        season < 2026
-          ? "public, s-maxage=86400, stale-while-revalidate=604800"
-          : "public, s-maxage=1800, stale-while-revalidate=3600",
-    },
-  });
+    return NextResponse.json(bundle, {
+      headers: {
+        "Cache-Control":
+          season < 2026
+            ? "public, s-maxage=86400, stale-while-revalidate=604800"
+            : "public, s-maxage=1800, stale-while-revalidate=3600",
+      },
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to load race calendar" },
+      { status: 502 }
+    );
+  }
 }

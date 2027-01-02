@@ -665,7 +665,7 @@ export function SpotifyTopRadio() {
                     <a
                       href={`https://open.spotify.com/${activeItem.type}/${activeItem.id}`}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       title="Open in Spotify"
                       aria-label="Open in Spotify"
                       className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1DB954]/12 text-[#1DB954] transition-opacity hover:opacity-80"

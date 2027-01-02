@@ -7,6 +7,7 @@ import {
 } from "@/features/radio/types/liveRadio";
 import { logger } from "@/lib/logger";
 import { fetchRadioBrowserJson } from "@/lib/radio/radioBrowser";
+import { enforceRateLimit } from "@/lib/security/guards";
 
 const VALID_GENRES: RadioGenreFilter[] = [
   "featured",
@@ -137,6 +138,9 @@ function filterCuratedFallback(
 }
 
 export async function GET(request: NextRequest) {
+  const rateLimited = enforceRateLimit(request, "radio-stations", 60, 60_000);
+  if (rateLimited) return rateLimited;
+
   const { searchParams } = new URL(request.url);
   const rawGenre = (searchParams.get("genre") || "featured").toLowerCase();
   const genre: RadioGenreFilter = VALID_GENRES.includes(

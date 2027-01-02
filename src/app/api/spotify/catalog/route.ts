@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { env, hasSpotifyEnv } from "@/config/env";
+import { enforceRateLimit } from "@/lib/security/guards";
 import {
   F1_CURATED_SPOTIFY_PRESETS,
   type SpotifyEmbedItem,
@@ -112,7 +113,10 @@ function getCuratedFallback(filter: CatalogFilter, q: string): SpotifyEmbedItem[
   });
 }
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
+  const rateLimited = enforceRateLimit(request, "spotify-catalog", 60, 60_000);
+  if (rateLimited) return rateLimited;
+
   const { searchParams } = new URL(request.url);
   const rawFilter = searchParams.get("filter") ?? "all";
   const filter: CatalogFilter =
@@ -285,6 +289,10 @@ export async function GET(request: Request) {
     );
     const hasMore = nextOffset < Math.min(totalAvailable, 50) && items.length > 0;
 
+    if (cache.size >= 200) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) cache.delete(oldestKey);
+    }
     cache.set(cacheKey, {
       items,
       hasMore,

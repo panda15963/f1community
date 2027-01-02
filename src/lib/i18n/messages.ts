@@ -105,7 +105,6 @@ export interface Messages {
     nicknameChecking: string;
     nicknameAvailable: string;
     nicknameTaken: string;
-    nicknameCheckRequired: string;
     termsAgree: string;
     termsRequired: string;
     strengthWeak: string;
@@ -152,7 +151,6 @@ export interface Messages {
     closeTabButton: string;
     continueHere: string;
     avatarUrlLabel: string;
-    avatarUrlPlaceholder: string;
     avatarUploadButton: string;
     avatarUploading: string;
     avatarReset: string;
@@ -180,14 +178,8 @@ export interface Messages {
     inAppInstallHint: string;
     alreadyInstalledHint: string;
     apkDownloadButton: string;
-    apkInstallHint: string;
     installButton: string;
     dismiss: string;
-    pushEnable: string;
-    pushEnabled: string;
-    pushDenied: string;
-    pushWelcomeTitle: string;
-    pushWelcomeBody: string;
   };
   theme: {
     label: string;
@@ -245,7 +237,6 @@ export interface Messages {
     description: string;
     newPost: string;
     searchPlaceholder: string;
-    sortLabel: string;
     sortLatest: string;
     sortPopular: string;
     allCategories: string;
@@ -262,8 +253,6 @@ export interface Messages {
     emptyTitle: string;
     emptyDesc: string;
     pollEyebrow: string;
-    pollTitle: string;
-    pollVoted: string;
     pollPrompt: string;
     trendingTags: string;
   };
@@ -284,7 +273,6 @@ export interface Messages {
     trackLength: string;
     raceLaps: string;
     lapRecord: string;
-    startFinish: string;
     emptyTitle: string;
     emptyDesc: string;
     seasonTabUpcoming: string;
@@ -360,10 +348,7 @@ export interface Messages {
     viewGlobal: string;
     viewEurope: string;
     viewGoogleMaps: string;
-    mapTypeSatellite: string;
-    mapTypeStandard: string;
     coordinates: string;
-    openGoogleMaps: string;
     selectPinHint: string;
   };
   profile: {
@@ -404,7 +389,6 @@ export interface Messages {
     rank: string;
     player: string;
     points: string;
-    selectDriver: string;
   };
   liveChat: {
     eyebrow: string;
@@ -495,7 +479,6 @@ export interface Messages {
     liveNoStations: string;
   };
   spotify: {
-    buttonLabel: string;
     eyebrow: string;
     title: string;
     tabCurated: string;
@@ -520,10 +503,8 @@ export interface Messages {
     expand: string;
     close: string;
     embeddedInPost: string;
-    radioLive: string;
     chooseList: string;
     audioUnlockHint: string;
-    volumeLabel: string;
     filterAll: string;
     filterTracks: string;
     filterPlaylists: string;
@@ -555,7 +536,6 @@ export interface Messages {
     updatedSuccess: string;
     previewModeNote: string;
     confirmTitle: string;
-    confirmBody: string;
     confirmButton: string;
     cancelButton: string;
     compareTitle: string;
@@ -817,7 +797,6 @@ export const messages: Record<Locale, Messages> = {
       nicknameChecking: "Checking...",
       nicknameAvailable: "Nickname is available!",
       nicknameTaken: "This nickname is already taken.",
-      nicknameCheckRequired: "Please check nickname availability first.",
       termsAgree: "I agree to the Community Guidelines & Privacy Policy.",
       termsRequired: "Please agree to the terms to create an account.",
       strengthWeak: "Weak",
@@ -870,7 +849,6 @@ export const messages: Record<Locale, Messages> = {
       closeTabButton: "Close This Tab",
       continueHere: "Continue in this tab",
       avatarUrlLabel: "Profile Photo (Optional)",
-      avatarUrlPlaceholder: "https://... (blank = F1 logo)",
       avatarUploadButton: "Choose Photo",
       avatarUploading: "Uploading...",
       avatarReset: "Default",
@@ -902,14 +880,8 @@ export const messages: Record<Locale, Messages> = {
       inAppInstallHint: "Opened in an in-app browser tab. Tap the top-right ⋮ menu → 'Open in Chrome / Safari' first to install the app.",
       alreadyInstalledHint: "If you see an ✕ bar at the top (in-app preview), tap 'Open in Chrome' below or ⋮ → 'Open in Chrome' to install. (If launched from your home screen, it's already installed.)",
       apkDownloadButton: "Download Android App (.apk)",
-      apkInstallHint: "After downloading, tap F1Community.apk in your notifications to install (enable 'Install unknown apps' once).",
       installButton: "Install App",
       dismiss: "Dismiss",
-      pushEnable: "Enable race alerts",
-      pushEnabled: "Race alerts enabled",
-      pushDenied: "Notifications blocked in browser",
-      pushWelcomeTitle: "F1 Community Race Alerts Active",
-      pushWelcomeBody: "Lights out! You will now receive Grand Prix & paddock alerts.",
     },
     theme: {
       label: "Theme",
@@ -969,7 +941,6 @@ export const messages: Record<Locale, Messages> = {
         "Debate race strategy, unpack technical upgrades, and share the latest Formula 1 news.",
       newPost: "New Post",
       searchPlaceholder: "Search discussions, drivers, strategy...",
-      sortLabel: "Sort",
       sortLatest: "Latest",
       sortPopular: "Most Liked",
       allCategories: "All",
@@ -986,8 +957,6 @@ export const messages: Record<Locale, Messages> = {
       emptyTitle: "No discussions found",
       emptyDesc: "Try clearing filters or start the first Formula 1 thread.",
       pollEyebrow: "2027 OPENER POLL",
-      pollTitle: "2027 Bahrain GP Winner Prediction",
-      pollVoted: "Vote recorded! Thank you for participating.",
       pollPrompt: "1,284 votes · Click a driver to vote",
       trendingTags: "Trending Topics",
     },
@@ -1009,7 +978,6 @@ export const messages: Record<Locale, Messages> = {
       trackLength: "Circuit Length",
       raceLaps: "Laps",
       lapRecord: "Lap Record",
-      startFinish: "START / FINISH",
       emptyTitle: "No races scheduled",
       emptyDesc: "Season Grand Prix rounds will appear here once synced.",
       seasonTabUpcoming: "2027 Season (Upcoming)",
@@ -1092,10 +1060,7 @@ export const messages: Record<Locale, Messages> = {
       viewGlobal: "World",
       viewEurope: "Europe",
       viewGoogleMaps: "Google Maps",
-      mapTypeSatellite: "Satellite",
-      mapTypeStandard: "Map",
       coordinates: "GPS Coordinates",
-      openGoogleMaps: "Open in Google Maps",
       selectPinHint: "Click any pin or card to inspect track specs",
     },
     profile: {
@@ -1140,7 +1105,6 @@ export const messages: Record<Locale, Messages> = {
       rank: "POS",
       player: "PLAYER",
       points: "PTS",
-      selectDriver: "Select driver",
     },
     liveChat: {
       eyebrow: "REALTIME PIT WALL",
@@ -1238,7 +1202,6 @@ export const messages: Record<Locale, Messages> = {
       liveNoStations: "No radio stations found",
     },
     spotify: {
-      buttonLabel: "Spotify Music",
       eyebrow: "PADDOCK AUDIO",
       title: "Spotify F1 Player",
       tabCurated: "F1 Radio",
@@ -1264,11 +1227,9 @@ export const messages: Record<Locale, Messages> = {
       expand: "Expand",
       close: "Close",
       embeddedInPost: "Attached Spotify Audio",
-      radioLive: "F1 RADIO",
       chooseList: "Playlists",
       audioUnlockHint:
         "Click ▶ inside the Spotify player once to unlock browser audio.",
-      volumeLabel: "Volume",
       filterAll: "All",
       filterTracks: "Tracks",
       filterPlaylists: "Playlists",
@@ -1303,8 +1264,6 @@ export const messages: Record<Locale, Messages> = {
       previewModeNote:
         "Preview Mode — No credit card is charged yet. Your selected tier & badge activate immediately.",
       confirmTitle: "Confirm Membership Plan",
-      confirmBody:
-        "Switch your Paddock Pass membership to the selected tier? Your profile badge will update across the community immediately.",
       confirmButton: "Activate Plan",
       cancelButton: "Cancel",
       compareTitle: "Compare Membership Perks",
@@ -1582,7 +1541,6 @@ export const messages: Record<Locale, Messages> = {
       nicknameChecking: "확인 중...",
       nicknameAvailable: "사용 가능한 닉네임입니다!",
       nicknameTaken: "이미 사용 중인 닉네임입니다.",
-      nicknameCheckRequired: "닉네임 중복확인을 먼저 진행해 주세요.",
       termsAgree: "커뮤니티 이용약관 및 개인정보 처리방침에 동의합니다.",
       termsRequired: "회원가입을 위해 약관에 동의해 주세요.",
       strengthWeak: "약함",
@@ -1635,7 +1593,6 @@ export const messages: Record<Locale, Messages> = {
       closeTabButton: "이 탭 닫기",
       continueHere: "이 탭에서 계속하기",
       avatarUrlLabel: "프로필 사진 (선택)",
-      avatarUrlPlaceholder: "https://... (미입력 시 F1 로고)",
       avatarUploadButton: "사진 선택",
       avatarUploading: "업로드 중...",
       avatarReset: "기본",
@@ -1667,14 +1624,8 @@ export const messages: Record<Locale, Messages> = {
       inAppInstallHint: "현재 앱 내 브라우저(미리보기 창)로 열려 있습니다. 우측 상단 ⋮ 메뉴 → 'Chrome(또는 외부 브라우저)에서 열기'를 누른 뒤 설치해 주세요.",
       alreadyInstalledHint: "상단에 ✕가 보이는 미리보기 창에서는 바로 설치되지 않습니다. 아래 'Chrome 브라우저로 열기' 또는 우측 상단 ⋮ → 'Chrome에서 열기' 후 설치해 주세요. (홈 화면 아이콘으로 실행했다면 이미 설치 완료된 상태입니다.)",
       apkDownloadButton: "Android 앱 (.apk) 바로 다운로드",
-      apkInstallHint: "다운로드 후 상단 알림창 또는 내 파일에서 F1Community.apk를 눌러 설치하세요 (최초 1회 '출처를 알 수 없는 앱 허용' 필요).",
       installButton: "앱 설치",
       dismiss: "닫기",
-      pushEnable: "레이스 푸시 알림 켜기",
-      pushEnabled: "레이스 알림 활성화됨",
-      pushDenied: "브라우저에서 알림이 차단됨",
-      pushWelcomeTitle: "F1 Community 알림이 활성화되었습니다",
-      pushWelcomeBody: "그랑프리 시작과 주요 패독 소식을 가장 먼저 알려드릴게요!",
     },
     theme: {
       label: "테마",
@@ -1734,7 +1685,6 @@ export const messages: Record<Locale, Messages> = {
         "레이스 전략 토론, 테크니컬 업그레이드 분석, 최신 F1 뉴스를 팬들과 함께 나누세요.",
       newPost: "새 글 작성",
       searchPlaceholder: "게시글, 드라이버, 전략 검색...",
-      sortLabel: "정렬",
       sortLatest: "최신순",
       sortPopular: "인기순",
       allCategories: "전체",
@@ -1751,8 +1701,6 @@ export const messages: Record<Locale, Messages> = {
       emptyTitle: "등록된 게시글이 없습니다",
       emptyDesc: "필터를 변경하거나 첫 번째 F1 커뮤니티 글을 작성해 보세요.",
       pollEyebrow: "2027 개막전 투표",
-      pollTitle: "2027 바레인 GP 우승자 예측",
-      pollVoted: "투표가 반영되었습니다! 참여해 주셔서 감사합니다.",
       pollPrompt: "1,284명 참여 · 드라이버를 클릭해 투표하세요",
       trendingTags: "인기 토픽",
     },
@@ -1774,7 +1722,6 @@ export const messages: Record<Locale, Messages> = {
       trackLength: "트랙 길이",
       raceLaps: "레이스 랩",
       lapRecord: "랩 레코드",
-      startFinish: "스타트 / 피니시",
       emptyTitle: "등록된 레이스 일정이 없습니다",
       emptyDesc: "시즌 그랑프리 일정이 연동되면 이곳에 표시됩니다.",
       seasonTabUpcoming: "2027 시즌 (예정)",
@@ -1857,10 +1804,7 @@ export const messages: Record<Locale, Messages> = {
       viewGlobal: "전 세계",
       viewEurope: "유럽 확대",
       viewGoogleMaps: "Google 지도",
-      mapTypeSatellite: "위성",
-      mapTypeStandard: "일반 지도",
       coordinates: "GPS 좌표",
-      openGoogleMaps: "Google 지도에서 보기",
       selectPinHint: "지도의 핀이나 아래 카드를 클릭해 서킷 정보를 확인하세요",
     },
     profile: {
@@ -1905,7 +1849,6 @@ export const messages: Record<Locale, Messages> = {
       rank: "순위",
       player: "플레이어",
       points: "포인트",
-      selectDriver: "드라이버 선택",
     },
     liveChat: {
       eyebrow: "실시간 피트월",
@@ -2003,7 +1946,6 @@ export const messages: Record<Locale, Messages> = {
       liveNoStations: "조건에 맞는 라디오 방송국이 없습니다",
     },
     spotify: {
-      buttonLabel: "Spotify 음악",
       eyebrow: "패독 오디오",
       title: "Spotify F1 플레이어",
       tabCurated: "F1 라디오",
@@ -2029,11 +1971,9 @@ export const messages: Record<Locale, Messages> = {
       expand: "펼치기",
       close: "닫기",
       embeddedInPost: "첨부된 Spotify 음악",
-      radioLive: "F1 라디오",
       chooseList: "리스트 선택",
       audioUnlockHint:
         "브라우저 소리 정책상 최초 1회 아래 Spotify ▶ 버튼을 직접 눌러주세요.",
-      volumeLabel: "볼륨",
       filterAll: "전체",
       filterTracks: "트랙",
       filterPlaylists: "플레이리스트",
@@ -2068,8 +2008,6 @@ export const messages: Record<Locale, Messages> = {
       previewModeNote:
         "결제 연동 전 체험 모드 — 실제 요금이 청구되지 않으며 선택한 플랜과 배지가 즉시 반영됩니다.",
       confirmTitle: "멤버십 플랜 변경 확인",
-      confirmBody:
-        "선택한 플랜으로 패독 패스를 변경할까요? 헤더와 마이페이지에 멤버십 배지가 즉시 적용됩니다.",
       confirmButton: "플랜 적용하기",
       cancelButton: "취소",
       compareTitle: "요금제별 혜택 비교",

@@ -666,6 +666,7 @@ export function SignupForm({
             <Link
               href={ROUTES.terms}
               target="_blank"
+              rel="noopener noreferrer"
               className="font-semibold text-f1-red hover:underline"
             >
               {locale === "ko" ? "이용약관" : "Terms"}
@@ -674,6 +675,7 @@ export function SignupForm({
             <Link
               href={ROUTES.privacy}
               target="_blank"
+              rel="noopener noreferrer"
               className="font-semibold text-f1-red hover:underline"
             >
               {locale === "ko" ? "개인정보처리방침" : "Privacy"}

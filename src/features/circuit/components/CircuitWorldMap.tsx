@@ -136,7 +136,6 @@ export function CircuitWorldMap({
   const [viewMode, setViewMode] = useState<"google" | "global" | "europe">(
     "google"
   );
-  const [googleMapType, setGoogleMapType] = useState<"k" | "m">("k");
 
   const mappedCircuits = circuits.filter(
     (c): c is Circuit & { latitude: number; longitude: number } =>
@@ -172,35 +171,6 @@ export function CircuitWorldMap({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {viewMode === "google" ? (
-            <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setGoogleMapType("k")}
-                className={cn(
-                  "cursor-pointer rounded-md px-2.5 py-1.5 transition-colors",
-                  googleMapType === "k"
-                    ? "bg-f1-carbon text-white"
-                    : "text-f1-text-secondary hover:text-f1-text"
-                )}
-              >
-                {t.circuits.mapTypeSatellite}
-              </button>
-              <button
-                type="button"
-                onClick={() => setGoogleMapType("m")}
-                className={cn(
-                  "cursor-pointer rounded-md px-2.5 py-1.5 transition-colors",
-                  googleMapType === "m"
-                    ? "bg-f1-carbon text-white"
-                    : "text-f1-text-secondary hover:text-f1-text"
-                )}
-              >
-                {t.circuits.mapTypeStandard}
-              </button>
-            </div>
-          ) : null}
-
           <div className="inline-flex rounded-lg border border-f1-border bg-f1-bg-alt p-1 font-display text-xs font-bold">
             <button
               type="button"
@@ -249,7 +219,6 @@ export function CircuitWorldMap({
             <InteractiveCircuitMap
               circuits={mappedCircuits}
               activeCircuit={activeCircuit}
-              mapType={googleMapType}
               locale={locale}
               onSelectCircuit={onSelectCircuit}
             />

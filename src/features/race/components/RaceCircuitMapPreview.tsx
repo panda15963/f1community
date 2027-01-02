@@ -176,7 +176,6 @@ export function RaceCircuitMapPreview({
   const markersRef = useRef<GoogleMapsMarkerInstance[]>([]);
   const lastFittedKeyRef = useRef<string | null>(null);
 
-  const [mapType, setMapType] = useState<"hybrid" | "roadmap">("hybrid");
   const [engine, setEngine] = useState<"loading" | "google" | "embed">(
     apiKey ? "loading" : "embed"
   );
@@ -298,13 +297,17 @@ export function RaceCircuitMapPreview({
         const map = new gmaps.Map(container, {
           center: { lat: centerLat, lng: centerLng },
           zoom: defaultZoom,
-          mapTypeId: mapType,
+          mapTypeId: "hybrid",
           backgroundColor: "#0B0B10",
           gestureHandling: "greedy",
           scrollwheel: true,
           mapTypeControl: false,
           streetViewControl: false,
-          fullscreenControl: true,
+          fullscreenControl: false,
+          cameraControl: false,
+          rotateControl: false,
+          keyboardShortcuts: false,
+          zoomControl: true,
         });
         mapRef.current = map;
         lastFittedKeyRef.current = null;
@@ -327,14 +330,7 @@ export function RaceCircuitMapPreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey, locale]);
 
-  // 2. Sync map type
-  useEffect(() => {
-    if (engine === "google" && mapRef.current) {
-      mapRef.current.setMapTypeId(mapType);
-    }
-  }, [engine, mapType]);
-
-  // 3. Draw S1/S2/S3 sectors + DRS zones + corner pins + gliding arrows + checkered start + circuit logo
+  // 2. Draw S1/S2/S3 sectors + DRS zones + corner pins + gliding arrows + checkered start + circuit logo
   useEffect(() => {
     if (engine !== "google" || !mapRef.current || !window.google?.maps) {
       return;
@@ -782,21 +778,6 @@ export function RaceCircuitMapPreview({
       ) : null}
       <button
         type="button"
-        onClick={() =>
-          setMapType((prev) => (prev === "hybrid" ? "roadmap" : "hybrid"))
-        }
-        className="cursor-pointer rounded border border-white/20 bg-f1-carbon/90 px-2 py-1 font-display text-[10px] font-bold text-white shadow-sm backdrop-blur transition-colors hover:border-f1-red"
-      >
-        {mapType === "hybrid"
-          ? isKo
-            ? "위성"
-            : "Sat"
-          : isKo
-            ? "지도"
-            : "Map"}
-      </button>
-      <button
-        type="button"
         onClick={onReset}
         title={isKo ? "서킷 전체 맞추기" : "Fit circuit"}
         className="cursor-pointer rounded border border-white/20 bg-f1-carbon/90 px-2 py-1 font-mono text-[10px] font-bold text-white shadow-sm backdrop-blur transition-colors hover:border-f1-red"
@@ -809,7 +790,7 @@ export function RaceCircuitMapPreview({
   if (!apiKey || engine === "embed") {
     const didZoomOut = isCompactViewport && defaultZoom > 12;
     const embedZoom = didZoomOut ? defaultZoom - 1 : defaultZoom;
-    const embedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&hl=${locale}&z=${embedZoom}&t=${mapType === "hybrid" ? "k" : "m"}&output=embed`;
+    const embedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&hl=${locale}&z=${embedZoom}&t=k&output=embed`;
     const hasEmbedTrack = Boolean(embedGeo && showTrackLine);
     const showEmbedLegend = hasEmbedTrack || !isDetailed;
 
@@ -835,12 +816,11 @@ export function RaceCircuitMapPreview({
         {detailedHeader}
         <div className={cn("relative overflow-hidden", heightClass)}>
           <iframe
-            key={`${race.id}-${mapType}-${locale}-${embedResetTick}-${embedZoom}`}
+            key={`${race.id}-k-${locale}-${embedResetTick}-${embedZoom}`}
             src={embedUrl}
             title={`${race.circuitName} — Google Maps`}
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
-            allowFullScreen
             className="h-full w-full border-0"
           />
 

@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { SEED_DRIVERS, TEAM_COLOR_MAP } from "@/lib/data/f1SeedData";
+import { enforceRateLimit } from "@/lib/security/guards";
 
 export interface LiveTimingRow {
   position: number;
@@ -132,7 +133,9 @@ function buildSimulatedLivePayload(): LiveTimingPayload {
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const rateLimited = enforceRateLimit(request, "f1-live-timing", 60, 60_000);
+  if (rateLimited) return rateLimited;
   interface OpenF1Session {
     session_key?: number;
     session_name?: string;

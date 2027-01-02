@@ -1,16 +1,19 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import {
   WORLD_RADIO_COUNTRIES,
   type RadioCountryEntry,
 } from "@/features/radio/types/liveRadio";
 import { fetchRadioBrowserJson } from "@/lib/radio/radioBrowser";
+import { enforceRateLimit } from "@/lib/security/guards";
 
 interface RawCountryCodeItem {
   name?: string;
   stationcount?: number;
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const rateLimited = enforceRateLimit(request, "radio-countries", 60, 60_000);
+  if (rateLimited) return rateLimited;
   const raw = await fetchRadioBrowserJson<RawCountryCodeItem[]>(
     "/json/countrycodes?order=stationcount&reverse=true&hidebroken=true",
     5500,

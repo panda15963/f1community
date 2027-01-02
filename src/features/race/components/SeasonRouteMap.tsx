@@ -8,6 +8,7 @@ import { env } from "@/config/env";
 import { ROUTES } from "@/lib/constants/routes";
 import {
   loadGoogleMapsJsApi,
+  subscribeGoogleMapsAuthFailure,
   type GoogleMapsMapInstance,
   type GoogleMapsNamespace,
 } from "@/lib/maps/googleMapsLoader";
@@ -97,9 +98,11 @@ export function SeasonRouteMap({
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlayingTour, setIsPlayingTour] = useState(false);
-  const [mapType, setMapType] = useState<"hybrid" | "roadmap">("hybrid");
   const [showGoogleDetail, setShowGoogleDetail] = useState(false);
   const [gmapsReady, setGmapsReady] = useState(false);
+  const [gmapsFailed, setGmapsFailed] = useState(false);
+
+  const showGoogleCanvas = hasGoogleApiKey && !gmapsFailed;
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const gmapsApiRef = useRef<GoogleMapsNamespace | null>(null);
@@ -135,9 +138,17 @@ export function SeasonRouteMap({
     return () => window.clearInterval(timer);
   }, [isPlayingTour, mappedRounds.length]);
 
-  // Mount & redraw native Google Maps JS API route polyline when season/mapType changes
+  // Subscribe to Google Maps auth/billing failures so SVG fallback activates cleanly
   useEffect(() => {
-    if (!hasGoogleApiKey || mappedRounds.length === 0) return;
+    return subscribeGoogleMapsAuthFailure(() => {
+      setGmapsFailed(true);
+      setGmapsReady(false);
+    });
+  }, []);
+
+  // Mount & redraw native Google Maps JS API route polyline when season changes
+  useEffect(() => {
+    if (!showGoogleCanvas || mappedRounds.length === 0) return;
     let cancelled = false;
     let rafId: number | null = null;
 
@@ -150,15 +161,18 @@ export function SeasonRouteMap({
           mapInstanceRef.current = new gmaps.Map(mapContainerRef.current, {
             center: mappedRounds[0].coords,
             zoom: 2,
-            mapTypeId: mapType,
+            mapTypeId: "hybrid",
             backgroundColor: "#0B0B10",
             scrollwheel: true,
             gestureHandling: "greedy",
+            mapTypeControl: false,
             streetViewControl: false,
-            fullscreenControl: true,
+            fullscreenControl: false,
+            cameraControl: false,
+            rotateControl: false,
+            keyboardShortcuts: false,
+            zoomControl: true,
           });
-        } else {
-          mapInstanceRef.current.setMapTypeId(mapType);
         }
 
         setGmapsReady(true);
@@ -230,14 +244,51 @@ export function SeasonRouteMap({
         map.fitBounds?.(bounds, { top: 56, right: 20, bottom: 48, left: 20 });
       })
       .catch(() => {
-        // Keep SVG fallback map when Google Maps fails to load
+        // Activate SVG fallback map cleanly when Google Maps fails to load
+        if (!cancelled) {
+          setGmapsFailed(true);
+          setGmapsReady(false);
+        }
       });
 
     return () => {
       cancelled = true;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      for (const ov of overlaysRef.current) ov.setMap(null);
+      overlaysRef.current = [];
     };
-  }, [hasGoogleApiKey, mappedRounds, mapType, locale]);
+  }, [showGoogleCanvas, mappedRounds, locale]);
+
+  // Refit route bounds cleanly on mobile viewport / orientation resizes
+  useEffect(() => {
+    if (!gmapsReady || !mapContainerRef.current || mappedRounds.length === 0) {
+      return;
+    }
+    const container = mapContainerRef.current;
+    let timer: number | null = null;
+    let prevWidth = container.clientWidth;
+
+    const observer = new ResizeObserver(() => {
+      const nextWidth = container.clientWidth;
+      if (nextWidth === prevWidth || nextWidth === 0) return;
+      prevWidth = nextWidth;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const gmaps = gmapsApiRef.current;
+        const map = mapInstanceRef.current;
+        if (!gmaps || !map) return;
+        const bounds = new gmaps.LatLngBounds();
+        for (const r of mappedRounds) bounds.extend(r.coords);
+        map.fitBounds?.(bounds, { top: 56, right: 20, bottom: 48, left: 20 });
+      }, 160);
+    });
+
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [gmapsReady, mappedRounds]);
 
   // Update numbered round markers (1..N) without resetting zoom/pan or polyline animation
   useEffect(() => {
@@ -350,7 +401,7 @@ export function SeasonRouteMap({
   if (mappedRounds.length === 0) return null;
 
   const googleEmbedUrl = activeRound
-    ? `https://maps.google.com/maps?ll=${activeRound.coords.lat},${activeRound.coords.lng}&t=${mapType === "hybrid" ? "k" : "m"}&z=14&hl=${isKo ? "ko" : "en"}&output=embed`
+    ? `https://maps.google.com/maps?ll=${activeRound.coords.lat},${activeRound.coords.lng}&t=k&z=14&hl=${isKo ? "ko" : "en"}&output=embed`
     : "";
 
   return (
@@ -395,34 +446,7 @@ export function SeasonRouteMap({
                 : "▶ Play R1→Final"}
           </Button>
 
-          <div className="inline-flex rounded-md border border-f1-border bg-f1-bg-alt p-0.5 font-mono text-[11px] font-bold">
-            <button
-              type="button"
-              onClick={() => setMapType("hybrid")}
-              className={cn(
-                "cursor-pointer rounded px-2.5 py-1 uppercase",
-                mapType === "hybrid"
-                  ? "bg-f1-carbon text-white"
-                  : "text-f1-text-secondary"
-              )}
-            >
-              {isKo ? "위성" : "Satellite"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMapType("roadmap")}
-              className={cn(
-                "cursor-pointer rounded px-2.5 py-1 uppercase",
-                mapType === "roadmap"
-                  ? "bg-f1-carbon text-white"
-                  : "text-f1-text-secondary"
-              )}
-            >
-              {isKo ? "일반" : "Road"}
-            </button>
-          </div>
-
-          {!hasGoogleApiKey ? (
+          {!showGoogleCanvas ? (
             <button
               type="button"
               onClick={() => setShowGoogleDetail((prev) => !prev)}
@@ -512,7 +536,7 @@ export function SeasonRouteMap({
       {/* Main Map + Sequential Round List */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="relative min-h-[380px] overflow-hidden rounded-xl border border-f1-border bg-[#0c1424] sm:min-h-[450px] lg:col-span-8">
-          {hasGoogleApiKey ? (
+          {showGoogleCanvas ? (
             <>
               <div ref={mapContainerRef} className="h-full min-h-[380px] w-full sm:min-h-[450px]" />
               {!gmapsReady ? (
@@ -530,14 +554,7 @@ export function SeasonRouteMap({
               referrerPolicy="no-referrer-when-downgrade"
             />
           ) : (
-            <div
-              className={cn(
-                "relative flex h-full min-h-[380px] w-full items-center justify-center sm:min-h-[450px]",
-                mapType === "hybrid"
-                  ? "bg-gradient-to-b from-[#0b192c] via-[#0e2238] to-[#081322]"
-                  : "bg-gradient-to-b from-[#171923] via-[#12141c] to-[#0b0d13]"
-              )}
-            >
+            <div className="relative flex h-full min-h-[380px] w-full items-center justify-center bg-gradient-to-b from-[#0b192c] via-[#0e2238] to-[#081322] sm:min-h-[450px]">
               <svg
                 viewBox="0 0 1000 480"
                 className="h-full w-full"
@@ -573,7 +590,7 @@ export function SeasonRouteMap({
                   <path
                     key={idx}
                     d={d}
-                    fill={mapType === "hybrid" ? "#1d352d" : "#262a3b"}
+                    fill="#1d352d"
                     stroke="rgba(255,255,255,0.16)"
                     strokeWidth="1"
                   />

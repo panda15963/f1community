@@ -30,7 +30,6 @@ type SectorKey = "s1" | "s2" | "s3";
 interface InteractiveCircuitMapProps {
   circuits: MappedCircuit[];
   activeCircuit: MappedCircuit;
-  mapType: "k" | "m";
   locale: string;
   onSelectCircuit: (circuitId: string) => void;
 }
@@ -55,7 +54,6 @@ function buildShortCircuitCode(circuit: MappedCircuit): string {
 export function InteractiveCircuitMap({
   circuits,
   activeCircuit,
-  mapType,
   locale,
   onSelectCircuit,
 }: InteractiveCircuitMapProps) {
@@ -196,13 +194,17 @@ export function InteractiveCircuitMap({
             lng: geoPoly?.centerLng ?? activeCircuit.longitude,
           },
           zoom: geoPoly?.zoom ?? 15,
-          mapTypeId: mapType === "k" ? "hybrid" : "roadmap",
+          mapTypeId: "hybrid",
           backgroundColor: "#0B0B10",
           gestureHandling: "greedy",
           scrollwheel: true,
           mapTypeControl: false,
           streetViewControl: false,
-          fullscreenControl: true,
+          fullscreenControl: false,
+          cameraControl: false,
+          rotateControl: false,
+          keyboardShortcuts: false,
+          zoomControl: true,
         });
 
         googleMapRef.current = map;
@@ -236,14 +238,7 @@ export function InteractiveCircuitMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey, locale]);
 
-  // 2. Sync Google Maps Satellite / Standard map type
-  useEffect(() => {
-    if (engine === "google" && googleMapRef.current) {
-      googleMapRef.current.setMapTypeId(mapType === "k" ? "hybrid" : "roadmap");
-    }
-  }, [engine, mapType]);
-
-  // 3. Draw S1/S2/S3 Sector Polylines, DRS Zones, Corner Markers, OR World 24-Circuit Pins
+  // 2. Draw S1/S2/S3 Sector Polylines, DRS Zones, Corner Markers, OR World 24-Circuit Pins
   useEffect(() => {
     if (engine !== "google" || !googleMapRef.current || !window.google?.maps) {
       return;
@@ -799,17 +794,16 @@ export function InteractiveCircuitMap({
     const baseZoom = geoPoly?.zoom ?? 15;
     const didZoomOut = isCompactViewport && baseZoom > 12;
     const zoom = didZoomOut ? baseZoom - 1 : baseZoom;
-    const googleEmbedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&hl=${locale}&z=${zoom}&t=${mapType}&output=embed`;
+    const googleEmbedUrl = `https://maps.google.com/maps?ll=${centerLat},${centerLng}&hl=${locale}&z=${zoom}&t=k&output=embed`;
 
     return (
       <div className="relative h-full min-h-[420px] w-full overflow-hidden sm:min-h-[480px]">
         <iframe
-          key={`${activeCircuit.id}-${mapType}-${locale}-${embedResetTick}-${zoom}`}
+          key={`${activeCircuit.id}-k-${locale}-${embedResetTick}-${zoom}`}
           src={googleEmbedUrl}
           title={`${activeCircuit.name} — Google Maps`}
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
-          allowFullScreen
           className="h-full min-h-[420px] w-full border-0 sm:min-h-[480px]"
         />
 

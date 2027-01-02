@@ -6,6 +6,7 @@ import type {
   TeamRadioPayload,
 } from "@/features/radio/types/teamRadio";
 import { logger } from "@/lib/logger";
+import { enforceRateLimit } from "@/lib/security/guards";
 
 const OPENF1_BASE = "https://api.openf1.org/v1";
 const AVAILABLE_YEARS = [2026, 2025, 2024, 2023];
@@ -119,6 +120,9 @@ function pickDefaultSession(sessions: RadioSession[]): RadioSession | null {
 }
 
 export async function GET(request: NextRequest) {
+  const rateLimited = enforceRateLimit(request, "f1-team-radio", 45, 60_000);
+  if (rateLimited) return rateLimited;
+
   const { searchParams } = new URL(request.url);
 
   const yearParam = Number(searchParams.get("year"));
